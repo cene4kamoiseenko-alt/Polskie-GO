@@ -115,16 +115,26 @@ export function pickQuestion(recent: string[], level: string | null, rnd: () => 
   if (otherTopic.length) pool = otherTopic;
   const b = band(level);
   const weights = chosen && b !== 'low' ? CHOSEN_WEIGHTS[b] : LEVEL_WEIGHTS[b];
-  const total = pool.reduce((s, x) => s + weights[x.cefr], 0);
+  // Веса — доли уровней, а не каждого вопроса (1.0, этап 3): сначала уровень, потом вопрос внутри него.
+  // Иначе доля уровня зависела бы от того, сколько в банке вопросов каждого уровня.
+  const levels = LEVEL_ORDER.filter((lv) => weights[lv] > 0 && pool.some((x) => x.cefr === lv));
+  const total = levels.reduce((s, lv) => s + weights[lv], 0);
   // Все подходящие по уровню уже были недавно — любой из оставшихся, лишь бы не повторяться.
   if (total <= 0) return pool[Math.floor(rnd() * pool.length)];
   let r = rnd() * total;
-  for (const x of pool) {
-    r -= weights[x.cefr];
-    if (r <= 0) return x;
+  let picked = levels[levels.length - 1];
+  for (const lv of levels) {
+    r -= weights[lv];
+    if (r <= 0) {
+      picked = lv;
+      break;
+    }
   }
-  return pool[pool.length - 1];
+  const same = pool.filter((x) => x.cefr === picked);
+  return same[Math.min(same.length - 1, Math.floor(rnd() * same.length))];
 }
+
+const LEVEL_ORDER: QuizQuestion['cefr'][] = ['A1', 'A2', 'B1', 'B2'];
 
 /**
  * Уровень ученика для /quiz: «Уровень заданий» из настроек (chosen — выбран самим игроком, владелец 2026-11-25),

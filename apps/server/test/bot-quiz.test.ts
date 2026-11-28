@@ -115,6 +115,25 @@ describe('банк вопросов', () => {
   });
 
   // Владелец 2026-11-25: уровень, выбранный в настройках, — почти только вопросы этого уровня.
+  it('доля уровня задаётся весами и не зависит от того, сколько вопросов каждого уровня в банке (1.0, этап 3)', () => {
+    // Детерминированно: первое случайное число равномерно пробегает [0, 1), второе выбирает вопрос внутри уровня.
+    const shares = (level: string, chosen: boolean) => {
+      const n = 1200;
+      const out: Record<string, number> = { A1: 0, A2: 0, B1: 0, B2: 0 };
+      for (let i = 0; i < n; i++) {
+        const seq = [(i + 0.5) / n, 0.5];
+        out[pickQuestion([], level, () => seq.shift() ?? 0.5, new Set(), chosen).cefr]++;
+      }
+      return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v / n]));
+    };
+    // Выбран A2: веса A1 1, A2 4, B1 1 → A2 — 4/6 вопросов, как бы ни рос банк A1.
+    expect(shares('A2', true).A2).toBeCloseTo(4 / 6, 2);
+    // Выбран B1: A2 1, B1 3 → B1 — 3/4.
+    expect(shares('B1', true).B1).toBeCloseTo(3 / 4, 2);
+    // Без выбора, A1: A1 6, A2 3, B1 1 → A1 — 6/10.
+    expect(shares('A1', false).A1).toBeCloseTo(6 / 10, 2);
+  });
+
   it('уровень из настроек: B1 — около 3/4 вопросов B1, остальное A2, без A1; A2 — в основном A2', () => {
     const picks = (level: string) => Array.from({ length: 600 }, () => pickQuestion([], level, Math.random, new Set(), true));
     const b1 = picks('B1');
