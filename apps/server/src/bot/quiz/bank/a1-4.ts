@@ -115,12 +115,12 @@ export const A1_PART_4: QuizQuestion[] = [
       'A «długopis» is a ballpoint pen. A pencil is «ołówek», a marker «flamaster» or «mazak», a notebook «zeszyt».']),
 
   // ───────────── health ─────────────
-  cq('a1-health-kac', 'health', 'A1', 'meaning', 'mieszkanie',
-    ['Друг пишет: «Mam strasznego kaca.» Что у него?', 'Друг пише: «Mam strasznego kaca.» Що в нього?', 'A friend texts: «Mam strasznego kaca.» What is wrong with him?'],
-    [['сильное похмелье', 'сильный кашель', 'сильный насморк', 'сильный голод'], ['сильне похмілля', 'сильний кашель', 'сильний нежить', 'сильний голод'], ['a terrible hangover', 'a terrible cough', 'a terrible cold', 'terrible hunger']],
-    ['«Kac» — похмелье (mieć kaca). Кашель — «kaszel», насморк — «katar», голод — «głód».',
-      '«Kac» — похмілля (mieć kaca). Кашель — «kaszel», нежить — «katar», голод — «głód».',
-      '«Kac» is a hangover (mieć kaca). A cough is «kaszel», a cold «katar», hunger «głód».']),
+  cq('a1-health-zatrucie', 'health', 'A1', 'meaning', 'przychodnia',
+    ['Коллега пишет: «Nie przyjdę, mam zatrucie pokarmowe.» Что с ним?', 'Колега пише: «Nie przyjdę, mam zatrucie pokarmowe.» Що з ним?', 'A colleague writes: «Nie przyjdę, mam zatrucie pokarmowe.» What is wrong with him?'],
+    [['пищевое отравление', 'затруднённое дыхание', 'пищевая аллергия', 'кишечный грипп'], ['харчове отруєння', 'утруднене дихання', 'харчова алергія', 'кишковий грип'], ['food poisoning', 'shortness of breath', 'a food allergy', 'a stomach bug']],
+    ['«Zatrucie» — отравление (truć — травить, trucizna — яд), «pokarmowe» — пищевое. С «затруднением» не связано. Одышка — «duszność», аллергия — «alergia», кишечный грипп — «grypa żołądkowa».',
+      '«Zatrucie» — отруєння (truć — труїти, trucizna — отрута), «pokarmowe» — харчове. Задишка — «duszność», алергія — «alergia», кишковий грип — «grypa żołądkowa».',
+      '«Zatrucie» means poisoning (truć, to poison; trucizna, poison), «pokarmowe» means food-related. It has nothing to do with the Russian «затруднение» (difficulty). Shortness of breath is «duszność», an allergy «alergia», a stomach bug «grypa żołądkowa».']),
 
   // ───────────── everyday ─────────────
   cq('a1-home-koc', 'everyday', 'A1', 'meaning', 'mieszkanie',
