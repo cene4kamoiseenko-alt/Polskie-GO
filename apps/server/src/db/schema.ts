@@ -1144,7 +1144,7 @@ export const botQuizRounds = sqliteTable(
 
 // ───────────────────────── Вопрос дня (рассылка раз в день) ─────────────────────────
 
-export const DAILY_LEVELS = ['A1', 'A2', 'B1'] as const;
+export const DAILY_LEVELS = ['A1', 'A2', 'B1', 'B2'] as const;
 export const DAILY_STATUS = ['PENDING', 'SENT', 'BLOCKED', 'NO_CHAT', 'FAILED', 'UNKNOWN'] as const;
 
 /** План публикаций: на день (по Варшаве) и уровень — вопрос и картинка; skipped — в этот день рассылки нет. edited_by — кто поменял в админке. */

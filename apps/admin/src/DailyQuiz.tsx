@@ -15,7 +15,7 @@ import { useFeedback } from './feedback';
 import { Badge, Card, DataTable, Empty, Field, LoadError, PageHeader, Segmented, Skeleton, Time, cx, fmt, shortDay, useLoad, type Col, type Tone } from './ui';
 
 type Lang = 'ru' | 'uk' | 'en';
-type Level = 'A1' | 'A2' | 'B1';
+type Level = 'A1' | 'A2' | 'B1' | 'B2';
 type QCard = { id: string; level: Level; category: string; categoryName: string; kind: string; image: string; prompt: string; options: string[]; answer: number; explain: string };
 type Item = { level: Level; questionId: string; image: string; imageUrl: string; edited: boolean; question: QCard | null; preview: { text: string; buttons: string[] } | null };
 type PlanDay = { day: string; sendAt: string; skipped: boolean; editable: boolean; items: Item[] };
@@ -46,7 +46,7 @@ const LANGS: [Lang, string][] = [
   ['uk', 'Українська'],
   ['en', 'English'],
 ];
-const LEVELS: Level[] = ['A1', 'A2', 'B1'];
+const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2'];
 const EXCLUDED: Record<Exclusion, string> = { blocked: 'заблокировали бота', opted_out: 'выключили вопрос дня', paused: 'пауза (3 без ответа)', no_chat: 'нет чата с ботом', banned: 'заблокированы админом' };
 /** Почему вопрос в этот день не отправлялся (вкладка «Не получили»). */
 const NOT_SENT: Record<NotSentReason, [string, Tone]> = {
@@ -266,7 +266,7 @@ function Header({ o, bank, superadmin, reload }: { o: Overview; bank: BankQ[] | 
             <span className="text-sm text-slate-600">каждый день в {o.state.sendAt} по Варшаве</span>
           </div>
           <p className="text-sm text-slate-700">
-            Получат <b className="text-night">{fmt(a.total)}</b> чел. (A1 {fmt(a.byLevel.A1)} · A2 {fmt(a.byLevel.A2)} · B1 {fmt(a.byLevel.B1)}), отправка {est}.
+            Получат <b className="text-night">{fmt(a.total)}</b> чел. ({LEVELS.map((l) => `${l} ${fmt(a.byLevel[l] ?? 0)}`).join(' · ')}), отправка {est}.
             {excluded.length > 0 && <span className="text-slate-500"> Не получат: {excluded.map((k) => `${EXCLUDED[k]} — ${fmt(a.excluded[k])}`).join(', ')}.</span>}
           </p>
           <Diag o={o} />
@@ -592,7 +592,7 @@ function DayTab({ o, lang }: { o: Overview; lang: Lang }) {
         </div>
       )}
       <PersonCheck day={day} />
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {(data?.levels ?? []).map((l) => (
           <Card key={l.level} data-daily-level={l.level}>
             <div className="flex gap-3">

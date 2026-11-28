@@ -14,7 +14,7 @@ import type { QuizScene } from '../scenes';
 export type L4 = Record<UiLang, string>;
 export type QuizCategory = 'shopping' | 'food' | 'transport' | 'city' | 'work' | 'health' | 'everyday' | 'grammar' | 'talk';
 export type QuizKind = 'situation' | 'meaning' | 'complete' | 'preposition' | 'verb' | 'reply' | 'listen' | 'translate';
-export type QuizLevel = 'A1' | 'A2' | 'B1';
+export type QuizLevel = 'A1' | 'A2' | 'B1' | 'B2';
 
 export type QuizQuestion = {
   id: string;

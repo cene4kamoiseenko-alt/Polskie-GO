@@ -59,7 +59,7 @@ describe('права', () => {
 });
 
 describe('план публикаций до запуска', () => {
-  it('30 дней по 3 уровня: вопрос, картинка, «как увидит игрок»; охват и скорость отправки; рассылка выключена', async () => {
+  it('30 дней по 4 уровня: вопрос, картинка, «как увидит игрок»; охват и скорость отправки; рассылка выключена', async () => {
     const r = await root('GET', '/daily-quiz?lang=ru');
     expect(r.status).toBe(200);
     expect(r.body.state).toEqual({ enabled: false, sendAt: '12:00', startDay: null });
@@ -68,7 +68,7 @@ describe('план публикаций до запуска', () => {
     expect(r.body.plan).toHaveLength(30);
     expect(r.body.plan[0].day).toBe(today());
     for (const d of r.body.plan) {
-      expect(d.items.map((i: { level: string }) => i.level)).toEqual(['A1', 'A2', 'B1']);
+      expect(d.items.map((i: { level: string }) => i.level)).toEqual(['A1', 'A2', 'B1', 'B2']);
       for (const i of d.items) {
         expect(QUESTION_BY_ID.get(i.questionId)!.cefr).toBe(i.level);
         expect(i.imageUrl).toMatch(/\/bot\/quiz\/[a-z-]+\.jpg/);

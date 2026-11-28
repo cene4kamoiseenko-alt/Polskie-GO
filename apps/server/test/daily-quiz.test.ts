@@ -58,10 +58,10 @@ describe('состояние рассылки', () => {
 });
 
 describe('план на 30 дней', () => {
-  it('ensurePlan создаёт 30 дней × 3 уровня, повторный вызов ничего не меняет', async () => {
+  it('ensurePlan создаёт 30 дней × 4 уровня (A1–B2), повторный вызов ничего не меняет', async () => {
     await ensurePlan('2026-12-01');
     const rows = await planRange('2026-12-01', 30);
-    expect(rows).toHaveLength(90);
+    expect(rows).toHaveLength(120);
     for (const r of rows) expect(levelOf(r.questionId), `${r.day} ${r.level}`).toBe(r.level);
     await ensurePlan('2026-12-01');
     expect(await planRange('2026-12-01', 30)).toEqual(rows);
@@ -69,7 +69,7 @@ describe('план на 30 дней', () => {
 
   it('у каждого уровня: вопрос не повторяется, картинка не та же, что вчера, тема по возможности другая', async () => {
     const rows = await planRange('2026-12-01', 30);
-    for (const level of ['A1', 'A2', 'B1'] as const) {
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
       const days = rows.filter((r) => r.level === level).sort((a, b) => a.day.localeCompare(b.day));
       const pool = QUIZ_QUESTIONS.filter((q) => q.cefr === level).length;
       if (pool >= 30) expect(new Set(days.map((d) => d.questionId)).size, level).toBe(30);
@@ -105,7 +105,7 @@ describe('план на 30 дней', () => {
     await setQuestionDisabled(victim.questionId, true, null, '2026-12-01');
     const after = await planRange('2026-12-01', 30);
     expect(after.map((r) => r.questionId)).not.toContain(victim.questionId);
-    expect(after).toHaveLength(90);
+    expect(after).toHaveLength(120);
     expect((await db.select().from(dailyQuizQuestions).where(eq(dailyQuizQuestions.questionId, victim.questionId)))[0].disabled).toBe(true);
     await setQuestionDisabled(victim.questionId, false, null, '2026-12-01');
   });
@@ -143,7 +143,7 @@ describe('план на 30 дней', () => {
     await ensurePlan(addDays(warsawDay(new Date()), -2), 4);
     await ensurePlan('2027-03-01', 6);
     const rows = await planRange('2027-03-01', 6);
-    expect(rows).toHaveLength(18);
+    expect(rows).toHaveLength(24);
     for (const r of rows) expect(levelOf(r.questionId), `${r.day} ${r.level}`).toBe(r.level);
     expect(rows.map((r) => r.questionId)).not.toContain('removed-long-ago');
     expect(rows.map((r) => r.questionId)).not.toContain('removed-edited');
@@ -162,7 +162,7 @@ describe('план на 30 дней', () => {
     const row = (await planRange('2026-12-10', 1)).find((r) => r.level === 'A1')!;
     expect(row).toMatchObject({ questionId: a1.id, image: 'pierniki' });
     await setDaySkipped('2026-12-11', true, null);
-    expect((await db.select().from(dailyQuizPlan).where(eq(dailyQuizPlan.day, '2026-12-11'))).map((r) => r.skipped)).toEqual([true, true, true]);
+    expect((await db.select().from(dailyQuizPlan).where(eq(dailyQuizPlan.day, '2026-12-11'))).map((r) => r.skipped)).toEqual([true, true, true, true]);
   });
 });
 
@@ -208,18 +208,19 @@ describe('кто получает', () => {
     expect(dailyEligibility(person({ ignored: 3, lastSentAt: t, contactSeenAt: new Date(t.getTime() + 1) }))).toBe('ok');
   });
 
-  it('уровень: подтверждённый экзаменом, иначе тест или самооценка; без уровня — A1; B2 и выше — B1', () => {
+  it('уровень: подтверждённый экзаменом, иначе тест или самооценка; без уровня — A1; B2 и выше — B2 (1.0, этап 3)', () => {
     expect(quizLevel(null, null, null)).toBe('A1');
     expect(quizLevel('A0', 'A2', null)).toBe('A2');
     expect(quizLevel('B1', 'A1', null)).toBe('B1');
-    expect(quizLevel('A0', null, 'B2')).toBe('B1');
+    expect(quizLevel('A0', null, 'B2')).toBe('B2');
+    expect(quizLevel('C1', null, null)).toBe('B2');
   });
 
   // Владелец 2026-11-25: «если выбрать в настройках уровень B1, вопросы в боте будут B1?» — да: выбор в настройках важнее всего.
-  it('уровень из настроек («Уровень заданий») важнее экзамена, теста и самооценки; B2 — вопросы B1', () => {
+  it('уровень из настроек («Уровень заданий») важнее экзамена, теста и самооценки; B2 — вопросы B2', () => {
     expect(quizLevel('A1', 'A1', 'A1', 'B1')).toBe('B1');
     expect(quizLevel('B1', 'B1', null, 'A2')).toBe('A2');
-    expect(quizLevel(null, null, null, 'B2')).toBe('B1');
+    expect(quizLevel(null, null, null, 'B2')).toBe('B2');
     expect(quizLevel('A2', null, null, null)).toBe('A2');
     expect(personLevel(person({ placementLevel: 'A1', studyLevel: 'B1' }))).toBe('B1');
   });

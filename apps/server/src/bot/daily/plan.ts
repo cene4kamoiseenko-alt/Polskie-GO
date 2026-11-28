@@ -1,5 +1,5 @@
 /**
- * План публикаций вопроса дня: на каждый день (по Варшаве) и уровень A1 / A2 / B1 — вопрос и картинка, на 30 дней вперёд.
+ * План публикаций вопроса дня: на каждый день (по Варшаве) и уровень A1 / A2 / B1 / B2 — вопрос и картинка, на 30 дней вперёд.
  * Владелец видит план в админке до запуска и может заменить вопрос или картинку, пропустить день; выключенный вопрос уходит из плана.
  *
  * Выбор вопроса (pickDaily) детерминирован:
@@ -105,7 +105,7 @@ export async function ensurePlan(from: string, days = PLAN_DAYS): Promise<void> 
   const have = new Set(rows.map((r) => `${r.day}|${r.level}`));
   const missing = (day: string) => DAILY_LEVELS.some((l) => !have.has(`${day}|${l}`));
   if (!Array.from({ length: days }, (_, i) => addDays(from, i)).some(missing)) return;
-  const history: Record<DailyLevel, PlanHistory[]> = { A1: [], A2: [], B1: [] };
+  const history: Record<DailyLevel, PlanHistory[]> = { A1: [], A2: [], B1: [], B2: [] };
   for (const r of rows) history[r.level].push(r);
   const add: (typeof dailyQuizPlan.$inferInsert)[] = [];
   for (let i = 0; i < days; i++) {

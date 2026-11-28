@@ -424,7 +424,7 @@ async function main() {
       await p.locator('[data-daily-day]').first().waitFor({ timeout: 15_000 });
       check((await p.locator('[data-daily-day]').count()) === 30, `${width}px «Вопрос дня»: план на 30 дней (${await p.locator('[data-daily-day]').count()})`);
       check((await p.locator('[data-daily-state="off"]').count()) === 1, `${width}px «Вопрос дня»: рассылка выключена, пока владелец не запустит`);
-      check((await p.locator('[data-daily-item]').count()) === 90, `${width}px «Вопрос дня»: по 3 уровня в каждом дне`);
+      check((await p.locator('[data-daily-item]').count()) === 120, `${width}px «Вопрос дня»: по 4 уровня (A1–B2) в каждом дне (${await p.locator('[data-daily-item]').count()})`);
       await p.locator('[data-daily-day]').nth(1).locator('summary').first().click();
       check((await p.locator('[data-daily-day]').nth(1).locator('[data-daily-preview]').first().innerText()).includes('Pytanie dnia'), `${width}px «Вопрос дня»: «как увидит игрок»`);
       await noHScroll('вопрос дня: план');

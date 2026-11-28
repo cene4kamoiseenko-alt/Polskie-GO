@@ -65,10 +65,10 @@ describe('банк вопросов', () => {
         expect(q.explain[lang].trim().length, `${q.id} explain ${lang}`).toBeGreaterThan(10);
       }
       expect(CATEGORY_NAMES[q.category]).toBeTruthy();
-      expect(['A1', 'A2', 'B1']).toContain(q.cefr);
+      expect(['A1', 'A2', 'B1', 'B2']).toContain(q.cefr);
     }
     const levels = new Set(QUIZ_QUESTIONS.map((q) => q.cefr));
-    expect(levels).toEqual(new Set(['A1', 'A2', 'B1']));
+    expect(levels).toEqual(new Set(['A1', 'A2', 'B1', 'B2']));
   });
 
   it('язык не смешивается: в объяснениях uk нет русских букв ы/э/ъ, в ru нет украинских і/ї/є/ґ, нет смешения латиницы и кириллицы в слове', () => {
@@ -110,6 +110,8 @@ describe('банк вопросов', () => {
     for (let i = 0; i < 50; i++) expect(pickQuestion([last.id], null).category).not.toBe(lastCat[0].category);
     const share = (level: string) => Array.from({ length: 400 }, () => pickQuestion([], level)).filter((q) => q.cefr === 'B1').length;
     expect(share('B1')).toBeGreaterThan(share('A1'));
+    const shareB2 = (level: string) => Array.from({ length: 400 }, () => pickQuestion([], level)).filter((q) => q.cefr === 'B2').length;
+    expect(shareB2('B2')).toBeGreaterThan(shareB2('B1'));
   });
 
   // Владелец 2026-11-25: уровень, выбранный в настройках, — почти только вопросы этого уровня.
@@ -120,6 +122,8 @@ describe('банк вопросов', () => {
     expect(b1.filter((q) => q.cefr === 'B1').length / b1.length).toBeGreaterThan(0.62);
     const b2 = picks('B2');
     expect(b2.filter((q) => q.cefr === 'A1')).toHaveLength(0);
+    // 1.0, этап 3: в банке есть вопросы B2 — игрок с B2 получает в основном их.
+    expect(b2.filter((q) => q.cefr === 'B2').length / b2.length).toBeGreaterThan(0.6);
     const a2 = picks('A2');
     expect(a2.filter((q) => q.cefr === 'A2').length / a2.length).toBeGreaterThan(0.5);
   });

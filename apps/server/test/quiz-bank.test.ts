@@ -135,6 +135,21 @@ describe('банк: качество', () => {
     expect(hits).toEqual([]);
   });
 
+  it('без повторов внутри банка: польская цитата из вопроса (от 3 слов) и фраза с подставленным ответом встречаются только в одном вопросе', () => {
+    const seen = new Map<string, string>();
+    const dup: string[] = [];
+    for (const q of QUIZ_QUESTIONS) {
+      const own = new Set(polishPhrases(q).filter((p) => !(Array.isArray(q.options) && q.options.includes(p))).map(norm));
+      for (const p of own) {
+        if (p.split(' ').length < 3) continue;
+        const other = seen.get(p);
+        if (other && other !== q.id) dup.push(`${other} и ${q.id}: «${p}»`);
+        else seen.set(p, q.id);
+      }
+    }
+    expect(dup).toEqual([]);
+  });
+
   it('размер и распределение: не меньше 190 вопросов, на каждом уровне от 55, в каждой теме от 18, каждая сцена занята', () => {
     expect(QUIZ_QUESTIONS.length).toBeGreaterThanOrEqual(190);
     const count = (key: 'cefr' | 'category' | 'image') => {
@@ -143,13 +158,13 @@ describe('банк: качество', () => {
       return out;
     };
     const levels = count('cefr');
-    for (const level of ['A1', 'A2', 'B1']) expect(levels[level] ?? 0, level).toBeGreaterThanOrEqual(55);
+    for (const level of ['A1', 'A2', 'B1', 'B2']) expect(levels[level] ?? 0, level).toBeGreaterThanOrEqual(55);
     const topics = count('category');
     for (const topic of ['shopping', 'food', 'transport', 'city', 'work', 'health', 'everyday', 'grammar', 'talk']) expect(topics[topic] ?? 0, topic).toBeGreaterThanOrEqual(18);
     const scenes = count('image');
     for (const scene of QUIZ_SCENES) expect(scenes[scene] ?? 0, scene).toBeGreaterThanOrEqual(2);
     // На каждом уровне хватает разных картинок и тем, чтобы соседние дни не повторялись.
-    for (const level of ['A1', 'A2', 'B1']) {
+    for (const level of ['A1', 'A2', 'B1', 'B2']) {
       const pool = QUIZ_QUESTIONS.filter((q) => q.cefr === level);
       expect(new Set(pool.map((q) => q.image)).size, `${level}: сцен`).toBeGreaterThanOrEqual(8);
       expect(new Set(pool.map((q) => q.category)).size, `${level}: тем`).toBe(9);

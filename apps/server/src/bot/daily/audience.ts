@@ -67,12 +67,13 @@ export function dailyEligibility(p: DailyPerson): Eligibility {
 
 /**
  * Уровень вопроса: «Уровень заданий» из настроек, иначе подтверждённый экзаменом (кроме A0), иначе вступительный тест
- * или самооценка; без уровня — A1. Вопросов B2 нет — B2 и выше получают B1.
+ * или самооценка; без уровня — A1. B2 и выше получают вопросы B2 (1.0, этап 3).
  */
 export function quizLevel(languageLevel: string | null, placement: string | null, self: string | null, study: string | null = null): DailyLevel {
   const level = study ?? (languageLevel && languageLevel !== 'A0' ? languageLevel : (placement ?? self));
   if (level === 'A2') return 'A2';
-  if (level && ['B1', 'B2', 'C1', 'C2'].includes(level)) return 'B1';
+  if (level === 'B1') return 'B1';
+  if (level && ['B2', 'C1', 'C2'].includes(level)) return 'B2';
   return 'A1';
 }
 
@@ -158,7 +159,7 @@ export async function personByTelegramId(telegramId: number): Promise<DailyPerso
 /** Охват рассылки для админки: сколько получат (по уровням и языкам) и сколько исключено и почему. */
 export async function dailyAudience() {
   const people = await allPeople();
-  const byLevel: Record<DailyLevel, number> = { A1: 0, A2: 0, B1: 0 };
+  const byLevel: Record<DailyLevel, number> = { A1: 0, A2: 0, B1: 0, B2: 0 };
   const byLang: Record<string, number> = {};
   const excluded = Object.fromEntries(EXCLUSIONS.map((e) => [e, 0])) as Record<(typeof EXCLUSIONS)[number], number>;
   let total = 0;

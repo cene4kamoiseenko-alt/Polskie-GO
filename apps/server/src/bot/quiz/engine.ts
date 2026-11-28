@@ -84,19 +84,22 @@ export function inviteAllowed(player: GateFields | null | undefined, day: string
   return quizGate(player, day, now).status === 'open' && rewardsLeft(player, day) > 0;
 }
 
-const LEVEL_WEIGHTS: Record<'low' | 'mid' | 'high', Record<QuizQuestion['cefr'], number>> = {
-  low: { A1: 6, A2: 3, B1: 1 },
-  mid: { A1: 2, A2: 5, B1: 3 },
-  high: { A1: 1, A2: 4, B1: 5 },
+const LEVEL_WEIGHTS: Record<'low' | 'mid' | 'high' | 'top', Record<QuizQuestion['cefr'], number>> = {
+  low: { A1: 6, A2: 3, B1: 1, B2: 0 },
+  mid: { A1: 2, A2: 5, B1: 3, B2: 0 },
+  high: { A1: 1, A2: 4, B1: 5, B2: 1 },
+  top: { A1: 0, A2: 2, B1: 4, B2: 6 },
 };
-const band = (level: string | null) => (level === 'B1' || level === 'B2' ? 'high' : level === 'A2' ? 'mid' : 'low');
+/** B2 и выше — вопросы B2 (1.0, этап 3: в банке появились вопросы B2). */
+const band = (level: string | null) => (level === 'B2' || level === 'C1' || level === 'C2' ? 'top' : level === 'B1' ? 'high' : level === 'A2' ? 'mid' : 'low');
 /**
  * Уровень, выбранный в настройках («Уровень заданий», владелец 2026-11-25): почти только вопросы этого уровня.
- * B1/B2 — около 3/4 вопросов B1 и 1/4 A2, без A1 (вопросов B2 в банке нет); A2 — в основном A2.
+ * B2 — в основном B2 и немного B1; B1 — около 3/4 вопросов B1 и 1/4 A2, без A1; A2 — в основном A2.
  */
-const CHOSEN_WEIGHTS: Record<'mid' | 'high', Record<QuizQuestion['cefr'], number>> = {
-  mid: { A1: 1, A2: 4, B1: 1 },
-  high: { A1: 0, A2: 1, B1: 3 },
+const CHOSEN_WEIGHTS: Record<'mid' | 'high' | 'top', Record<QuizQuestion['cefr'], number>> = {
+  mid: { A1: 1, A2: 4, B1: 1, B2: 0 },
+  high: { A1: 0, A2: 1, B1: 3, B2: 0 },
+  top: { A1: 0, A2: 0, B1: 1, B2: 3 },
 };
 
 /** Вопрос под уровень: без недавних и, если можно, не из темы прошлого вопроса. */
