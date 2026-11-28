@@ -7,6 +7,7 @@
 import type { UiLang } from '@polski-go/shared';
 import { A1_PART_1 } from './bank/a1-1';
 import { A1_PART_2 } from './bank/a1-2';
+import { A1_PART_3 } from './bank/a1-3';
 import { ADVANCED } from './bank/advanced';
 import { CITY } from './bank/city';
 import { EVERYDAY } from './bank/everyday';
@@ -37,6 +38,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [...SHOPPING, ...FOOD, ...TRANSPOR
   // 1.0, этап 3: добор банка до 250 на уровень партиями.
   ...A1_PART_1,
   ...A1_PART_2,
+  ...A1_PART_3,
 ];
 
 /** Вопрос по идентификатору (для ответа на отправленный раньше вопрос). */
