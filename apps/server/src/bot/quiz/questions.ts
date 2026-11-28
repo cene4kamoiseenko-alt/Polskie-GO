@@ -5,6 +5,7 @@
  * Качество (4 варианта одной формы, длины, «не из приложения», картинка, длина подписи) проверяет apps/server/test/quiz-bank.test.ts.
  */
 import type { UiLang } from '@polski-go/shared';
+import { A1_PART_1 } from './bank/a1-1';
 import { ADVANCED } from './bank/advanced';
 import { CITY } from './bank/city';
 import { EVERYDAY } from './bank/everyday';
@@ -31,7 +32,10 @@ export const CATEGORY_NAMES: Record<QuizCategory, L4> = {
   talk: { ru: 'Общение', uk: 'Спілкування', en: 'Small talk' },
 };
 
-export const QUIZ_QUESTIONS: QuizQuestion[] = [...SHOPPING, ...FOOD, ...TRANSPORT, ...CITY, ...WORK, ...HEALTH, ...EVERYDAY, ...GRAMMAR_Q, ...TALK, ...ADVANCED];
+export const QUIZ_QUESTIONS: QuizQuestion[] = [...SHOPPING, ...FOOD, ...TRANSPORT, ...CITY, ...WORK, ...HEALTH, ...EVERYDAY, ...GRAMMAR_Q, ...TALK, ...ADVANCED,
+  // 1.0, этап 3: добор банка до 250 на уровень партиями.
+  ...A1_PART_1,
+];
 
 /** Вопрос по идентификатору (для ответа на отправленный раньше вопрос). */
 export const QUESTION_BY_ID = new Map(QUIZ_QUESTIONS.map((x) => [x.id, x]));
