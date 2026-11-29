@@ -1,0 +1,48 @@
+/**
+ * Запас канала @polskigoo (1.0, этап 4; docs/superpowers/specs/2026-11-23-channel-autopost-design.md).
+ * Тексты — на украинском, как в канале. Тест — викторина Telegram (sendPoll, type quiz), пост — картинка Бобека с подписью
+ * в HTML Telegram (sendPhoto). Проверки качества — test/channel-bank.test.ts.
+ */
+import type { QuizScene } from '../../bot/quiz/scenes';
+
+/** Утренний тест — A2–B1, вечерний — B2–C1. */
+export const CHANNEL_TEST_LEVELS = ['A2-B1', 'B2-C1'] as const;
+export type ChannelTestLevel = (typeof CHANNEL_TEST_LEVELS)[number];
+
+/** Рубрики познавательных постов; две одинаковые подряд в плане не ставятся. */
+export const CHANNEL_RUBRICS = ['rule', 'niche', 'native', 'false-friends', 'pronunciation'] as const;
+export type ChannelRubric = (typeof CHANNEL_RUBRICS)[number];
+
+export const RUBRIC_LABELS: Record<ChannelRubric, string> = {
+  rule: 'Правило',
+  niche: 'Нішеві слова',
+  native: 'Як кажуть поляки',
+  'false-friends': 'Фальшиві друзі',
+  pronunciation: 'Вимова',
+};
+
+export type ChannelTest = {
+  id: string;
+  kind: 'test';
+  level: ChannelTestLevel;
+  /** Вопрос викторины: ≤ 300 знаков (лимит Telegram). */
+  question: string;
+  /** 2–4 варианта по ≤ 100 знаков; верный — первый (при публикации варианты перемешиваются, см. pollOf). */
+  options: string[];
+  /** Пояснение, которое Telegram показывает после ответа: ≤ 200 знаков. */
+  explanation: string;
+  /** Варианты разной длины по сути (предлоги, формы слова): проверка «длины похожи» к ним не применяется. */
+  lengthNote?: string;
+};
+
+export type ChannelPost = {
+  id: string;
+  kind: 'post';
+  rubric: ChannelRubric;
+  /** Картинка: сцена Бобека из бота (картинок канала пока нет). */
+  image: QuizScene;
+  /** Подпись в HTML Telegram: ≤ 1024 знаков после разметки. */
+  html: string;
+};
+
+export type ChannelItem = ChannelTest | ChannelPost;

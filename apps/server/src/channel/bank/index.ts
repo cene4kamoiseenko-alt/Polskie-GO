@@ -1,0 +1,39 @@
+/**
+ * Запас канала: тесты (викторины) и познавательные посты. Партии — отдельными файлами, как банк вопросов бота.
+ */
+import type { ChannelItem, ChannelPost, ChannelTest } from './types';
+import { CHANNEL_TESTS_1 } from './tests-1';
+import { CHANNEL_TESTS_2 } from './tests-2';
+import { CHANNEL_POSTS_1 } from './posts-1';
+
+export * from './types';
+
+export const CHANNEL_TESTS: ChannelTest[] = [...CHANNEL_TESTS_1, ...CHANNEL_TESTS_2];
+export const CHANNEL_POSTS: ChannelPost[] = [...CHANNEL_POSTS_1];
+export const CHANNEL_ITEMS: ChannelItem[] = [...CHANNEL_TESTS, ...CHANNEL_POSTS];
+export const CHANNEL_ITEM_BY_ID = new Map<string, ChannelItem>(CHANNEL_ITEMS.map((x) => [x.id, x]));
+
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Варианты для Telegram: в запасе верный — первый, в канале — на месте, которое задаёт id (одно и то же при каждой
+ * публикации и в предпросмотре). Верный не стоит всегда первым или последним.
+ */
+export function pollOf(test: Pick<ChannelTest, 'id' | 'options'>): { options: string[]; correct: number } {
+  const order = test.options.map((o, i) => ({ o, i, h: hash(`${test.id}|${i}`) })).sort((a, b) => a.h - b.h);
+  return { options: order.map((x) => x.o), correct: order.findIndex((x) => x.i === 0) };
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"' };
+
+/** Длина подписи так, как её считает Telegram: без тегов, с раскрытыми &amp; &lt; &gt; &quot;. */
+export function captionLength(html: string): number {
+  return html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot);/g, (_, e: string) => ENTITIES[e]).length;
+}
