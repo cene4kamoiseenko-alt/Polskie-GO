@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { and, eq } from 'drizzle-orm';
 import { db } from '../src/db';
 import { appState, channelPosts } from '../src/db/schema';
-import { CHANNEL_ITEM_BY_ID, CHANNEL_POSTS, pollOf, type ChannelPost } from '../src/channel/bank';
+import { CHANNEL_ITEM_BY_ID, CHANNEL_POSTS, CHANNEL_TESTS, pollOf, type ChannelPost } from '../src/channel/bank';
 import { ensureChannelPlan, planRows, stockDays } from '../src/channel/plan';
 import { runChannelTick } from '../src/channel/tick';
 import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK, replaceItem } from '../src/channel/bot';
@@ -65,11 +65,12 @@ describe('план на 14 дней', () => {
   });
 
   it('запас кончился — новые дни не планируются (повторов нет), «осталось дней» = 0', async () => {
-    const pool = CHANNEL_POSTS.length;
-    const res = await ensureChannelPlan('2027-02-01', pool + 5);
-    expect(res.added).toBe(pool * 3);
-    expect(res.empty).toBe(15);
-    const rows = await planRows('2027-02-01', pool + 5);
+    const pools = [CHANNEL_TESTS.filter((t) => t.level === 'A2-B1').length, CHANNEL_POSTS.length, CHANNEL_TESTS.filter((t) => t.level === 'B2-C1').length];
+    const days = Math.max(...pools) + 5;
+    const res = await ensureChannelPlan('2027-02-01', days);
+    expect(res.added).toBe(pools.reduce((a, b) => a + b, 0));
+    expect(res.empty).toBe(pools.reduce((a, b) => a + days - b, 0));
+    const rows = await planRows('2027-02-01', days);
     expect(new Set(rows.map((r) => r.itemId)).size).toBe(rows.length);
     expect((await stockDays()).days).toBe(0);
   });
