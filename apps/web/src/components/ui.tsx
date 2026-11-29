@@ -403,10 +403,10 @@ export function StatPill({ icon, value, color, onClick, label }: { icon: string;
  * → «Квесты» (задания дня, недели, сюжетные) → «Профиль». Раньше «Карта» и «Уроки» были двумя вкладками к одним урокам,
  * а миссии прятались внутри квестов. `match` — какие адреса подсвечивают вкладку; «Учёба» ведёт в последний открытый вид.
  */
-const TABS: { id: string; to: () => string; match: (p: string) => boolean; icon: LineIconName; /** Значок владельца (assets/nav, уменьшенная копия assets/icons). */ art: string; plate?: boolean; key: TKey }[] = [
-  { id: 'home', to: () => '/', match: (p) => p === '/', icon: 'home', art: 'house', plate: true, key: 'nav_home' },
+const TABS: { id: string; to: () => string; match: (p: string) => boolean; icon: LineIconName; /** Значок владельца (assets/nav, уменьшенная копия assets/icons). */ art: string; key: TKey }[] = [
+  { id: 'home', to: () => '/', match: (p) => p === '/', icon: 'home', art: 'house', key: 'nav_home' },
   { id: 'study', to: studyHref, match: (p) => p.startsWith('/learn') || p.startsWith('/map'), icon: 'book', art: 'lessons', key: 'nav_study' },
-  { id: 'life', to: () => '/life', match: (p) => p === '/life', icon: 'compass', art: 'explore', plate: true, key: 'nav_life' },
+  { id: 'life', to: () => '/life', match: (p) => p === '/life', icon: 'compass', art: 'explore', key: 'nav_life' },
   { id: 'quests', to: () => '/quests', match: (p) => p.startsWith('/quests'), icon: 'target', art: 'quests', key: 'nav_quests' },
   { id: 'profile', to: () => '/profile', match: (p) => p.startsWith('/profile'), icon: 'user', art: 'profile', key: 'nav_profile' },
 ];
@@ -440,7 +440,7 @@ export function BottomNav({ badge }: { badge?: Partial<Record<string, number>> }
                 {/* Значки владельца (растр), как во всей игре; неактивные приглушены, активный — в цвете, приподнят и «подпрыгивает» при выборе. */}
                 <motion.span
                   key={active ? 'on' : 'off'}
-                  className={cx('nav-art relative', tab.plate && 'icon-plate', active ? 'is-on' : 'is-off')}
+                  className={cx('nav-art relative', active ? 'is-on' : 'is-off')}
                   initial={active && !reduce ? { scale: 0.82, y: 2 } : false}
                   animate={{ scale: active ? 1.06 : 1, y: active ? -2 : 0 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 15 }}

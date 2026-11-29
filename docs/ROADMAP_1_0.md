@@ -99,6 +99,10 @@ test-driven-development, systematic-debugging, verification-before-completion, r
 слова той же части речи и темы, без переводов-«подсказок»; кандидаты — весь словарь (кеш 10 мин в Worker). Детектор созвучия вынесен
 в `lib/cognate.ts` (общий с проверкой вопросов дня); короткие слова (mama, kawa, syn) теперь тоже ловятся. Тест — на всём словаре.
 
+### Вне этапов — стикер-набор значков (2026-11-28, просьба владельца)
+- 29 значков приложения и 5 значков вкладок — со стикер-листов владельца, новый `exam`; плашки под значками убраны.
+  Подробно — `docs/design/stickers-2026-11-28/README.md`. Логотип не менялся (нужен исходник лучшего качества).
+
 ### Этап 2 — уровни городов (2026-11-28, сделано)
 - **Версии:** Гдыня B1 + B2 (18), Быдгощ, Торунь, Ольштын, Белосток, Люблин — B2 (по 9): 63 версии, 567 заданий;
   `apps/server/src/content/levels/`. Итого по игре: 20 из 20 городов, 306 версий, 2780 заданий.
@@ -133,6 +137,7 @@ test-driven-development, systematic-debugging, verification-before-completion, r
 | 2026-11-28 | `vitest test/d1-move.test.ts test/maintenance.test.ts` | 8 + 3 OK |
 | 2026-11-28 | этап 3, шаг 2: `npm run typecheck`, `npm test` | OK: shared 231/231, server 1091/1091 (107 файлов) |
 | 2026-11-28 | этап 3, после A1-1…A1-4 и починки весов /quiz: `npm run typecheck`, `npm test` | OK: shared 231/231, server 1093/1093 (107 файлов) |
+| 2026-11-28 | значки: `typecheck`, `assets`, `build:web`, `npm run e2e`, `scripts/quests-screens.ts`, `npm test` | OK: e2e все сценарии, quests-screens 154 проверки, shared 231/231; server — два прогона не уложились в 15 и 25 мин (итога нет, упавших в выводе нет; сервер и shared изменения не трогают) — разобрать |
 | 2026-11-28 | этап 3, шаг 2: `node --import tsx scripts/admin-screens.ts` | OK: 258 проверок, «Вопрос дня» — по 4 уровня в дне (120 строк), WCAG A/AA без нарушений |
 
 ---

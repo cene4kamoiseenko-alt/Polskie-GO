@@ -15,7 +15,7 @@ export type IconName =
 /** Розділи без однойменного файлу → найближча іконка з листа «Іконки без емодзі». */
 const ICON_RASTER: Partial<Record<IconName, string>> = {
   home: 'house',
-  grammar: 'writing', ai: 'pronunciation', story: 'dialog', city: 'shopping', exam: 'achievements', wardrobe: 'suitcase',
+  grammar: 'writing', ai: 'pronunciation', story: 'dialog', city: 'shopping', wardrobe: 'suitcase',
   mic: 'pronunciation', fire: 'streak', coin: 'zlotki', diary: 'writing', rewards: 'gift',
 };
 

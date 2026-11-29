@@ -98,9 +98,6 @@ export const TASK_ART: Record<string, ArtName> = {
   'd-reviews-15': 'books', 'd-dialogue-1': 'chat', 'd-listening-5': 'headphones',
 };
 
-/** Рисунки со своей плиткой (значки владельца, 2026-11-02): им плашка не нужна. Остальные ложатся на плашку того же цвета (.icon-plate). */
-export const TILE_TASK_ART = new Set<ArtName>(['book', 'star', 'target']);
-
 /** Розмір Бобека на банері: 44% ширини банера (екран мінус поля 2×16, не ширше колонки 576), у межах 144–186 px; праворуч колонка 50% — між ними зазор на 360–430. */
 function heroBeaverFor(width: number) {
   const banner = Math.min(width, 576) - 32;
@@ -714,11 +711,8 @@ function TodayTasks({ lessonId }: { lessonId?: string }) {
                 onClick={() => { haptic.tap(); nav(done ? '/quests' : taskAction(q.slug)); }}
                 className={cx('task-card flex w-full items-center gap-3 text-left', done && 'is-done')}
               >
-                {TILE_TASK_ART.has(TASK_ART[q.slug] ?? 'star') ? (
-                  <Art name={TASK_ART[q.slug] ?? 'star'} size={46} className="shrink-0" />
-                ) : (
-                  <span className="icon-plate grid h-[46px] w-[46px] shrink-0 place-items-center"><Art name={TASK_ART[q.slug] ?? 'star'} size={34} /></span>
-                )}
+                {/* Стикеры владельца (2026-11-28) с белой обводкой: плашка под ними не нужна. */}
+                <Art name={TASK_ART[q.slug] ?? 'star'} size={46} className="shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-black leading-tight">{tr(q.title)}</span>
                   <span className="muted mt-0.5 line-clamp-2 block text-[12px] font-bold leading-snug">{tr(q.description)}</span>

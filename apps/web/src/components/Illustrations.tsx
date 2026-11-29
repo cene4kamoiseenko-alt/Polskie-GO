@@ -413,7 +413,7 @@ const TIER_COLORS: Record<Tier, [string, string, string]> = {
  * їм теж підбираємо власний символ, щоб жоден значок не був заглушкою.
  */
 const BADGE_RASTER: Record<string, string> = {
-  '⭐': 'star', '💯': 'achievements', '🎓': 'achievements', '🧠': 'dictionary',
+  '⭐': 'star', '💯': 'achievements', '🎓': 'exam', '🧠': 'dictionary',
   'snack-bag': 'shopping', basket: 'shopping', 'pierogi-plate': 'food', 'coffee-cup': 'cafe', 'backpack-patches': 'profile',
   'map-pins': 'map', headphones: 'listening', 'book-clock': 'dictionary', speech: 'dialog', dragon: 'dragon', gnome: 'gnome',
   explore: 'explore', mic: 'pronunciation', writing: 'writing', gift: 'gift', trophy: 'leaderboard', passport: 'passport', house: 'house',

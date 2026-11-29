@@ -125,12 +125,10 @@ export function missionSceneArt(missionSlug: string): { art: SceneArt; src: stri
   return { art, src, srcSet: small ? `${small} ${SCENE_ART_SMALL}w, ${src} ${art.width}w` : src };
 }
 /**
- * Значки владельца (лист 2026-11-02, scripts/build-icons-art.mjs): рисунок вместе с плиткой, 256×256. Плитка нужна от ~28 px: на 18 px рисунок на ней не читается,
- * остаются растровыми и в HUD: уменьшение размера не подменяет стиль вектором.
+ * Значки — стикер-набор владельца (листы 2026-11-28, scripts/build-sticker-icons.mjs): рисунок в белой обводке на прозрачном фоне, 256×256; читается от 24 px.
+ * Прежними остались level (на щит рисуется номер), passport, food, friends, dragon, gnome. Уменьшение размера не подменяет стиль вектором.
  */
-const TILE_ICONS = new Set(['lessons', 'star', 'quests', 'gift', 'xp', 'map', 'premium', 'profile']);
 export const TILE_ICON_MIN_PX = 28;
-export const isTileIcon = (name: string) => TILE_ICONS.has(name);
 export const iconAsset = (name: string, _size = TILE_ICON_MIN_PX) => pick('icons', name);
 export const brandAsset = (name: string) => pick('brand', name);
 /** Детали недельной лиги владельца (scripts/build-league-art.mjs): короны, медали 1–3, пьедесталы, кубки, Бобек с кубком и телефоном, иконки приглашения. */

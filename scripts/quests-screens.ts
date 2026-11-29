@@ -11,7 +11,8 @@
  * 4. Картинка внутри диалога сюжетного квеста (/story/<slug>, 2026-11-02): Dworzec и Mieszkanie — кадры 2 : 1 владельца с Бобеком на кадре (второй Бобек не рисуется), Вроцлав — кадр карточки.
  * 5. Вступление миссии «11 ноября» (/life/listopad-swieto): Stary Rynek вместо SVG-сцены, второго Бобека поверх нет.
  * 5а. Вступление «Анджейек» (кадр владельца 2026-11-02): вместо SVG MIESZKANIE — вечерний кадр с Бобром-баристой, второго Бобра нет; кнопка «Начать миссию» — картинка владельца без текста + живой текст и значок.
- * 6. Главная: строки «Сегодня» — значки владельца (книга, звезда, мишень) без серой плашки, остальные на плашке того же цвета; все картинки загружены.
+ * 6. Главная: строки «Сегодня» — стикеры владельца (2026-11-28) без плашки у всех строк (у стикера своя белая обводка, плашка дала бы двойную рамку); все картинки загружены;
+ *    в нижней панели плашек тоже нет.
  * 7. Длинный сюжетный квест (2026-11-02): «Варшава» проходится в интерфейсе от первой реплики до экрана награды — пять глав, на каждой подпись «Этап N из 5 · название»,
  *    верные ответы выбираются по тексту (порядок вариантов перемешан), неверный даёт подсказку и не двигает разговор; на 320 / 390 / 430 нет горизонтальной прокрутки и кнопка видна.
  */
@@ -219,8 +220,10 @@ async function main() {
       await u.page.waitForTimeout(600);
       const imgs = await u.page.locator('[data-today] img').evaluateAll((els) => els.map((e) => ({ ok: (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0, w: (e as HTMLImageElement).naturalWidth, src: (e as HTMLImageElement).currentSrc.split('/').pop() })));
       check(imgs.length >= 3 && imgs.every((i) => i.ok), `${w}px: строки «Сегодня» — все значки загружены (${imgs.map((i) => i.src).join(', ')})`);
-      const tiles = await u.page.locator('[data-today] .task-card').evaluateAll((els) => els.map((e) => ({ plate: !!e.querySelector('.icon-plate'), tile: !!e.querySelector('img') && !e.querySelector('.icon-plate') })));
-      check(tiles.every((t) => t.plate !== t.tile), `${w}px: у каждой строки либо значок-плитка, либо плашка (${tiles.map((t) => (t.plate ? 'плашка' : 'плитка')).join(', ')})`);
+      const rows = await u.page.locator('[data-today] .task-card').evaluateAll((els) => els.map((e) => ({ plate: !!e.querySelector('.icon-plate'), img: !!e.querySelector('img') })));
+      check(rows.length >= 3 && rows.every((r) => r.img && !r.plate), `${w}px: у каждой строки «Сегодня» стикер без плашки (${rows.map((r) => (r.plate ? 'плашка' : r.img ? 'стикер' : 'нет картинки')).join(', ')})`);
+      const navPlates = await u.page.locator('nav .icon-plate').count();
+      check(navPlates === 0, `${w}px: в нижней панели нет плашек под значками (${navPlates})`);
       check(await u.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${w}px: главная без горизонтальной прокрутки`);
       await u.page.screenshot({ path: `${OUT}/home-today-${w}.png` });
       await u.context.close();
