@@ -10,7 +10,7 @@ import { appState, channelPosts } from '../src/db/schema';
 import { CHANNEL_ITEM_BY_ID, CHANNEL_POSTS, pollOf, type ChannelPost } from '../src/channel/bank';
 import { ensureChannelPlan, planRows, stockDays } from '../src/channel/plan';
 import { runChannelTick } from '../src/channel/tick';
-import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK } from '../src/channel/bot';
+import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK, replaceItem } from '../src/channel/bot';
 import { createLinkCode, readChannelSettings, slotAt, writeChannelSettings, type ChannelSlot } from '../src/channel/state';
 import { disposeEnv, getEnv } from './helpers';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
@@ -197,6 +197,20 @@ describe('тик', () => {
     const stale = await handleChannelCallback({ id: 'cb', from: { id: OWNER }, data: `ch:a:${DAY}:test1`, message: { message_id: before.previewMessageId!, chat: { id: OWNER } } }, slotAt(DAY, '09:00'));
     expect(stale).toBe('channel_stale');
     expect((await row(DAY, 'test1'))!.status).toBe('planned');
+  });
+
+  it('«🔁 Інший» после времени поста — отказ; замена не трогает пост, который уже уходит в канал', async () => {
+    await launch(DAY);
+    fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    await press('a', DAY, 'test1');
+    const approved = (await row(DAY, 'test1'))!;
+    expect(await press('r', DAY, 'test1', OWNER, slotAt(DAY, '10:00'))).toBe('channel_late');
+    expect((await row(DAY, 'test1'))!).toMatchObject({ itemId: approved.itemId, status: 'approved' });
+    // Гонка: cron уже захватил строку на публикацию (published), а замена читала её раньше — строка не меняется.
+    await db.update(channelPosts).set({ status: 'published' }).where(and(eq(channelPosts.day, DAY), eq(channelPosts.slot, 'test1')));
+    expect(await replaceItem(approved)).toBe('taken');
+    expect((await row(DAY, 'test1'))!).toMatchObject({ itemId: approved.itemId, status: 'published', previewMessageId: approved.previewMessageId });
   });
 
   it('Telegram не принял (бот не админ канала) — failed, подсказка владельцу и в настройках, повторно не публикуется', async () => {

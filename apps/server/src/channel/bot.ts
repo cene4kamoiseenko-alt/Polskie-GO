@@ -90,8 +90,16 @@ export async function handleChannelCallback(cb: CallbackQuery, now = new Date())
   }
 
   // «🔁 Інший»: следующий свободный пост того же вида — новая карточка, старая помечается «замінено».
+  if (now.getTime() >= at) {
+    await answer(cb, 'Час цього поста вже минув.');
+    return 'channel_late';
+  }
   const next = await replaceItem(row);
-  if (!next) {
+  if (next === 'taken') {
+    await answer(cb, 'Цей пост уже не чекає рішення.');
+    return 'channel_closed';
+  }
+  if (next === 'empty') {
     await answer(cb, 'Запас для цього слота закінчився.', true);
     return 'channel_empty';
   }
@@ -106,8 +114,12 @@ export async function handleChannelCallback(cb: CallbackQuery, now = new Date())
   return 'channel_replaced';
 }
 
-/** Заменить пост слота следующим свободным из запаса (без правки, снова «на одобрении»). null — запас кончился. */
-export async function replaceItem(row: ChannelRow): Promise<ChannelRow | null> {
+/**
+ * Заменить пост слота следующим свободным из запаса (без правки, снова «на одобрении»). 'empty' — запас кончился; 'taken' —
+ * строку уже забрали (cron начал публикацию, пост пропущен): замена меняет строку, только если в ней всё ещё тот же пост,
+ * ждущий решения.
+ */
+export async function replaceItem(row: ChannelRow): Promise<ChannelRow | 'empty' | 'taken'> {
   const taken = new Set((await db.select({ id: channelPosts.itemId }).from(channelPosts).where(inArray(channelPosts.status, [...TAKEN]))).map((r) => r.id));
   taken.add(row.itemId);
   const prev = row.slot === 'post'
@@ -115,8 +127,12 @@ export async function replaceItem(row: ChannelRow): Promise<ChannelRow | null> {
     : undefined;
   const prevPost = prev ? (CHANNEL_POSTS.find((p) => p.id === prev.itemId) ?? null) : null;
   const item = pickItem(row.slot, row.day, taken, prevPost);
-  if (!item) return null;
+  if (!item) return 'empty';
   const patch = { itemId: item.id, edit: null, status: 'planned' as const, previewChatId: null, previewMessageId: null, remindedAt: null, error: null };
-  await db.update(channelPosts).set(patch).where(and(eq(channelPosts.day, row.day), eq(channelPosts.slot, row.slot)));
-  return { ...row, ...patch };
+  const won = await db
+    .update(channelPosts)
+    .set(patch)
+    .where(and(eq(channelPosts.day, row.day), eq(channelPosts.slot, row.slot), eq(channelPosts.itemId, row.itemId), inArray(channelPosts.status, ['planned', 'approved'])))
+    .returning({ day: channelPosts.day });
+  return won.length ? { ...row, ...patch } : 'taken';
 }

@@ -156,7 +156,8 @@ export async function setChannelPostStatus(day: string, slot: ChannelSlot, actio
     return;
   }
   const next = await replaceItem(r);
-  if (!next) throw badRequest('channel_stock_empty');
+  if (next === 'taken') throw badRequest('channel_slot_locked');
+  if (next === 'empty') throw badRequest('channel_stock_empty');
   await closeCard(r, '🔁 Замінено в адмінці');
   // Карточка уже была у владельца — пришлём новую, чтобы в боте было видно актуальный пост.
   if (r.previewMessageId && s.ownerTelegramId && s.enabled) {
