@@ -1437,3 +1437,39 @@ export const linkCodes = sqliteTable(
   },
   (t) => [index('link_codes_user_idx').on(t.userId, t.expiresAt)],
 );
+
+// ───────────────────────── Автопостинг в канал @polskigoo (1.0, этап 4) ─────────────────────────
+
+/** Слоты дня в канале: утренний тест, пост, вечерний тест (время — в настройках, app_state «channel»). */
+export const CHANNEL_SLOTS = ['test1', 'post', 'test2'] as const;
+/**
+ * planned — ждёт одобрения; approved — одобрен, выйдет в своё время; published — вышел; skipped — владелец пропустил;
+ * missed — не одобрен к своему времени; failed — Telegram не принял (ошибка в error). skipped/missed/failed возвращают пост в запас.
+ */
+export const CHANNEL_STATUSES = ['planned', 'approved', 'published', 'skipped', 'missed', 'failed'] as const;
+
+/** Правка поста владельцем поверх запаса (или свой пост целиком): только поля своего вида. */
+export type ChannelEdit = { question?: string; options?: string[]; explanation?: string; html?: string; image?: string; kind?: 'test' | 'post' };
+
+/**
+ * План канала: ключ (день по Варшаве, слот). item_id — id из запаса (src/channel/bank) или «own-…» для своего поста (содержимое в edit).
+ * preview_* — карточка предпросмотра у владельца в боте; channel_message_id — сообщение в канале.
+ */
+export const channelPosts = sqliteTable(
+  'channel_posts',
+  {
+    day: text('day').notNull(),
+    slot: text('slot', { enum: CHANNEL_SLOTS }).notNull(),
+    itemId: text('item_id').notNull(),
+    status: text('status', { enum: CHANNEL_STATUSES }).notNull().default('planned'),
+    edit: json<ChannelEdit>('edit'),
+    previewChatId: integer('preview_chat_id'),
+    previewMessageId: integer('preview_message_id'),
+    remindedAt: integer('reminded_at', { mode: 'timestamp_ms' }),
+    channelMessageId: integer('channel_message_id'),
+    publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+    error: text('error'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.slot] }), index('channel_posts_item_idx').on(t.itemId)],
+);

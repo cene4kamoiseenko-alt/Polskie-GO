@@ -9,6 +9,7 @@ import { bindDb } from './db';
 import { jobError } from './services/perf';
 import { config, setEnv, type Bindings } from './env';
 import { runScheduled } from './jobs';
+import { runChannelTick } from './channel/tick';
 import { DAILY_CRON, runDailyQuizTick } from './bot/daily/send';
 import { recordDailyTick } from './bot/daily/state';
 
@@ -25,7 +26,11 @@ export default {
     // Сбой задачи целиком — в журнал ошибок видом job (services/perf.ts → jobError): админка «Скорость» и «Ошибки» его покажут.
     ctx.waitUntil(
       controller.cron === DAILY_CRON
-        ? recordDailyTick(at).catch(() => undefined).then(() => runDailyQuizTick(at)).then(() => undefined).catch(jobError('daily quiz tick'))
+        ? Promise.all([
+            recordDailyTick(at).catch(() => undefined).then(() => runDailyQuizTick(at)).then(() => undefined).catch(jobError('daily quiz tick')),
+            // Автопостинг канала (1.0, этап 4): свой тик, сбой вопроса дня его не останавливает.
+            runChannelTick(at).then(() => undefined).catch(jobError('channel tick')),
+          ]).then(() => undefined)
         : runScheduled(at).catch(jobError('scheduled')),
     );
   },

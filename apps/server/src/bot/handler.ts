@@ -6,6 +6,7 @@
  * текст уходит без персональных данных, а /stop и прогресс честно сообщают о неудаче.
  */
 import { botApi } from '../lib/telegram';
+import { handleChannelCallback, handleChannelLink } from '../channel/bot';
 import { config } from '../env';
 import { upsertTelegramUser } from '../services/users';
 import { captureSupportText, openSupport } from '../services/support';
@@ -48,7 +49,7 @@ async function soft<T>(what: string, fn: () => Promise<T>, fallback: T): Promise
   }
 }
 
-export type Handled = { command: CommandName | 'quiz' | 'paysupport' | 'terms' | 'support_text' | 'unknown'; sent: Sent | null; ignored?: string };
+export type Handled = { command: CommandName | 'quiz' | 'paysupport' | 'terms' | 'support_text' | 'kanal' | 'unknown'; sent: Sent | null; ignored?: string };
 
 export async function handleBotMessage(msg: BotMessage, now = new Date()): Promise<Handled> {
   const from = msg.from;
@@ -84,6 +85,11 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
     dbDown = dbDown || reg.failed;
   }
   if (user?.banned) return { command, sent: null, ignored: 'banned' };
+  // Канал (1.0, этап 4): «/kanal КОД» из админки — привязка Telegram владельца для предпросмотра постов канала.
+  if (priv && cmd?.name === 'kanal') {
+    await handleChannelLink(from.id, from.first_name ?? null, msg.chat.id, arg, now);
+    return { command: 'kanal', sent: { method: 'sendMessage', messageId: null, photoError: null } };
+  }
 
   const lang = pickLang(user?.lang, from.language_code);
   const copy = COPY[lang];
@@ -203,6 +209,9 @@ export async function handleBotCallback(cb: CallbackQuery, now = new Date()): Pr
     await botApi('answerCallbackQuery', { callback_query_id: cb.id }).catch(() => {});
     return 'banned';
   }
+  // Кнопки карточек канала (1.0, этап 4): только от привязанного владельца — проверка внутри.
+  const channel = await handleChannelCallback(cb, now);
+  if (channel) return channel;
   const lang = pickLang(user?.lang, cb.from.language_code);
   // Карточки бота (2026-11-24): «🔕 Не присылать такие сообщения» / «🔔 Присылать снова».
   const engage = await handleEngageCallback(cb, lang, now);

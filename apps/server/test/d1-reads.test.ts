@@ -128,3 +128,31 @@ describe('очередь озвучки читает только свою по�
     }
   });
 });
+
+describe('тик канала читает только то, что нужно (1.0, этап 4)', () => {
+  it('вне окна предпросмотра и слотов — одна строка настроек; в окне — строки одного дня; план канала в 15-минутном cron — по индексу дней', async () => {
+    const { ensureChannelPlan } = await import('../src/channel/plan');
+    const { runChannelTick } = await import('../src/channel/tick');
+    const { slotAt, writeChannelSettings } = await import('../src/channel/state');
+    // Год истории канала: 3 строки в день, 365 дней.
+    const old = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2025, 11, 1 + i)).toISOString().slice(0, 10));
+    for (let i = 0; i < old.length; i += 100) {
+      const rows = old.slice(i, i + 100).flatMap((d) => ['test1', 'post', 'test2'].map((s) => `('${d}','${s}','ch-hist-${d}-${s}','published',0)`));
+      await d1.prepare(`INSERT INTO channel_posts (day, slot, item_id, status, updated_at) VALUES ${rows.join(',')}`).run();
+    }
+    await writeChannelSettings({ enabled: true, ownerTelegramId: 777, ownerName: 'O' });
+    await ensureChannelPlan('2027-01-11');
+    fakeTelegram();
+    try {
+      const idle = await measure(() => runChannelTick(slotAt('2027-01-11', '06:00')));
+      expect(idle.total, JSON.stringify(idle.top)).toBeLessThanOrEqual(2);
+      const busy = await measure(() => runChannelTick(slotAt('2027-01-11', '12:30')));
+      expect(busy.total, JSON.stringify(busy.top)).toBeLessThan(30);
+      const plan = await measure(() => ensureChannelPlan('2027-01-11'));
+      expect(plan.total, JSON.stringify(plan.top)).toBeLessThan(60);
+    } finally {
+      vi.unstubAllGlobals();
+      await writeChannelSettings({ enabled: false });
+    }
+  });
+});

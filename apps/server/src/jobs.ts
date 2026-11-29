@@ -16,6 +16,7 @@
  *     ключа ідемпотентності, тому таке нагадування не повторюється автоматично (краще пропустити день, ніж надіслати двічі).
  */
 import { processAudioJobs } from './services/audio-jobs';
+import { ensureChannelPlan } from './channel/plan';
 import { purgeErrors } from './services/error-log';
 import { sendLeagueAwardMessages, settleDueLeagueWeek } from './services/league';
 import { purgeLinkCodes } from './services/standalone-auth';
@@ -319,6 +320,8 @@ export async function runScheduled(now = new Date()) {
     .catch(jobError('quiz rounds cleanup'));
   // План вопроса дня на 30 днів уперед: дописується сам, навіть поки розсилка вимкнена (адмінка показує його до запуску).
   await ensurePlan(warsawDay(now)).catch(jobError('daily quiz plan'));
+  // План канала на 14 дней (1.0, этап 4): дописывается сам, даже пока автопостинг выключен (админка показывает его до запуска).
+  await ensureChannelPlan(warsawDay(now)).catch(jobError('channel plan'));
   // Итоги недельной лиги: в понедельник ночью (по Варшаве) прошедшая неделя подводится один раз — призы в кошельки (сервисы/league.ts).
   await settleDueLeagueWeek(now).catch(jobError('league settle'));
   // Очередь озвучки админки: следующая часть самого старого задания — даже когда админка закрыта (services/audio-jobs.ts).
