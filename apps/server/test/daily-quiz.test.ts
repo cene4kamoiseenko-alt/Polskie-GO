@@ -77,6 +77,19 @@ describe('план на 30 дней', () => {
     }
   });
 
+  it('банк расходуется по кругу: пока у уровня есть ни разу не стоявшие вопросы, вопрос не повторяется (план дописывается по 30 дней)', async () => {
+    const start = '2031-01-01';
+    const span = 250;
+    for (let d = 0; d < span; d += 30) await ensurePlan(addDays(start, d));
+    const rows = await planRange(start, span);
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+      const n = Math.min(QUIZ_QUESTIONS.filter((q) => q.cefr === level).length, span);
+      const ids = rows.filter((r) => r.level === level).sort((a, b) => a.day.localeCompare(b.day)).slice(0, n).map((r) => r.questionId);
+      expect(ids, level).toHaveLength(n);
+      expect(new Set(ids).size, level).toBe(n);
+    }
+  });
+
   it('pickDaily детерминирован и не берёт выключенные и недавние вопросы', () => {
     const disabled = new Set(QUIZ_QUESTIONS.filter((q) => q.cefr === 'A1').slice(0, 3).map((q) => q.id));
     const a = pickDaily('A1', '2027-02-01', [], disabled);

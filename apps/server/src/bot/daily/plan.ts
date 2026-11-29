@@ -3,7 +3,7 @@
  * Владелец видит план в админке до запуска и может заменить вопрос или картинку, пропустить день; выключенный вопрос уходит из плана.
  *
  * Выбор вопроса (pickDaily) детерминирован:
- *  • вопрос этого уровня, не выключенный и не стоявший на этом уровне за последние min(пул − 1, 60) дней;
+ *  • вопрос этого уровня, не выключенный и не стоявший на этом уровне за последние min(пул − 1, 400) дней;
  *  • картинка не та же, что вчера на этом уровне, и, если можно, другая тема;
  *  • сначала ни разу не стоявшие, потом давно стоявшие; при равенстве — хэш (день, уровень, id), чтобы порядок не шёл по файлу.
  * Если после правил пусто — правила ослабляются по одному: тема → картинка → давность.
@@ -20,8 +20,11 @@ import { addDays, DAILY_LEVELS, isDayEditable, PLAN_DAYS, readDailyRun, warsawDa
 export type PlanRow = typeof dailyQuizPlan.$inferSelect;
 export type PlanHistory = { day: string; questionId: string; image: string };
 
-/** Сколько прошлых дней смотреть, чтобы не повторять вопрос. */
-const HISTORY_DAYS = 60;
+/**
+ * Сколько прошлых дней смотреть, чтобы не повторять вопрос. Не меньше банка уровня (250 вопросов): при коротком окне вопрос,
+ * стоявший давно, считался «ни разу не стоявшим» и повторялся раньше, чем банк закончится (было 60 дней — 1.0, этап 3).
+ */
+const HISTORY_DAYS = 400;
 
 function hash(s: string): number {
   let h = 0x811c9dc5;
@@ -81,10 +84,12 @@ export async function planRange(from: string, n: number): Promise<PlanRow[]> {
 
 /** Дописать недостающие (день, уровень) с `from` на `days` дней вперёд; существующие строки не трогает. */
 export async function ensurePlan(from: string, days = PLAN_DAYS): Promise<void> {
+  const cols = { day: dailyQuizPlan.day, level: dailyQuizPlan.level, questionId: dailyQuizPlan.questionId, image: dailyQuizPlan.image };
+  // Вызов идёт раз в 15 минут: читаем только дни плана; длинную историю — лишь когда есть что дописать (лимит чтения D1).
   const all = await db
-    .select({ day: dailyQuizPlan.day, level: dailyQuizPlan.level, questionId: dailyQuizPlan.questionId, image: dailyQuizPlan.image })
+    .select(cols)
     .from(dailyQuizPlan)
-    .where(and(gte(dailyQuizPlan.day, addDays(from, -HISTORY_DAYS)), lt(dailyQuizPlan.day, addDays(from, days))));
+    .where(and(gte(dailyQuizPlan.day, from), lt(dailyQuizPlan.day, addDays(from, days))));
   // Банк вопросов меняется (вопросы заменяют и убирают): строка плана, где вопроса уже нет в банке или он другого уровня, пересобирается,
   // иначе рассылка в этот день не нашла бы вопрос. Только дни, которые ещё можно менять: прошедшие и уже идущие остаются как были.
   // Вопрос уровня ниже (или выше) — законный, если у своего уровня включённых вопросов нет (pickDaily); тогда строка не «сломана».
@@ -96,7 +101,7 @@ export async function ensurePlan(from: string, days = PLAN_DAYS): Promise<void> 
     const q = QUESTION_BY_ID.get(r.questionId);
     return !q || disabled.has(q.id) || (q.cefr !== r.level && hasOwn.has(r.level));
   };
-  const broken = all.filter((r) => r.day >= from && isDayEditable(r.day, today, run) && isBroken(r));
+  const broken = all.filter((r) => isDayEditable(r.day, today, run) && isBroken(r));
   for (let i = 0; i < broken.length; i += 50) {
     const chunk = broken.slice(i, i + 50);
     await db.batch(chunk.map((r) => db.delete(dailyQuizPlan).where(and(eq(dailyQuizPlan.day, r.day), eq(dailyQuizPlan.level, r.level)))) as [never, ...never[]]);
@@ -105,8 +110,12 @@ export async function ensurePlan(from: string, days = PLAN_DAYS): Promise<void> 
   const have = new Set(rows.map((r) => `${r.day}|${r.level}`));
   const missing = (day: string) => DAILY_LEVELS.some((l) => !have.has(`${day}|${l}`));
   if (!Array.from({ length: days }, (_, i) => addDays(from, i)).some(missing)) return;
+  const past = await db
+    .select(cols)
+    .from(dailyQuizPlan)
+    .where(and(gte(dailyQuizPlan.day, addDays(from, -HISTORY_DAYS)), lt(dailyQuizPlan.day, from)));
   const history: Record<DailyLevel, PlanHistory[]> = { A1: [], A2: [], B1: [], B2: [] };
-  for (const r of rows) history[r.level].push(r);
+  for (const r of [...past, ...rows]) history[r.level].push(r);
   const add: (typeof dailyQuizPlan.$inferInsert)[] = [];
   for (let i = 0; i < days; i++) {
     const day = addDays(from, i);
