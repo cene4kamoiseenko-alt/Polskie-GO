@@ -13,6 +13,7 @@ import { A2_PART_1 } from './bank/a2-1';
 import { A2_PART_2 } from './bank/a2-2';
 import { A2_PART_3 } from './bank/a2-3';
 import { A2_PART_4 } from './bank/a2-4';
+import { B1_PART_1 } from './bank/b1-1';
 import { ADVANCED } from './bank/advanced';
 import { CITY } from './bank/city';
 import { EVERYDAY } from './bank/everyday';
@@ -49,6 +50,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [...SHOPPING, ...FOOD, ...TRANSPOR
   ...A2_PART_2,
   ...A2_PART_3,
   ...A2_PART_4,
+  ...B1_PART_1,
 ];
 
 /** Вопрос по идентификатору (для ответа на отправленный раньше вопрос). */
