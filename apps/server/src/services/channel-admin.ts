@@ -1,0 +1,188 @@
+/**
+ * Админка «Канал» (1.0, этап 4): план на 14 дней карточками, правка (= одобрение), замена, пропуск, свой пост, время слотов,
+ * вкл/выкл, привязка Telegram владельца, история опубликованного со ссылками, предупреждения.
+ */
+import { and, desc, eq } from 'drizzle-orm';
+import { config } from '../env';
+import { db } from '../db';
+import { channelPosts, type ChannelEdit } from '../db/schema';
+import { badRequest, notFound } from '../lib/errors';
+import { botApi } from '../lib/telegram';
+import { addDays, warsawDay } from '../bot/daily/state';
+import { isQuizScene } from '../bot/quiz/scenes';
+import { contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
+import { ensureChannelPlan, planRows, stockDays, type ChannelRow } from '../channel/plan';
+import { replaceItem } from '../channel/bot';
+import { sendPreview } from '../channel/tick';
+import { CHANNEL_PLAN_DAYS, CHANNEL_SLOTS, createLinkCode, readChannelSettings, slotAt, validTimes, writeChannelSettings, type ChannelSlot } from '../channel/state';
+
+/** Ссылка на сообщение в канале: t.me/<имя>/<id> (для числового id канала ссылки нет). */
+export function postLink(messageId: number | null): string | null {
+  const chat = config.channelChat;
+  if (!messageId || !chat.startsWith('@')) return null;
+  return `https://t.me/${chat.slice(1)}/${messageId}`;
+}
+
+function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>, now: Date) {
+  const content = contentOf(r.itemId, r.edit);
+  const at = slotAt(r.day, s.times[r.slot]);
+  return {
+    day: r.day,
+    slot: r.slot,
+    time: s.times[r.slot],
+    at: at.getTime(),
+    status: r.status,
+    itemId: r.itemId,
+    own: r.itemId.startsWith('own-'),
+    edited: !!r.edit && !r.itemId.startsWith('own-'),
+    rubric: content ? rubricLabel(content) : null,
+    content,
+    previewSent: !!r.previewMessageId,
+    error: r.error,
+    publishedAt: r.publishedAt ? r.publishedAt.getTime() : null,
+    link: postLink(r.channelMessageId),
+    editable: (r.status === 'planned' || r.status === 'approved') && now < at,
+  };
+}
+
+export async function channelOverview(now = new Date()) {
+  const today = warsawDay(now);
+  await ensureChannelPlan(today);
+  const [s, rows, stock, history] = await Promise.all([
+    readChannelSettings(),
+    planRows(today, CHANNEL_PLAN_DAYS),
+    stockDays(),
+    db.select().from(channelPosts).where(eq(channelPosts.status, 'published')).orderBy(desc(channelPosts.publishedAt)).limit(30),
+  ]);
+  const plannedDays = new Set(rows.map((r) => r.day)).size;
+  const warnings: string[] = [];
+  if (!s.ownerTelegramId) warnings.push('Telegram владельца не привязан: предпросмотр не приходит, ничего не публикуется.');
+  if (s.botError) warnings.push(`Ошибка Telegram: ${s.botError}`);
+  const left = plannedDays + stock.days;
+  if (left <= 7) warnings.push(`Запас постов заканчивается: хватит примерно на ${left} дн. (с учётом плана).`);
+  const missingSlots = CHANNEL_PLAN_DAYS * CHANNEL_SLOTS.length - rows.length;
+  if (missingSlots > 0) warnings.push(`В плане ${missingSlots} пустых слотов: запас кончился, повторов нет.`);
+  return {
+    settings: {
+      enabled: s.enabled,
+      preview: s.preview,
+      times: s.times,
+      owner: s.ownerTelegramId ? { linked: true, name: s.ownerName } : { linked: false, name: null },
+      botError: s.botError,
+      botErrorAt: s.botErrorAt,
+    },
+    channel: config.channelChat,
+    stock: { ...stock, daysWithPlan: left },
+    warnings,
+    plan: rows.map((r) => view(r, s, now)),
+    history: history.map((r) => {
+      const c = contentOf(r.itemId, r.edit);
+      return { day: r.day, slot: r.slot, publishedAt: r.publishedAt?.getTime() ?? null, link: postLink(r.channelMessageId), title: c ? titleOf(c) : r.itemId };
+    }),
+  };
+}
+
+const titleOf = (c: ChannelContent) => (c.kind === 'test' ? c.question : c.html.replace(/<[^>]+>/g, '').split('\n')[0]).slice(0, 120);
+
+async function rowOf(day: string, slot: ChannelSlot) {
+  const r = await db.select().from(channelPosts).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot))).get();
+  if (!r) throw notFound('channel_slot_not_found');
+  return r;
+}
+
+async function assertEditable(r: ChannelRow, now: Date) {
+  const s = await readChannelSettings();
+  if (!(r.status === 'planned' || r.status === 'approved') || now >= slotAt(r.day, s.times[r.slot])) throw badRequest('channel_slot_locked');
+  return s;
+}
+
+/** Карточка предпросмотра у владельца — строка статуса (кнопки больше не нужны). */
+async function closeCard(r: ChannelRow, text: string) {
+  if (!r.previewChatId || !r.previewMessageId) return;
+  await botApi('editMessageReplyMarkup', { chat_id: r.previewChatId, message_id: r.previewMessageId, reply_markup: statusKeyboard(text, r.day, r.slot) }).catch(() => {});
+}
+
+export type ContentInput = { question?: string; options?: string[]; explanation?: string; html?: string; image?: string };
+
+function buildEdit(kind: 'test' | 'post', b: ContentInput, own: boolean): ChannelEdit {
+  if (kind === 'test') return { ...(own ? { kind } : {}), question: b.question?.trim(), options: b.options?.map((o) => o.trim()), explanation: b.explanation?.trim() ?? '' };
+  if (b.image !== undefined && !isQuizScene(b.image)) throw badRequest('channel_bad_image');
+  return { ...(own ? { kind } : {}), html: b.html?.trim(), ...(b.image ? { image: b.image } : {}) };
+}
+
+/** Правка текста: проверка лимитов Telegram; правка — это и одобрение (владелец сам смотрел пост). */
+export async function editChannelPost(day: string, slot: ChannelSlot, b: ContentInput, now = new Date()) {
+  const r = await rowOf(day, slot);
+  await assertEditable(r, now);
+  const own = r.itemId.startsWith('own-');
+  const edit = { ...(r.edit ?? {}), ...stripUndefined(buildEdit(slotKind(slot), b, own)) };
+  const content = contentOf(r.itemId, edit);
+  if (!content) throw badRequest('channel_bad_content');
+  const err = contentError(content);
+  if (err) throw badRequest('channel_invalid', err);
+  await db.update(channelPosts).set({ edit, status: 'approved' }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot)));
+  await closeCard(r, '✏️ Змінено й схвалено в адмінці');
+}
+
+/** Свой пост вместо запаса: сразу одобрен. */
+export async function ownChannelPost(day: string, slot: ChannelSlot, b: ContentInput, now = new Date()) {
+  const r = await rowOf(day, slot);
+  await assertEditable(r, now);
+  const kind = slotKind(slot);
+  const id = `own-${crypto.randomUUID().slice(0, 8)}`;
+  const edit = stripUndefined(buildEdit(kind, b, true));
+  const content = contentOf(id, edit);
+  if (!content) throw badRequest('channel_bad_content');
+  const err = contentError(content);
+  if (err) throw badRequest('channel_invalid', err);
+  await db.update(channelPosts).set({ itemId: id, edit, status: 'approved', error: null }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot)));
+  await closeCard(r, '✏️ Замінено своїм постом в адмінці');
+}
+
+export async function setChannelPostStatus(day: string, slot: ChannelSlot, action: 'approve' | 'skip' | 'replace', now = new Date()) {
+  const r = await rowOf(day, slot);
+  const s = await assertEditable(r, now);
+  if (action === 'approve') {
+    await db.update(channelPosts).set({ status: 'approved' }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot)));
+    await closeCard(r, `✅ Схвалено в адмінці — вийде о ${s.times[slot]}`);
+    return;
+  }
+  if (action === 'skip') {
+    await db.update(channelPosts).set({ status: 'skipped' }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot)));
+    await closeCard(r, '⏭ Пропущено в адмінці');
+    return;
+  }
+  const next = await replaceItem(r);
+  if (!next) throw badRequest('channel_stock_empty');
+  await closeCard(r, '🔁 Замінено в адмінці');
+  // Карточка уже была у владельца — пришлём новую, чтобы в боте было видно актуальный пост.
+  if (r.previewMessageId && s.ownerTelegramId && s.enabled) {
+    const content = contentOf(next.itemId, null);
+    if (content) await sendPreview(next, content, s).catch(() => {});
+  }
+}
+
+export async function updateChannelSettings(b: { enabled?: boolean; preview?: string; times?: Partial<Record<ChannelSlot, string>> }) {
+  const cur = await readChannelSettings();
+  const preview = b.preview ?? cur.preview;
+  const times = { ...cur.times, ...(b.times ?? {}) };
+  if (!validTimes(preview, times)) throw badRequest('channel_bad_times');
+  // Новое включение — сброс прошлой ошибки Telegram: владелец, скорее всего, уже исправил права бота.
+  const reset = b.enabled === true && !cur.enabled ? { botError: null, botErrorAt: null } : {};
+  return writeChannelSettings({ ...(b.enabled === undefined ? {} : { enabled: b.enabled }), preview, times, ...reset });
+}
+
+export async function channelLinkCode(now = new Date()) {
+  const { code, expiresAt } = await createLinkCode(now);
+  return { code, expiresAt, command: `/kanal ${code}`, botUrl: `https://t.me/${config.botUsername}` };
+}
+
+export async function unlinkChannelOwner() {
+  return writeChannelSettings({ ownerTelegramId: null, ownerName: null });
+}
+
+function stripUndefined<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+}
+
+export const channelDays = (today: string) => Array.from({ length: CHANNEL_PLAN_DAYS }, (_, i) => addDays(today, i));

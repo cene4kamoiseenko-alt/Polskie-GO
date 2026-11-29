@@ -3,6 +3,8 @@
  * Кожна зміна записується в admin_audit_logs.
  */
 import { emptyIfNoTable, recentErrors } from '../services/error-log';
+import { channelLinkCode, channelOverview, editChannelPost, ownChannelPost, setChannelPostStatus, unlinkChannelOwner, updateChannelSettings } from '../services/channel-admin';
+import { CHANNEL_SLOTS, readChannelSettings, TIME_RE } from '../channel/state';
 import { perfSummary } from '../services/perf';
 import { contentReadiness, type ContentReadiness } from '../content/readiness';
 import { CITY_CONTENT } from '../content/seed';
@@ -1127,6 +1129,60 @@ a.patch('/daily-quiz/plan/:day', async (c) => {
   await assertDayEditable(day);
   await setDaySkipped(day, skipped, c.get('admin')!.id);
   await audit(c, 'daily_quiz_skip', 'daily_quiz', day, { day, skipped });
+  return c.json({ ok: true });
+});
+// ───── Канал @polskigoo: автопостинг (1.0, этап 4) ─────
+const chSlot = z.enum(CHANNEL_SLOTS);
+const chTime = z.string().regex(TIME_RE);
+const chContent = z.object({
+  question: z.string().max(300).optional(),
+  options: z.array(z.string().max(100)).min(2).max(4).optional(),
+  explanation: z.string().max(200).optional(),
+  html: z.string().max(4000).optional(),
+  image: z.string().max(40).optional(),
+});
+a.get('/channel', async (c) => {
+  needRole(c, 'SUPERADMIN', 'SUPPORT');
+  return c.json(await channelOverview());
+});
+a.patch('/channel/settings', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  const b = z.object({ enabled: z.boolean().optional(), preview: chTime.optional(), times: z.object({ test1: chTime, post: chTime, test2: chTime }).partial().optional() }).parse(await body(c));
+  const before = await readChannelSettings();
+  const after = await updateChannelSettings(b);
+  const action = b.enabled === true && !before.enabled ? 'channel_start' : b.enabled === false && before.enabled ? 'channel_stop' : 'channel_settings';
+  await audit(c, action, 'channel', null, { before: { enabled: before.enabled, preview: before.preview, times: before.times }, after: { enabled: after.enabled, preview: after.preview, times: after.times } });
+  return c.json({ ok: true });
+});
+a.post('/channel/link', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  const link = await channelLinkCode();
+  await audit(c, 'channel_link_code', 'channel', null, { expiresAt: link.expiresAt });
+  return c.json(link);
+});
+a.delete('/channel/link', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  await unlinkChannelOwner();
+  await audit(c, 'channel_unlink', 'channel', null, {});
+  return c.json({ ok: true });
+});
+a.patch('/channel/plan/:day/:slot', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  const day = dqDay.parse(c.req.param('day'));
+  const slot = chSlot.parse(c.req.param('slot'));
+  const b = z.union([z.object({ action: z.enum(['approve', 'skip', 'replace']) }), z.object({ content: chContent })]).parse(await body(c));
+  if ('action' in b) await setChannelPostStatus(day, slot, b.action);
+  else await editChannelPost(day, slot, b.content);
+  await audit(c, 'channel_plan', 'channel', `${day}:${slot}`, b);
+  return c.json({ ok: true });
+});
+a.put('/channel/plan/:day/:slot', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  const day = dqDay.parse(c.req.param('day'));
+  const slot = chSlot.parse(c.req.param('slot'));
+  const b = chContent.parse(await body(c));
+  await ownChannelPost(day, slot, b);
+  await audit(c, 'channel_own_post', 'channel', `${day}:${slot}`, b);
   return c.json({ ok: true });
 });
 a.patch('/daily-quiz/questions/:id', async (c) => {
