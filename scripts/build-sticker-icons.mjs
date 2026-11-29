@@ -13,6 +13,12 @@
  *  1) альфа < 16 → 0 (на листах лёгкая дымка 1–15 на 3–41 % площади), дальше чистка как у мастеров (scripts/lib/sprite.mjs: ≥ 240 → 255, крошки, дырочки);
  *  2) убираются куски, которые касаются края рамки, кроме самого большого (это сам стикер), — это края соседних стикеров; «искорки» стикера края не касаются;
  *  3) рисунок обрезается по альфе и вписывается в 256×256 с полем 8 px по центру.
+ *
+ * Логотип «PolskiGo» (docs/design/stickers-2026-11-28/logo.webp, 2172×724, в том же стиле) — та же чистка альфы, обрезка по содержимому с полем 4 px, затем
+ *  · apps/web/src/assets/brand/logo.webp — шапка главной (высота LOGO_HEADER_H: на экране ~36 px, хватает на DPR 3 с запасом);
+ *  · apps/web/src/assets/splash/royal/logo.webp — заставка (ширина LOGO_SPLASH_W: группа логотипа ~74 % ширины экрана, на DPR 3 ≈ 870 px).
+ * Прежний логотип «POLSKI GO» с отдельным украшением-короной (scripts/build-splash-art.mjs) заменён: у нового свои украшения (искры, лента-флаг),
+ * поэтому корона на заставке убрана, а логотип занимает всю группу. Соотношение сторон печатается — оно же в apps/web/src/lib/splashArt.ts (LOGO) и index.html.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { readRGBA, crop, bounds, cleanSprite, sharp } from './lib/sprite.mjs';
@@ -127,3 +133,24 @@ for (const [name, [sheet, rect]] of Object.entries(STICKERS)) {
   report.push(`${name.padEnd(14)} ${sheet.padEnd(8)} ${art.w}×${art.h}  края соседей: ${cut}  крошки: ${stats.removed}`);
 }
 console.log(report.join('\n'));
+
+// ── Логотип ──
+const LOGO_HEADER_H = 216;
+const LOGO_SPLASH_W = 900;
+const logoSrc = await readRGBA(new URL('logo.webp', SHEETS).pathname);
+for (let i = 3; i < logoSrc.data.length; i += 4) if (logoSrc.data[i] < 16) logoSrc.data[i] = 0;
+cleanSprite(logoSrc, { minArea: 60, defringe: false });
+const [lx0, ly0, lx1, ly1] = bounds(logoSrc, 0);
+const LOGO_PAD = 4;
+const logoArt = crop(logoSrc, [Math.max(0, lx0 - LOGO_PAD), Math.max(0, ly0 - LOGO_PAD), Math.min(logoSrc.w - 1, lx1 + LOGO_PAD), Math.min(logoSrc.h - 1, ly1 + LOGO_PAD)]);
+const logoRaw = (w, h) => sharp(Buffer.from(logoArt.data), { raw: { width: logoArt.w, height: logoArt.h, channels: 4 } }).resize(w, h, { kernel: 'lanczos3' }).webp({ quality: 92, alphaQuality: 100, effort: 6 }).toBuffer();
+const ratio = logoArt.w / logoArt.h;
+const brandDir = outArg ? `${outArg}brand/` : new URL('../apps/web/src/assets/brand/', import.meta.url).pathname;
+const splashDir = outArg ? `${outArg}splash/` : new URL('../apps/web/src/assets/splash/royal/', import.meta.url).pathname;
+mkdirSync(brandDir, { recursive: true });
+mkdirSync(splashDir, { recursive: true });
+const headerW = Math.round(LOGO_HEADER_H * ratio), splashH = Math.round(LOGO_SPLASH_W / ratio);
+writeFileSync(`${brandDir}logo.webp`, await logoRaw(headerW, LOGO_HEADER_H));
+writeFileSync(`${splashDir}logo.webp`, await logoRaw(LOGO_SPLASH_W, splashH));
+console.log(`логотип: обрезка ${logoArt.w}×${logoArt.h}, соотношение ${ratio.toFixed(4)}; шапка ${headerW}×${LOGO_HEADER_H}, заставка ${LOGO_SPLASH_W}×${splashH}`);
+

@@ -842,18 +842,11 @@ html.reduced-motion .tab-enter-next, html.reduced-motion .tab-enter-prev { anima
   width: calc(var(--ug) * var(--brand-w));
   height: calc(var(--ug) * var(--brand-h));
 }
-.splash-orn,
 .splash-logo {
   position: absolute;
   display: block;
   object-fit: contain;
   user-select: none;
-}
-.splash-orn {
-  left: var(--orn-l);
-  top: var(--orn-t);
-  width: var(--orn-w);
-  height: var(--orn-h);
 }
 .splash-logo {
   left: var(--logo-l);

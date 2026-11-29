@@ -9,8 +9,9 @@
  * 3. Ошибка сервера, нет сети (значок wi-fi, «Повторить» в кадре), медленный профиль (честное «связь медленная» и одна кнопка).
  * 4. Мгновенная заставка index.html (без JS) и заставка React: логотип на одном и том же месте с точностью до пикселя — без прыжка.
  * 5. Знакомство: сцена приподнята, логотип цел, слоган и шаги под ним, реплика и кнопки в кадре.
- * 6. Логотип с украшением — группа шириной не больше 80 % экрана по центру, ниже шапки Telegram (safe area + 12 px, не выше 44 px), украшение внутри группы.
- * 7. Минимальное время показа заставки (SPLASH_MIN_MS из lib/boot.ts): быстрый повторный запуск держит её не меньше, смена идёт до 100 %.
+ * 6. Логотип (с 2026-11-29 — «PolskiGo» со своими украшениями, без отдельной короны) — группа шириной не больше 80 % экрана по центру, ниже шапки Telegram (safe area + 12 px, не выше 44 px), украшение внутри группы.
+ * 7. Минимальное время показа заставки (SPLASH_MIN_MS из lib/boot.ts, правило этапа 1.2): первый запуск за день держит её не меньше и доводит полосу
+ *    до 100 %; повторный запуск в тот же день — без паузы.
  * 0. Слой Бобека (файл): вырезка из архива обрезала лапы и оставляла по их краю просвечивающие серые полосы (владелец увидел на телефоне 2026-11-01); теперь слой — чистая
  *    вырезка владельца: внутри силуэта нет полупрозрачных пикселей (в мастере «непрозрачное» — 253 из 255, конвейер доводит до 255), лапы целые.
  */
@@ -117,14 +118,15 @@ async function main() {
       check(overlap <= beaver.h * VISIBLE * 0.06, `${tag}: карточка почти не заходит на Бобека (перекрытие ${Math.round(overlap)} px из ${Math.round(beaver.h * VISIBLE)})`);
       check(card.y >= logo.b, `${tag}: карточка ниже логотипа`);
       const brand = await box(u.page, '.splash-lockup');
-      const orn = await box(u.page, '.splash-orn');
-      check(brand.w <= w * 0.8 && brand.w >= w * 0.55, `${tag}: логотип с украшением — не больше 80 % экрана (${Math.round((brand.w / w) * 100)} %)`);
+      check(brand.w <= w * 0.8 && brand.w >= w * 0.55, `${tag}: логотип — не больше 80 % экрана (${Math.round((brand.w / w) * 100)} %)`);
       check(Math.abs(brand.x + brand.w / 2 - w / 2) <= 1.5, `${tag}: группа логотипа по центру`);
       check(brand.y >= 43.5, `${tag}: группа логотипа ниже кнопок Telegram (верх ${Math.round(brand.y)} px, не выше 44)`);
-      check(orn.x >= brand.x - 1 && orn.r <= brand.r + 1 && orn.y >= brand.y - 1 && orn.b <= logo.b, `${tag}: украшение внутри группы, над логотипом`);
+      // Логотип «PolskiGo» (2026-11-29) со своими украшениями: отдельной короны над ним нет, он занимает всю группу.
+      check((await u.page.locator('.splash-orn').count()) === 0, `${tag}: отдельного украшения над логотипом нет`);
+      check(Math.abs(logo.x - brand.x) <= 1 && Math.abs(logo.w - brand.w) <= 1 && Math.abs(logo.y - brand.y) <= 1 && Math.abs(logo.h - brand.h) <= 1, `${tag}: логотип занимает всю группу (${Math.round(logo.w)}×${Math.round(logo.h)} из ${Math.round(brand.w)}×${Math.round(brand.h)})`);
       check(await u.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: нет горизонтальной прокрутки`);
-      const imgs = await u.page.locator('.splash img.splash-bg, .splash img.splash-logo, .splash img.splash-orn, .splash img.splash-beaver').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0));
-      check(imgs.length === 4 && imgs.every(Boolean), `${tag}: фон, логотип, украшение и Бобек загружены`);
+      const imgs = await u.page.locator('.splash img.splash-bg, .splash img.splash-logo, .splash img.splash-beaver').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0));
+      check(imgs.length === 3 && imgs.every(Boolean), `${tag}: фон, логотип и Бобек загружены`);
       // Процент и полоса читаются одним запросом: прогресс обновляется ~15 раз в секунду, два запроса подряд могли бы попасть на разные кадры.
       const { doing, pct, bar } = await u.page.evaluate(() => ({
         doing: document.querySelector('[data-boot]')?.getAttribute('data-boot') ?? null,
@@ -254,8 +256,8 @@ async function main() {
       await pre.locator('.pre-logo').waitFor({ timeout: 10_000 });
       await pre.waitForTimeout(1200);
       const a = await box(pre, '.pre-logo');
-      const preOrn = await box(pre, '.pre-orn');
       const preBg = await box(pre, '.pre-bg');
+      const preOrns = await pre.locator('.pre-orn').count();
       await pre.screenshot({ path: `${OUT}/pre-${w}.png` });
       await ctxNoJs.close();
       await holdMe(u.page, 6_000);
@@ -263,9 +265,9 @@ async function main() {
       await u.page.locator('.splash-logo').waitFor({ timeout: 20_000 });
       const b = await box(u.page, '.splash-logo');
       const bgB = await box(u.page, '.splash-bg');
-      const ornB = await box(u.page, '.splash-orn');
-      const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h), Math.abs(preBg.w - bgB.w), Math.abs(preBg.y - bgB.y), Math.abs(preOrn.x - ornB.x), Math.abs(preOrn.y - ornB.y), Math.abs(preOrn.w - ornB.w));
-      check(d <= 1, `${w}px: логотип, украшение и фон в index.html и в React совпадают до пикселя (разница ${d.toFixed(2)} px)`);
+      const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h), Math.abs(preBg.w - bgB.w), Math.abs(preBg.y - bgB.y));
+      check(d <= 1, `${w}px: логотип и фон в index.html и в React совпадают до пикселя (разница ${d.toFixed(2)} px)`);
+      check(preOrns === 0, `${w}px: мгновенная заставка без отдельного украшения (${preOrns})`);
       await u.context.close();
     }
 
@@ -308,31 +310,43 @@ async function main() {
       await u.context.close();
     }
 
-    // ── 7. Минимальное время показа: быстрый повторный запуск держит заставку, смена идёт до 100 % ──
+    // ── 7. Минимальное время показа (правило этапа 1.2, splashMinMs): первый запуск за день держит заставку не меньше SPLASH_MIN_MS
+    //       и доводит полосу до 100 %; повторный запуск в тот же день — без искусственной паузы ──
     {
       // Значение — из исходника (одна константа), чтобы тест не расходился с приложением.
-      const SPLASH_MIN_MS = Number(/SPLASH_MIN_MS\s*=\s*(\d+)/.exec(readFileSync(resolve(root, 'apps/web/src/lib/boot.ts'), 'utf8'))?.[1]);
-      check(SPLASH_MIN_MS >= 2000, `минимум показа заставки задан в lib/boot.ts (${SPLASH_MIN_MS} мс)`);
+      const BOOT = readFileSync(resolve(root, 'apps/web/src/lib/boot.ts'), 'utf8');
+      const SPLASH_MIN_MS = Number(/SPLASH_MIN_MS\s*=\s*(\d+)/.exec(BOOT)?.[1]);
+      const DAY_KEY = /SPLASH_DAY_KEY\s*=\s*'([^']+)'/.exec(BOOT)?.[1] ?? '';
+      check(SPLASH_MIN_MS >= 2000 && DAY_KEY.length > 0, `минимум показа и ключ дня заданы в lib/boot.ts (${SPLASH_MIN_MS} мс, «${DAY_KEY}»)`);
       const u = await userPage(String(++n), [390, 844]);
       await u.page.goto(u.url('/'));
       await u.page.getByText('Учиться дальше', { exact: true }).waitFor({ timeout: 30_000 });
       await u.page.waitForTimeout(500);
-      const t0 = Date.now();
-      await u.page.reload();
-      let maxPct = 0, goneAt = -1, sawDone = false;
-      while (Date.now() - t0 < 12_000) {
-        const st = await u.page.evaluate(() => {
-          const pct = document.querySelector('.splash-pct');
-          return { splash: !!document.querySelector('.splash'), pct: pct ? Number(pct.textContent?.replace('%', '')) : null };
-        });
-        if (st.pct !== null) maxPct = Math.max(maxPct, st.pct);
-        if (st.pct === 100) sawDone = true;
-        if (!st.splash && goneAt < 0) { goneAt = Date.now() - t0; break; }
-        await u.page.waitForTimeout(40);
-      }
-      check(goneAt >= SPLASH_MIN_MS - 250, `повторный запуск: заставка держится не меньше ${SPLASH_MIN_MS} мс (исчезла на ${goneAt} мс)`);
-      check(goneAt > 0 && goneAt < SPLASH_MIN_MS + 4000, `повторный запуск: после минимума заставка уходит сама (${goneAt} мс)`);
-      check(sawDone || maxPct >= 97, `повторный запуск: перед уходом полоса доходит до 100 % (максимум ${maxPct} %)`);
+      const measure = async () => {
+        const t0 = Date.now();
+        await u.page.reload();
+        let maxPct = 0, goneAt = -1, sawDone = false;
+        while (Date.now() - t0 < 12_000) {
+          const st = await u.page.evaluate(() => {
+            const pct = document.querySelector('.splash-pct');
+            return { splash: !!document.querySelector('.splash'), pct: pct ? Number(pct.textContent?.replace('%', '')) : null };
+          });
+          if (st.pct !== null) maxPct = Math.max(maxPct, st.pct);
+          if (st.pct === 100) sawDone = true;
+          if (!st.splash && goneAt < 0) { goneAt = Date.now() - t0; break; }
+          await u.page.waitForTimeout(40);
+        }
+        return { goneAt, maxPct, sawDone };
+      };
+      // Первый запуск за день: отметки дня нет.
+      await u.page.evaluate((k) => localStorage.removeItem(k), DAY_KEY);
+      const first = await measure();
+      check(first.goneAt >= SPLASH_MIN_MS - 250, `первый запуск за день: заставка держится не меньше ${SPLASH_MIN_MS} мс (исчезла на ${first.goneAt} мс)`);
+      check(first.goneAt > 0 && first.goneAt < SPLASH_MIN_MS + 4000, `первый запуск за день: после минимума заставка уходит сама (${first.goneAt} мс)`);
+      check(first.sawDone || first.maxPct >= 97, `первый запуск за день: перед уходом полоса доходит до 100 % (максимум ${first.maxPct} %)`);
+      // Повторный запуск в тот же день: отметка уже стоит — искусственной паузы нет.
+      const again = await measure();
+      check(again.goneAt > 0 && again.goneAt < SPLASH_MIN_MS - 250, `повторный запуск в тот же день: без паузы ${SPLASH_MIN_MS} мс (исчезла на ${again.goneAt} мс)`);
       await u.context.close();
     }
     check(pageErrors.length === 0, `без ошибок страницы${pageErrors.length ? ': ' + pageErrors.slice(0, 3).join(' | ') : ''}`);

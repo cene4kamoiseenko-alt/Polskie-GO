@@ -10,7 +10,6 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <!-- Заставка: спершу логотип (він малюється першим і задає FCP), потім фон (Варшава, шари власника); той самий srcset і sizes, що в <img> нижче й у Splash.tsx. -->
     <link rel="preload" as="image" href="/src/assets/splash/royal/logo.webp" fetchpriority="high" />
-    <link rel="preload" as="image" href="/src/assets/splash/royal/orn.webp" fetchpriority="high" />
     <link rel="preload" as="image" href="/src/assets/splash/royal/bg.webp" imagesrcset="/src/assets/splash/royal/bg@640.webp 640w, /src/assets/splash/royal/bg.webp 941w" imagesizes="(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw" fetchpriority="low" />
     <script>
       // Профіль (і дані головної) запитуємо одразу, паралельно із завантаженням JS: збереженим токеном і лише для того ж
@@ -48,14 +47,12 @@
       .pre-stage { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 941); height: calc(var(--u) * 1672); transform: translate(-50%, -50%); }
       .pre-bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.3s ease-out; }
       .pre-bg.on { opacity: 1; }
-      /* Логотип с украшением — группа под шапкой Telegram, масштаб по ширине экрана (те же числа, что в index.css и lib/splashArt.ts). */
+      /* Логотип — группа под шапкой Telegram, масштаб по ширине экрана (те же числа, что в index.css и lib/splashArt.ts). */
       .pre-brandbar { position: absolute; left: 0; right: 0; top: max(calc(var(--safe-t, 0px) + 12px), 44px); display: flex; justify-content: center; }
-      .pre-lockup { --ug: min(calc(100vw / 941), calc(100vh / 1672 * 1.2)); position: relative; width: calc(var(--ug) * 694.7); height: calc(var(--ug) * 286.2);
+      .pre-lockup { --ug: min(calc(100vw / 941), calc(100vh / 1672 * 1.2)); position: relative; width: calc(var(--ug) * 694.7); height: calc(var(--ug) * 264.7);
         animation: pre-logo-arrive 0.85s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
       @supports (height: 100dvh) { .pre-lockup { --ug: min(calc(100vw / 941), calc(100dvh / 1672 * 1.2)); } }
-      .pre-orn, .pre-logo { position: absolute; display: block; object-fit: contain; }
-      .pre-orn { left: 19.340%; top: 0; width: 61.033%; height: 46.823%; }
-      .pre-logo { left: 0; top: 52.988%; width: 100%; height: 47.012%; }
+      .pre-logo { position: absolute; display: block; object-fit: contain; left: 0; top: 0; width: 100%; height: 100%; }
       /* Не с нуля: элемент с opacity 0 браузер не засчитывает как первую отрисовку (FCP), а анимация идёт на композиторе и страницу не перерисовывает. */
       @keyframes pre-logo-arrive { from { transform: translateY(-15px) scale(0.94); opacity: 0.01; } }
       @media (prefers-reduced-motion: reduce) { .pre-lockup { animation: none; } .pre-bg { transition: none; } }
@@ -66,8 +63,7 @@
       <img class="pre-bg" src="/src/assets/splash/royal/bg.webp" srcset="/src/assets/splash/royal/bg@640.webp 640w, /src/assets/splash/royal/bg.webp 941w" sizes="(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw" width="941" height="1672" alt="" fetchpriority="low" />
     </div>
     <div class="pre-brandbar"><div class="pre-lockup">
-      <img class="pre-orn" src="/src/assets/splash/royal/orn.webp" width="424" height="134" alt="" fetchpriority="high" />
-      <img class="pre-logo" src="/src/assets/splash/royal/logo.webp" width="868" height="168" alt="" fetchpriority="high" />
+      <img class="pre-logo" src="/src/assets/splash/royal/logo.webp" width="900" height="343" alt="" fetchpriority="high" />
     </div></div></div></div>
     <script>
       // Фон проявляється, коли завантажився; якщо встиг раніше, ніж дійшло до цього скрипта, — одразу. Без атрибута onload:

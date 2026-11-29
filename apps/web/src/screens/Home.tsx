@@ -40,10 +40,10 @@ export const RANKS: [number, string][] = [
 ];
 export const rankFor = (level: number) => RANKS.find(([l]) => level >= l)![1];
 
-/** Логотип-вордмарк для шапки: POLSKI GO з прапорцем. */
+/** Логотип для шапки: «PolskiGo» владельца (2026-11-29, стикер с белой обводкой, 2,62 : 1). Он выше прежнего вытянутого «POLSKI GO», поэтому высота 2,2 × size (при size 19 — ~42 px, ширина ~110 px: уже прежних 132 px, шапка не тесная). */
 export function Wordmark({ size = 22 }: { size?: number }) {
   const logo = brandAsset('logo');
-  if (logo) return <img src={logo} alt="POLSKI GO" height={size * 1.36} style={{ height: size * 1.36, width: 'auto' }} draggable={false} />;
+  if (logo) return <img src={logo} alt="POLSKI GO" height={size * 2.2} style={{ height: size * 2.2, width: 'auto' }} draggable={false} />;
   return (
     <svg viewBox="0 0 150 30" height={size * 1.36} aria-label="POLSKI GO" role="img">
       <g fontFamily="Nunito, ui-rounded, system-ui, sans-serif" fontWeight="900" fontStyle="italic" fontSize="24" letterSpacing="-0.6">

@@ -150,11 +150,10 @@ export function SplashScene({ slogan, steps, loading, error, onRetry, lift, chil
         </div>
       </div>
       <div className="splash-shade" aria-hidden />
-      {/* Логотип с украшением — группа под шапкой Telegram, масштаб по ширине экрана; те же размеры и места, что в мгновенной заставке index.html. */}
+      {/* Логотип — группа под шапкой Telegram, масштаб по ширине экрана; те же размеры и место, что в мгновенной заставке index.html. */}
       <div className="splash-brandbar">
         <div className="splash-lockup">
-          <img className="splash-orn" src={art.orn} alt="" width={424} height={134} draggable={false} />
-          <img className="splash-logo" src={art.logo} alt="POLSKI GO" width={868} height={168} draggable={false} />
+          <img className="splash-logo" src={art.logo} alt="POLSKI GO" width={900} height={343} draggable={false} />
         </div>
         {(slogan || steps) && (
           <header className="splash-head">
