@@ -58,6 +58,10 @@ describe('админка «Канал»', () => {
     const post = r.body.plan.find((p: { slot: string }) => p.slot === 'post');
     expect(post.content.kind).toBe('post');
     expect(post.rubric).toBeTruthy();
+    expect(post.imageUrl).toMatch(/\/bot\/quiz\/[a-z-]+\.jpg/);
+    expect(test.imageUrl).toBeNull();
+    expect(r.body.scenes).toHaveLength(16);
+    expect(r.body.scenes[0]).toMatchObject({ id: expect.any(String), label: expect.any(String), imageUrl: expect.stringContaining('/bot/quiz/') });
     expect(r.body.warnings.join(' ')).toContain('не привязан');
     expect(r.body.channel).toBe('@polskigoo');
   });

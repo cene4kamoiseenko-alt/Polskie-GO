@@ -9,7 +9,8 @@ import { channelPosts, type ChannelEdit } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { botApi } from '../lib/telegram';
 import { addDays, warsawDay } from '../bot/daily/state';
-import { isQuizScene } from '../bot/quiz/scenes';
+import { isQuizScene, QUIZ_SCENES, quizSceneFile, SCENE_LABELS } from '../bot/quiz/scenes';
+import { botImageUrl } from '../bot/catalog';
 import { contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
 import { ensureChannelPlan, planRows, stockDays, type ChannelRow } from '../channel/plan';
 import { replaceItem } from '../channel/bot';
@@ -37,6 +38,7 @@ function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>,
     edited: !!r.edit && !r.itemId.startsWith('own-'),
     rubric: content ? rubricLabel(content) : null,
     content,
+    imageUrl: content?.kind === 'post' ? botImageUrl(quizSceneFile(content.image)) : null,
     previewSent: !!r.previewMessageId,
     error: r.error,
     publishedAt: r.publishedAt ? r.publishedAt.getTime() : null,
@@ -72,6 +74,7 @@ export async function channelOverview(now = new Date()) {
       botErrorAt: s.botErrorAt,
     },
     channel: config.channelChat,
+    scenes: QUIZ_SCENES.map((id) => ({ id, label: SCENE_LABELS[id].ru, imageUrl: botImageUrl(quizSceneFile(id)) })),
     stock: { ...stock, daysWithPlan: left },
     warnings,
     plan: rows.map((r) => view(r, s, now)),

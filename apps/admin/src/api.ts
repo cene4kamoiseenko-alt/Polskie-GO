@@ -49,6 +49,12 @@ const ERRORS: Record<string, string> = {
   bad_link_code: 'Метка: латиница, цифры, _ и -, от 2 до 40 знаков',
   link_not_found: 'Ссылка не найдена',
   audio_job_not_found: 'Задание озвучки не найдено',
+  channel_slot_locked: 'Этот пост уже не изменить: его время прошло или он уже вышел, пропущен или не вышел',
+  channel_slot_not_found: 'Такого поста в плане нет — обновите страницу',
+  channel_bad_times: 'Время должно идти по порядку: предпросмотр раньше первого теста, тест → пост → тест',
+  channel_stock_empty: 'Запас пуст: заменить нечем — напишите свой пост',
+  channel_bad_image: 'Такой картинки нет — выберите одну из сцен',
+  channel_bad_content: 'Пост не собрать: заполните все поля',
 };
 const message = (body: any, status: string) => {
   if (body?.issues) return body.issues.map((i: any) => `${i.path?.join('.')}: ${i.message}`).join('; ');

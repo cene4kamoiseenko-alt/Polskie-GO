@@ -484,6 +484,42 @@ async function main() {
       await p.locator('[data-user-daily]').waitFor({ timeout: 10_000 });
       check((await p.locator('[data-user-daily]').innerText()).includes('✓ верно'), `${width}px карточка игрока: блок «Вопросы дня»`);
 
+      // «Канал» (1.0, этап 4): план на 14 дней по 3 поста «в виде поста», автопостинг выключен и Telegram владельца не привязан;
+      // привязка кодом, одобрение, правка (= одобрение) и пропуск поста на завтра. В канал при этом ничего не уходит: нет владельца.
+      await go('Канал', 'Канал');
+      await p.locator('[data-channel-slot]').first().waitFor({ timeout: 15_000 });
+      check((await p.locator('[data-channel-slot]').count()) === 42, `${width}px «Канал»: план на 14 дней по 3 поста (${await p.locator('[data-channel-slot]').count()})`);
+      check((await p.locator('[data-channel-settings]').innerText()).includes('автопостинг выключен'), `${width}px «Канал»: автопостинг выключен, пока владелец не запустит`);
+      check((await p.locator('[data-channel-warnings]').innerText()).includes('не привязан'), `${width}px «Канал»: предупреждение «Telegram владельца не привязан»`);
+      check((await p.locator('[data-channel-test] li').first().innerText()).startsWith('✅'), `${width}px «Канал»: в тесте верный вариант отмечен`);
+      check((await p.locator('[data-channel-post] img').count()) === 14, `${width}px «Канал»: у каждого поста картинка`);
+      await noHScroll('канал: план');
+      await axe('«Канал» (план)');
+      await p.screenshot({ path: `${OUT}/channel-plan-${width}.png`, fullPage: false });
+      if (wide) {
+        await p.click('[data-channel-owner] button:has-text("Привязать Telegram")');
+        await p.locator('[data-channel-code]').waitFor({ timeout: 10_000 });
+        check(/\/kanal \d{6}/.test(await p.locator('[data-channel-code]').innerText()), `${width}px «Канал»: код привязки «/kanal КОД» на 10 минут`);
+        const day2 = p.locator('[data-channel-plan] section').nth(1);
+        await day2.locator('[data-channel-slot] button:has-text("Одобрить")').first().click();
+        await toast('Одобрено');
+        check(true, `${width}px «Канал»: пост на завтра одобрен`);
+        const test2 = day2.locator('[data-channel-slot$=":test2"]');
+        await test2.locator('button:has-text("Изменить")').click();
+        await test2.locator('[data-channel-editor] textarea').first().fill('Що означає «kanapa»?');
+        await test2.locator('[data-channel-editor] button:has-text("Сохранить и одобрить")').click();
+        await toast('Изменено и одобрено');
+        const edited = await test2.locator('[data-channel-test]', { hasText: 'Що означає «kanapa»?' }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+        check(edited && (await test2.innerText()).includes('одобрен'), `${width}px «Канал»: правка поста — сразу одобрение`);
+        await day2.locator('[data-channel-slot$=":post"] button:has-text("Пропустить")').click();
+        await p.click('[data-dialog-confirm]');
+        await toast('Пропущено');
+        check(true, `${width}px «Канал»: пропуск поста с подтверждением`);
+        await p.waitForTimeout(400);
+        await axe('«Канал» (после действий)');
+        await p.screenshot({ path: `${OUT}/channel-actions-${width}.png`, fullPage: false });
+      }
+
       // «Журнал действий»: обычными словами, отбор по действию.
       await go('Журнал действий', 'Журнал действий');
       await p.locator('[data-audit] tbody tr:not([data-loading]):not([data-empty])').first().waitFor({ timeout: 10_000 });
