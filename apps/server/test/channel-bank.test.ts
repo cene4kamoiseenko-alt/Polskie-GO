@@ -29,10 +29,10 @@ const TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'ins', 's', 'strike', 'del'
 const RATIO_FLOOR = 6;
 
 describe('запас канала', () => {
-  it('на 4 недели: 28 тестов A2–B1, 28 тестов B2–C1, 28 постов; id уникальны', () => {
-    expect(CHANNEL_TESTS.filter((t) => t.level === 'A2-B1').length).toBeGreaterThanOrEqual(28);
-    expect(CHANNEL_TESTS.filter((t) => t.level === 'B2-C1').length).toBeGreaterThanOrEqual(28);
-    expect(CHANNEL_POSTS.length).toBeGreaterThanOrEqual(28);
+  it('на 2 месяца: 60 тестов A2–B1, 60 тестов B2–C1, 60 постов; id уникальны', () => {
+    expect(CHANNEL_TESTS.filter((t) => t.level === 'A2-B1').length).toBeGreaterThanOrEqual(60);
+    expect(CHANNEL_TESTS.filter((t) => t.level === 'B2-C1').length).toBeGreaterThanOrEqual(60);
+    expect(CHANNEL_POSTS.length).toBeGreaterThanOrEqual(60);
     const ids = CHANNEL_ITEMS.map((x) => x.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const t of CHANNEL_TESTS) expect(t.id).toMatch(/^ch-t-[a-z0-9-]+$/);
