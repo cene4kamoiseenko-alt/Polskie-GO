@@ -9,6 +9,7 @@ import { A1_PART_1 } from './bank/a1-1';
 import { A1_PART_2 } from './bank/a1-2';
 import { A1_PART_3 } from './bank/a1-3';
 import { A1_PART_4 } from './bank/a1-4';
+import { A1_PART_5 } from './bank/a1-5';
 import { A2_PART_1 } from './bank/a2-1';
 import { A2_PART_2 } from './bank/a2-2';
 import { A2_PART_3 } from './bank/a2-3';
@@ -53,6 +54,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [...SHOPPING, ...FOOD, ...TRANSPOR
   ...A1_PART_2,
   ...A1_PART_3,
   ...A1_PART_4,
+  ...A1_PART_5,
   ...A2_PART_1,
   ...A2_PART_2,
   ...A2_PART_3,
