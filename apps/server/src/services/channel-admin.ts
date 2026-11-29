@@ -2,7 +2,7 @@
  * Админка «Канал» (1.0, этап 4): план на 14 дней карточками, правка (= одобрение), замена, пропуск, свой пост, время слотов,
  * вкл/выкл, привязка Telegram владельца, история опубликованного со ссылками, предупреждения.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { config } from '../env';
 import { db } from '../db';
 import { channelPosts, type ChannelEdit } from '../db/schema';
@@ -11,7 +11,7 @@ import { botApi } from '../lib/telegram';
 import { addDays, warsawDay } from '../bot/daily/state';
 import { isQuizScene, QUIZ_SCENES, quizSceneFile, SCENE_LABELS } from '../bot/quiz/scenes';
 import { botImageUrl } from '../bot/catalog';
-import { contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
+import { CHANNEL_SOURCE, contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
 import { ensureChannelPlan, planRows, stockDays, type ChannelRow } from '../channel/plan';
 import { replaceItem } from '../channel/bot';
 import { sendPreview } from '../channel/tick';
@@ -47,14 +47,31 @@ function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>,
   };
 }
 
+/**
+ * Переходы из канала: люди, чьё первое касание — кнопка «🦫 Вчити з Бобеком» под постом (Telegram не сообщает о нажатиях, видно только тех, кто пришёл
+ * впервые). За 7 дней и всего; сколько из них открыли приложение и закончили урок. Чтение — по индексу метки.
+ */
+async function channelVisits(now: Date) {
+  const weekAgo = now.getTime() - 7 * 86_400_000;
+  const r = await db.get<{ total: number | null; week: number | null; app: number | null; lesson: number | null }>(sql`
+    SELECT COUNT(*) AS total,
+      SUM(CASE WHEN s.first_seen_at >= ${weekAgo} THEN 1 ELSE 0 END) AS week,
+      SUM(CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END) AS app,
+      SUM(CASE WHEN u.id IS NOT NULL AND EXISTS (SELECT 1 FROM learning_sessions ls WHERE ls.user_id = u.id AND ls.mode = 'LESSON' AND ls.status = 'FINISHED') THEN 1 ELSE 0 END) AS lesson
+    FROM user_sources s LEFT JOIN users u ON u.telegram_id = s.telegram_id
+    WHERE s.param = ${CHANNEL_SOURCE}`);
+  return { week: Number(r?.week ?? 0), total: Number(r?.total ?? 0), app: Number(r?.app ?? 0), lesson: Number(r?.lesson ?? 0) };
+}
+
 export async function channelOverview(now = new Date()) {
   const today = warsawDay(now);
   await ensureChannelPlan(today);
-  const [s, rows, stock, history] = await Promise.all([
+  const [s, rows, stock, history, visits] = await Promise.all([
     readChannelSettings(),
     planRows(today, CHANNEL_PLAN_DAYS),
     stockDays(),
     db.select().from(channelPosts).where(eq(channelPosts.status, 'published')).orderBy(desc(channelPosts.publishedAt)).limit(30),
+    channelVisits(now).catch(() => ({ week: 0, total: 0, app: 0, lesson: 0 })),
   ]);
   const plannedDays = new Set(rows.map((r) => r.day)).size;
   const warnings: string[] = [];
@@ -76,6 +93,7 @@ export async function channelOverview(now = new Date()) {
     channel: config.channelChat,
     scenes: QUIZ_SCENES.map((id) => ({ id, label: SCENE_LABELS[id].ru, imageUrl: botImageUrl(quizSceneFile(id)) })),
     stock: { ...stock, daysWithPlan: left },
+    visits,
     warnings,
     plan: rows.map((r) => view(r, s, now)),
     history: history.map((r) => {

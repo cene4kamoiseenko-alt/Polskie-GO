@@ -4,10 +4,12 @@
  *  • Шапка: включён ли автопостинг, предупреждения (Telegram не привязан, запас кончается, ошибка Telegram).
  *  • Настройки: время предпросмотра и слотов, привязка Telegram владельца (код «/kanal КОД» на 10 минут).
  *  • План на 14 дней: карточки «в виде поста», одобрить / пропустить / другой / изменить / свой пост.
+ *  • Переходы: сколько людей впервые пришло по кнопке под постами (метка tg_channel).
  *  • История: опубликованное со ссылками на пост в канале.
  * Менять может только суперадмин (сервер проверяет сам).
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from './api';
 import { useFeedback } from './feedback';
 import { Badge, Card, DataTable, Empty, Field, LoadError, PageHeader, Skeleton, cx, shortDay, useLoad, type Col, type Tone } from './ui';
@@ -38,6 +40,7 @@ type Overview = {
   channel: string;
   scenes: { id: string; label: string; imageUrl: string }[];
   stock: { days: number; daysWithPlan: number; free: Record<Slot, number> };
+  visits: { week: number; total: number; app: number; lesson: number };
   warnings: string[];
   plan: PlanItem[];
   history: { day: string; slot: Slot; publishedAt: number | null; link: string | null; title: string }[];
@@ -350,6 +353,25 @@ export function Channel({ superadmin }: { superadmin: boolean }) {
           <span>
             Хватит примерно на <b>{o.stock.daysWithPlan}</b> дн. вместе с планом
           </span>
+        </div>
+      </Card>
+      <Card title="Переходы из канала" subtitle="Кто впервые пришёл по кнопке «🦫 Вчити з Бобеком» под постами" data-channel-visits>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span>
+            За 7 дней: <b>{o.visits.week}</b>
+          </span>
+          <span>
+            Всего: <b>{o.visits.total}</b>
+          </span>
+          <span>
+            Открыли приложение: <b>{o.visits.app}</b>
+          </span>
+          <span>
+            Закончили урок: <b>{o.visits.lesson}</b>
+          </span>
+          <Link className="link" to="/traffic">
+            Подробнее в «Источниках» →
+          </Link>
         </div>
       </Card>
       <Card title="План на 14 дней" subtitle="Так посты выйдут в канале; верный ответ теста отмечен только здесь" data-channel-plan>

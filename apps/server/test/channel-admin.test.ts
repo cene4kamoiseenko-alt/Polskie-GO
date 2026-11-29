@@ -5,11 +5,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../src/db';
-import { adminAuditLogs, channelPosts } from '../src/db/schema';
+import { adminAuditLogs, channelPosts, userSources } from '../src/db/schema';
 import { addDays, warsawDay } from '../src/bot/daily/state';
 import { handleChannelLink } from '../src/channel/bot';
 import { readChannelSettings } from '../src/channel/state';
-import { disposeEnv, getEnv, request } from './helpers';
+import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram } from './tg-fake';
 
 afterAll(disposeEnv);
@@ -107,6 +107,15 @@ describe('админка «Канал»', () => {
     expect((await root('PATCH', `/channel/plan/${day}/test1`, { action: 'skip' })).status).toBe(200);
     expect((await row(day, 'test1'))!.status).toBe('skipped');
     expect((await root('PATCH', `/channel/plan/${day}/test1`, { action: 'approve' })).body.error).toBe('channel_slot_locked');
+  });
+
+  it('переходы из канала (кнопка «Вчити з Бобеком», метка tg_channel): за 7 дней и всего, сколько открыли приложение', async () => {
+    await login({ start_param: 'tg_channel' });
+    await db.insert(userSources).values([
+      { telegramId: 991_000_001, param: 'tg_channel', via: 'bot', firstSeenAt: new Date(Date.now() - 30 * 86_400_000) },
+      { telegramId: 991_000_002, param: 'tt_video', via: 'bot', firstSeenAt: new Date() },
+    ]);
+    expect((await root('GET', '/channel')).body.visits).toEqual({ week: 1, total: 2, app: 1, lesson: 0 });
   });
 
   it('время слотов: по порядку, иначе 400; включение пишется в журнал', async () => {

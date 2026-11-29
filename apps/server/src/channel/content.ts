@@ -70,7 +70,8 @@ export function contentError(c: ChannelContent): string | null {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Ссылка в бота с меткой канала (канал «Telegram» в «Источниках»). */
-export const channelBotUrl = () => `https://t.me/${config.botUsername}?start=tg_channel`;
+export const CHANNEL_SOURCE = 'tg_channel';
+export const channelBotUrl = () => `https://t.me/${config.botUsername}?start=${CHANNEL_SOURCE}`;
 export const channelKeyboard = () => ({ inline_keyboard: [[{ text: '🦫 Вчити з Бобеком', url: channelBotUrl() }]] });
 
 /** Параметры sendPoll / sendPhoto для канала. */

@@ -493,6 +493,7 @@ async function main() {
       check((await p.locator('[data-channel-warnings]').innerText()).includes('не привязан'), `${width}px «Канал»: предупреждение «Telegram владельца не привязан»`);
       check((await p.locator('[data-channel-test] li').first().innerText()).startsWith('✅'), `${width}px «Канал»: в тесте верный вариант отмечен`);
       check((await p.locator('[data-channel-post] img').count()) === 14, `${width}px «Канал»: у каждого поста картинка`);
+      check(/За 7 дней: \d+/.test(await p.locator('[data-channel-visits]').innerText()), `${width}px «Канал»: переходы из канала по кнопке под постами`);
       await noHScroll('канал: план');
       await axe('«Канал» (план)');
       await p.screenshot({ path: `${OUT}/channel-plan-${width}.png`, fullPage: false });
