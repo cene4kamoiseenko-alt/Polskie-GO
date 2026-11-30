@@ -134,8 +134,9 @@ describe('тик канала читает только то, что нужно 
     const { ensureChannelPlan } = await import('../src/channel/plan');
     const { runChannelTick } = await import('../src/channel/tick');
     const { slotAt, writeChannelSettings } = await import('../src/channel/state');
-    // Год истории канала: 3 строки в день, 365 дней.
-    const old = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2025, 11, 1 + i)).toISOString().slice(0, 10));
+    // Год истории канала: 3 строки в день, 365 дней. Даты — в 2020 году, чтобы не пересечься с планом, который 15-минутный
+    // cron (тест выше) пишет с сегодняшнего дня.
+    const old = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10));
     for (let i = 0; i < old.length; i += 100) {
       const rows = old.slice(i, i + 100).flatMap((d) => ['test1', 'post', 'test2'].map((s) => `('${d}','${s}','ch-hist-${d}-${s}','published',0)`));
       await d1.prepare(`INSERT INTO channel_posts (day, slot, item_id, status, updated_at) VALUES ${rows.join(',')}`).run();
