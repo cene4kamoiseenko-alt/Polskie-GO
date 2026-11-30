@@ -87,9 +87,27 @@ const variantItems = (id: string): readonly string[] => {
 /** Стартовый образ «Мандрівник»: худи и рюкзак путешественника. Не продаётся, есть у всех. */
 export const STARTER_OUTFIT = 'outfit-hoodie-pack';
 
+/**
+ * Магазин 6 × 3 (2026-11-30, владелец: «количество скинов уменьшить до 6 в каждой категории, увеличить их стоимость»; решения —
+ * docs/superpowers/specs/2026-11-30-rewards-profile-design.md). В продаже — по 6 самых непохожих образов в Osiedle, Starówka и Wawel
+ * (готовые образы и костюмы вместе), цены — здесь. Активный игрок зарабатывает ~900–1000 zł в неделю: Osiedle ≈ неделя, Starówka ≈ 2–2,5,
+ * Wawel ≈ 4–5 недель. Всё остальное, что раньше продавалось, — в архиве (`RETIRED_LOOKS`): у купивших остаётся и надевается.
+ */
+export const SHOP_PRICES: ReadonlyMap<string, number> = new Map([
+  // Osiedle
+  ['outfit-hoodie-cap', 900], ['outfit-hoodie-glasses', 900], ['outfit-hoodie-scarf', 900], ['outfit-hoodie-cap-pack', 1000], ['outfit-denim', 1100], ['outfit-rain', 1100],
+  // Starówka
+  ['outfit-hoodie-cap-glasses', 2000], ['outfit-hoodie-glasses-scarf', 2000], ['outfit-denim-cap', 2200], ['outfit-rain-beanie', 2200], ['costume-winter', 2400], ['costume-artist', 2600],
+  // Wawel
+  ['outfit-rain-beanie-glasses-pack', 4000], ['outfit-hoodie-cap-glasses-scarf-pack', 4200], ['costume-street', 4500], ['costume-puffer', 4500], ['costume-duffle', 4800], ['costume-dragon', 5000],
+]);
+
 export const OUTFITS: readonly Outfit[] = [
   { slug: STARTER_OUTFIT, variant: 'hoodie-pack', name: 'Podróżnik', tier: 'common', price: 0, items: variantItems('hoodie-pack'), hoodie: true, starter: true },
-  ...ROWS.map(([variant, name, tier, price]): Outfit => ({ slug: `outfit-${variant}`, variant, name, tier, price: raiseSkinPrice(price), items: variantItems(variant), hoodie: variant.startsWith('hoodie') })),
+  ...ROWS.map(([variant, name, tier, price]): Outfit => {
+    const slug = `outfit-${variant}`;
+    return { slug, variant, name, tier, price: SHOP_PRICES.get(slug) ?? raiseSkinPrice(price), items: variantItems(variant), hoodie: variant.startsWith('hoodie') };
+  }),
 ];
 
 export const OUTFIT_BY_SLUG: ReadonlyMap<string, Outfit> = new Map(OUTFITS.map((o) => [o.slug, o]));
@@ -102,7 +120,16 @@ export const OUTFIT_COMPONENTS: ReadonlySet<string> = new Set(OUTFITS.flatMap((o
  * «Красный стритстайл» ≈ «Стритстайл», «Пуховик с красной шапкой» ≈ «Снежный пуховик», «Пальто с мехом» ≈ «Дафлкот».
  * В магазине их нет; кто уже купил — видит и надевает как раньше. Покупка — 409 `retired`.
  */
-export const RETIRED_LOOKS: ReadonlySet<string> = new Set(['costume-street-red', 'costume-puffer-stripes', 'costume-sherpa']);
+export const RETIRED_LOOKS: ReadonlySet<string> = new Set([
+  'costume-street-red', 'costume-puffer-stripes', 'costume-sherpa',
+  // Архив магазина 6 × 3 (2026-11-30): готовые образы не из `SHOP_PRICES`.
+  ...ROWS.map(([variant]) => `outfit-${variant}`).filter((slug) => !SHOP_PRICES.has(slug)),
+  // Награды-костюмы: осталось 6 (сирена, гном, обважанек, бариста, повар, пилот); жилет и колпак гнома больше не выдаются.
+  'vest-krakowiak', 'hat-krasnal',
+]);
 
 /** Прежние (до +50 %, 2026-11-16) цены образов на продажу: slug → цена. Для охраняемого UPDATE в seed. */
 export const OUTFIT_PRICE_BEFORE_RAISE: ReadonlyMap<string, number> = new Map(ROWS.map(([variant, , , price]) => [`outfit-${variant}`, price]));
+
+/** Цена до магазина 6 × 3 (после +50 % 2026-11-16): условие охраняемого UPDATE в seed. Костюмы — из `COSTUME_PRICES` (gamification.ts). */
+export const OUTFIT_PRICE_BEFORE_SHOP6: ReadonlyMap<string, number> = new Map(ROWS.map(([variant, , , price]) => [`outfit-${variant}`, raiseSkinPrice(price)]));

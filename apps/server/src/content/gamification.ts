@@ -2,7 +2,7 @@
 import type { I18n } from '@polski-go/shared';
 import { t } from './builders';
 import { STORY_EXTRA_STAGES } from './story-chapters';
-import { OUTFITS, raiseSkinPrice } from './outfits';
+import { OUTFITS, raiseSkinPrice, SHOP_PRICES } from './outfits';
 
 export type QuestSeed = {
   slug: string;
@@ -354,7 +354,7 @@ export const COSTUME_PRICES: Record<string, { price: number; rarity: 'rare' | 'e
   'costume-dragon': { price: 1100, rarity: 'legendary', from: { price: 200, rarity: 'legendary' } },
 };
 /** Цена костюма в магазине: прежняя из COSTUME_PRICES +50 % (2026-11-16, `raiseSkinPrice`). */
-export const costumePrice = (slug: string) => raiseSkinPrice(COSTUME_PRICES[slug].price);
+export const costumePrice = (slug: string) => SHOP_PRICES.get(slug) ?? raiseSkinPrice(COSTUME_PRICES[slug].price);
 const costume = (slug: string, name: I18n, extra: Partial<ItemSeed> = {}) =>
   it(slug, 'COSTUME', name, costumePrice(slug), { rarity: COSTUME_PRICES[slug].rarity, ...extra });
 

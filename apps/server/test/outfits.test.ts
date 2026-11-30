@@ -9,7 +9,7 @@ import { db } from '../src/db';
 import { cosmeticItems, gameWallets, userInventory, walletTransactions } from '../src/db/schema';
 import { ACHIEVEMENTS, CITY_REWARDS, COSTUME_PRICES, DAILY_QUESTS, ITEMS, STORY_QUESTS, WEEKLY_QUESTS } from '../src/content/gamification';
 import { MISSIONS } from '../src/content/missions';
-import { OUTFITS, OUTFIT_BY_SLUG, raiseSkinPrice, RETIRED_LOOKS, STARTER_OUTFIT } from '../src/content/outfits';
+import { OUTFITS, OUTFIT_BY_SLUG, raiseSkinPrice, RETIRED_LOOKS, SHOP_PRICES, STARTER_OUTFIT } from '../src/content/outfits';
 import { buildSeedSql } from '../src/content/seed';
 import { disposeEnv, login } from './helpers';
 
@@ -17,7 +17,7 @@ afterAll(disposeEnv);
 
 const setBalance = (userId: string, b: number) => db.update(gameWallets).set({ balance: b }).where(eq(gameWallets.userId, userId));
 const balance = async (userId: string) => (await db.query.gameWallets.findFirst({ where: eq(gameWallets.userId, userId) }))!.balance;
-type Item = { id: string; slug: string; slot: string; price: number; rarity: string; owned: boolean; equipped: boolean; outfit: { wear: Record<string, string>; hoodie: boolean; starter: boolean; items: string[] } | null };
+type Item = { id: string; slug: string; slot: string; price: number; rarity: string; isPremium: boolean; rewardOnly: boolean; retired: boolean; owned: boolean; equipped: boolean; outfit: { wear: Record<string, string>; hoodie: boolean; starter: boolean; items: string[] } | null };
 type Call = Awaited<ReturnType<typeof login>>['call'];
 const shop = async (call: Call) => (await call('GET', '/api/shop')).body.items as Item[];
 const by = async (call: Call) => new Map((await shop(call)).map((i) => [i.slug, i]));
@@ -36,11 +36,9 @@ describe('Готові образи: каталог', () => {
       expect([...o.items].sort(), o.slug).toEqual(LOOK_VARIANTS.list.find((v) => v.id === o.variant)!.items);
       expect(o.name.length, o.slug).toBeGreaterThan(2);
     }
-    const sale = OUTFITS.filter((o) => !o.starter);
+    // В продаже — без архива (магазин 6 × 3, 2026-11-30; число по категориям — в тесте «Магазин 6 × 3»).
+    const sale = OUTFITS.filter((o) => !o.starter && !RETIRED_LOOKS.has(o.slug));
     const tier = (t: string) => sale.filter((o) => o.tier === t).map((o) => o.price);
-    expect(tier('rare').length).toBeGreaterThanOrEqual(8);
-    expect(tier('epic').length).toBeGreaterThanOrEqual(8);
-    expect(tier('legendary').length).toBeGreaterThanOrEqual(5);
     // «Не супер дешёвые»: самый простой образ дороже прежней поштучной вещи в разы; уровни не пересекаются по цене.
     expect(Math.min(...tier('rare'))).toBeGreaterThanOrEqual(200);
     expect(Math.max(...tier('rare'))).toBeLessThan(Math.min(...tier('epic')));
@@ -55,7 +53,7 @@ describe('Готові образи: каталог', () => {
     // Костюмы — тоже готовые образы по уровням.
     for (const [slug, c] of Object.entries(COSTUME_PRICES)) {
       const it = ITEMS.find((i) => i.slug === slug)!;
-      expect(it.price, slug).toBe(raiseSkinPrice(c.price));
+      expect(it.price, slug).toBe(SHOP_PRICES.get(slug) ?? raiseSkinPrice(c.price));
       expect(it.rarity, slug).toBe(c.rarity);
     }
   });
@@ -73,7 +71,8 @@ describe('Готові образи: каталог', () => {
     const sql = buildSeedSql({ force: false }).join('\n');
     expect(sql).toContain("UPDATE cosmetic_items SET price = 830 WHERE slug = 'costume-winter' AND price = 550;");
     expect(sql).toContain("UPDATE cosmetic_items SET price = 380 WHERE slug = 'outfit-hoodie-cap' AND price = 250;");
-    expect(OUTFITS.find((o) => o.slug === 'outfit-hoodie-cap')!.price).toBe(380);
+    // 2026-11-30 цена снова выросла (магазин 6 × 3): 380 → 900.
+    expect(OUTFITS.find((o) => o.slug === 'outfit-hoodie-cap')!.price).toBe(900);
     expect(sql).not.toMatch(/UPDATE cosmetic_items SET price = \d+ WHERE slug = 'housing-/);
   });
 
@@ -153,13 +152,75 @@ describe('Перепривязка наград (2026-11-04)', () => {
   });
 });
 
+describe('Магазин 6 × 3 (2026-11-30, владелец: «скинов по 6 в каждой категории, увеличить стоимость»)', () => {
+  const SALE = { rare: ['outfit-hoodie-cap', 'outfit-hoodie-glasses', 'outfit-hoodie-scarf', 'outfit-hoodie-cap-pack', 'outfit-denim', 'outfit-rain'],
+    epic: ['outfit-hoodie-cap-glasses', 'outfit-hoodie-glasses-scarf', 'outfit-denim-cap', 'outfit-rain-beanie', 'costume-winter', 'costume-artist'],
+    legendary: ['outfit-rain-beanie-glasses-pack', 'outfit-hoodie-cap-glasses-scarf-pack', 'costume-street', 'costume-puffer', 'costume-duffle', 'costume-dragon'] };
+
+  it('в продаже ровно 6 образов в каждой категории; цены выше прежних, категории не пересекаются по цене', () => {
+    for (const [tier, slugs] of Object.entries(SALE)) {
+      expect(slugs.filter((s) => SHOP_PRICES.has(s)), tier).toHaveLength(6);
+      for (const s of slugs) {
+        const it = ITEMS.find((i) => i.slug === s)!;
+        expect([it.rarity ?? OUTFIT_BY_SLUG.get(s)?.tier, it.price], s).toEqual([OUTFIT_BY_SLUG.get(s)?.tier ?? tier, SHOP_PRICES.get(s)]);
+        expect(RETIRED_LOOKS.has(s), s).toBe(false);
+      }
+    }
+    expect(SHOP_PRICES.size).toBe(18);
+    const prices = (t: keyof typeof SALE) => SALE[t].map((s) => SHOP_PRICES.get(s)!);
+    expect(Math.min(...prices('rare'))).toBeGreaterThanOrEqual(900);
+    expect(Math.max(...prices('rare'))).toBeLessThan(Math.min(...prices('epic')));
+    expect(Math.max(...prices('epic'))).toBeLessThan(Math.min(...prices('legendary')));
+    expect(ITEMS.find((i) => i.slug === 'costume-dragon')!.premium).toBe(true);
+    // Всё остальное, что раньше продавалось, — в архиве.
+    const sold = [...OUTFITS.filter((o) => !o.starter).map((o) => o.slug), ...Object.keys(COSTUME_PRICES)];
+    for (const s of sold) expect(SHOP_PRICES.has(s) || RETIRED_LOOKS.has(s), s).toBe(true);
+  });
+
+  it('прод: новая цена — только там, где цена всё ещё прежняя (после +50 %); квартиры не трогаются', () => {
+    const sql = buildSeedSql({ force: false }).join('\n');
+    expect(sql).toContain("UPDATE cosmetic_items SET price = 900 WHERE slug = 'outfit-hoodie-cap' AND price = 380;");
+    expect(sql).toContain("UPDATE cosmetic_items SET price = 2400 WHERE slug = 'costume-winter' AND price = 830;");
+    expect(sql).toContain("UPDATE cosmetic_items SET price = 5000 WHERE slug = 'costume-dragon' AND price = 1650;");
+    // Порядок: сначала +50 % (380), затем новая цена (900).
+    expect(sql.indexOf("SET price = 380 WHERE slug = 'outfit-hoodie-cap' AND price = 250")).toBeLessThan(sql.indexOf("SET price = 900 WHERE slug = 'outfit-hoodie-cap' AND price = 380"));
+    expect(sql).not.toMatch(/UPDATE cosmetic_items SET price = \d+ WHERE slug = 'housing-/);
+  });
+
+  it('новый игрок видит по 6 в каждой категории; архив не виден и не продаётся (409 retired, Złotki не списаны)', async () => {
+    const { call, user } = await login();
+    await setBalance(user.id, 10000);
+    const items = await shop(call);
+    const looks = items.filter((i) => (i.slot === 'OUTFIT' && !i.outfit?.starter) || (i.slot === 'COSTUME' && !i.rewardOnly));
+    for (const tier of ['rare', 'epic', 'legendary']) expect(looks.filter((i) => i.rarity === tier).map((i) => i.slug).sort(), tier).toEqual([...SALE[tier as keyof typeof SALE]].sort());
+    expect(items.some((i) => i.retired)).toBe(false);
+    const id = (await db.select({ id: cosmeticItems.id }).from(cosmeticItems).where(eq(cosmeticItems.slug, 'outfit-denim-beanie')))[0].id;
+    const r = await call('POST', '/api/shop/buy', { itemId: id });
+    expect([r.status, r.body.error]).toEqual([409, 'retired']);
+    expect(await balance(user.id)).toBe(10000);
+  });
+
+  it('купленное из архива остаётся: видно с пометкой «архив», надевается', async () => {
+    const { call, user } = await login();
+    await grant(user.id, 'outfit-denim-beanie', 'shop');
+    await grant(user.id, 'jacket-denim', 'outfit');
+    await grant(user.id, 'beanie-red', 'outfit');
+    const mine = (await by(call)).get('outfit-denim-beanie')!;
+    expect([mine.owned, mine.retired]).toEqual([true, true]);
+    const r = await call('POST', '/api/inventory/equip', { itemId: mine.id, equipped: true });
+    expect(r.status).toBe(200);
+    expect(await wearOf(call)).toEqual({ JACKET: 'jacket-denim', HAT: 'beanie-red' });
+  });
+});
+
 describe('Готові образи: гравець', () => {
   it('новий гравець: стартовий «Podróżnik» свій і вдягнений, решта не свої', async () => {
     const { call } = await login();
     const m = await by(call);
     const starter = m.get(STARTER_OUTFIT)!;
     expect([starter.owned, starter.equipped, starter.price, starter.outfit?.starter]).toEqual([true, true, 0, true]);
-    for (const o of OUTFITS.filter((x) => !x.starter)) expect([m.get(o.slug)!.owned, m.get(o.slug)!.equipped], o.slug).toEqual([false, false]);
+    for (const o of OUTFITS.filter((x) => !x.starter && !RETIRED_LOOKS.has(x.slug))) expect([m.get(o.slug)!.owned, m.get(o.slug)!.equipped], o.slug).toEqual([false, false]);
+    for (const o of OUTFITS.filter((x) => RETIRED_LOOKS.has(x.slug))) expect(m.has(o.slug), o.slug).toBe(false);
     expect(m.get('outfit-denim-cap')!.outfit).toMatchObject({ wear: { JACKET: 'jacket-denim', HAT: 'cap-red' }, hoodie: false });
     expect(m.get('outfit-hoodie-cap-pack')!.outfit).toMatchObject({ wear: { HAT: 'cap-red', BACKPACK: 'backpack-travel' }, hoodie: true });
   });
@@ -178,17 +239,17 @@ describe('Готові образи: гравець', () => {
   it('покупка образу: одне списання ціни образу, рядок OUTFIT і речі набору; повтор і паралельні запити — без другого списання', async () => {
     const { call, user } = await login();
     const m = await by(call);
-    const look = m.get('outfit-denim-beanie')!;
+    const look = m.get('outfit-rain-beanie')!;
     expect((await call('POST', '/api/shop/buy', { itemId: look.id })).body.error).toBe('insufficient_funds');
     await setBalance(user.id, look.price);
     const buys = await Promise.all([call('POST', '/api/shop/buy', { itemId: look.id }), call('POST', '/api/shop/buy', { itemId: look.id })]);
     expect(buys.filter((b) => b.status === 200)).toHaveLength(1);
-    const tx = await db.select().from(walletTransactions).where(and(eq(walletTransactions.userId, user.id), eq(walletTransactions.reason, 'buy:outfit-denim-beanie')));
+    const tx = await db.select().from(walletTransactions).where(and(eq(walletTransactions.userId, user.id), eq(walletTransactions.reason, 'buy:outfit-rain-beanie')));
     expect(tx.map((t) => t.amount)).toEqual([-look.price]);
     const after = await by(call);
-    expect([after.get('outfit-denim-beanie')!.owned, after.get('outfit-denim-beanie')!.equipped]).toEqual([true, false]);
+    expect([after.get('outfit-rain-beanie')!.owned, after.get('outfit-rain-beanie')!.equipped]).toEqual([true, false]);
     const inv = await db.select({ slug: cosmeticItems.slug, source: userInventory.source }).from(userInventory).innerJoin(cosmeticItems, eq(cosmeticItems.id, userInventory.itemId)).where(eq(userInventory.userId, user.id));
-    expect(inv.filter((r) => ['jacket-denim', 'beanie-red', 'outfit-denim-beanie'].includes(r.slug)).map((r) => `${r.slug}:${r.source}`).sort()).toEqual(['beanie-red:outfit', 'jacket-denim:outfit', 'outfit-denim-beanie:shop']);
+    expect(inv.filter((r) => ['jacket-rain', 'beanie-red', 'outfit-rain-beanie'].includes(r.slug)).map((r) => `${r.slug}:${r.source}`).sort()).toEqual(['beanie-red:outfit', 'jacket-rain:outfit', 'outfit-rain-beanie:shop']);
     expect((await call('POST', '/api/shop/buy', { itemId: look.id })).body.error).toBe('already_owned');
   });
 
@@ -196,23 +257,23 @@ describe('Готові образи: гравець', () => {
     const { call, user } = await login();
     await grant(user.id, 'costume-artist', 'shop', true);
     const m = await by(call);
-    await setBalance(user.id, 2000);
-    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-hoodie-cap-glasses-pack')!.id })).status).toBe(200);
-    const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses-pack')!.id, equipped: true });
+    await setBalance(user.id, 3100);
+    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-hoodie-cap-glasses')!.id })).status).toBe(200);
+    const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
     expect(r.status).toBe(200);
-    expect(r.body.wear).toEqual({ HAT: 'cap-red', GLASSES: 'glasses-round', BACKPACK: 'backpack-travel' });
+    expect(r.body.wear).toEqual({ HAT: 'cap-red', GLASSES: 'glasses-round' });
     const now = await by(call);
-    expect(now.get('outfit-hoodie-cap-glasses-pack')!.equipped).toBe(true);
+    expect(now.get('outfit-hoodie-cap-glasses')!.equipped).toBe(true);
     expect(now.get(STARTER_OUTFIT)!.equipped).toBe(false);
     expect(now.get('costume-artist')!.equipped).toBe(false);
 
     // куртка-образ: худі не вдягається, куртка стає верхом
-    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-rain-cap')!.id })).status).toBe(200);
-    await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-rain-cap')!.id, equipped: true });
-    expect(await wearOf(call)).toEqual({ JACKET: 'jacket-rain', HAT: 'cap-red' });
+    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-rain')!.id })).status).toBe(200);
+    await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-rain')!.id, equipped: true });
+    expect(await wearOf(call)).toEqual({ JACKET: 'jacket-rain' });
 
     // зняти образ — стартовий «Podróżnik»
-    await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-rain-cap')!.id, equipped: false });
+    await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-rain')!.id, equipped: false });
     expect(await wearOf(call)).toEqual({ BACKPACK: 'backpack-travel' });
     expect((await by(call)).get(STARTER_OUTFIT)!.equipped).toBe(true);
   });
@@ -224,7 +285,7 @@ describe('Готові образи: гравець', () => {
     for (const slug of ['outfit-hoodie-cap', 'outfit-hoodie-glasses']) expect((await call('POST', '/api/shop/buy', { itemId: m.get(slug)!.id })).status, slug).toBe(200);
     const now = await by(call);
     expect(now.get('outfit-hoodie-cap-glasses')!.owned).toBe(false);
-    expect(now.get('outfit-hoodie-cap-glasses-pack')!.owned).toBe(false);
+    expect(now.get('outfit-hoodie-cap-glasses-scarf-pack')!.owned).toBe(false);
     const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
     expect([r.status, r.body.error]).toEqual([403, 'not_owned']);
   });
@@ -235,7 +296,7 @@ describe('Готові образи: гравець', () => {
     await grant(user.id, 'glasses-round', 'shop');
     const m = await by(call);
     for (const slug of ['outfit-hoodie-cap', 'outfit-hoodie-glasses', 'outfit-hoodie-cap-glasses', 'outfit-hoodie-cap-glasses-pack']) expect(m.get(slug)!.owned, slug).toBe(true);
-    expect(m.get('outfit-hoodie-cap-scarf')!.owned).toBe(false);
+    expect(m.get('outfit-hoodie-glasses-scarf')!.owned).toBe(false);
     const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
     expect(r.status).toBe(200);
     expect(r.body.wear).toEqual({ HAT: 'cap-red', GLASSES: 'glasses-round' });

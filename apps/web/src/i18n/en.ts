@@ -460,6 +460,8 @@ export const en: Dict = {
   look_tier_rare_d: 'everyday',
   look_tier_epic_d: 'bright',
   look_tier_legendary_d: 'the coolest',
+  wardrobe_archive_title: 'Your looks from past collections',
+  wardrobe_archive_d: 'No longer sold, but they are yours — wear them any time.',
   look_starter: 'Starter',
   house_scene_t: 'What Bobek is up to',
   house_scene_read: 'Reading',

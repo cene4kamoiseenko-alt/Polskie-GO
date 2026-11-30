@@ -133,8 +133,9 @@ export async function listShop(userId: string) {
   return {
     balance: wallet[0]?.balance ?? 0,
     premium,
-    // Снятые с продажи повторы показываются только тем, у кого они уже есть.
-    items: items.filter(({ item }) => !RETIRED_LOOKS.has(item.slug) || owned.has(item.id)).map(({ item: i, citySlug, cityName }) => ({
+    // Архив (снятое с продажи и прежние награды) показывается только тем, у кого это уже есть, с пометкой `retired`.
+    // Готовый образ может быть «своим» и без строки покупки — по вещам, купленным раньше поштучно (`outfitView`), поэтому фильтр — после него.
+    items: items.map(({ item: i, citySlug, cityName }) => ({
       id: i.id,
       slug: i.slug,
       slot: i.slot,
@@ -144,6 +145,7 @@ export async function listShop(userId: string) {
       rarity: i.rarity,
       isPremium: i.isPremium,
       rewardOnly: i.rewardOnly,
+      retired: RETIRED_LOOKS.has(i.slug),
       city: citySlug ? { slug: citySlug, name: cityName } : null,
       unlock: i.rewardOnly ? unlockOf(i.id, i.slug, citySlug ? { name: cityName } : null) : null,
       ...(i.slot === OUTFIT_SLOT ? outfitView(i.slug) : {
@@ -152,7 +154,7 @@ export async function listShop(userId: string) {
         visualStatus: shopVisualStatus(lookVerdict(i)),
         outfit: null,
       }),
-    })),
+    })).filter((i) => !i.retired || i.owned),
   };
 }
 

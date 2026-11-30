@@ -460,6 +460,8 @@ export const ru: Dict = {
   look_tier_rare_d: 'на каждый день',
   look_tier_epic_d: 'яркие',
   look_tier_legendary_d: 'самые крутые',
+  wardrobe_archive_title: 'Твои образы из прошлых коллекций',
+  wardrobe_archive_d: 'Их больше нет в продаже, но они твои — надевай когда хочешь.',
   look_starter: 'Стартовый',
   house_scene_t: 'Чем занят Бобек',
   house_scene_read: 'Читает',

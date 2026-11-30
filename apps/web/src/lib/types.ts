@@ -196,6 +196,8 @@ export type ShopItem = {
   rarity: string;
   isPremium: boolean;
   rewardOnly: boolean;
+  /** Снято с продажи (архив): приходит только тем, у кого это уже есть. */
+  retired?: boolean;
   city: { slug: string; name: I18n } | null;
   /** Як отримати предмет-нагороду (з сервера). */
   unlock: { kind: 'mission' | 'city' | 'achievement' | 'quest'; title: I18n; slug?: string } | null;

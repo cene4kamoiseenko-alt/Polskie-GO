@@ -479,6 +479,8 @@ export const uk = {
   look_tier_rare_d: 'на щодень',
   look_tier_epic_d: 'яскраві',
   look_tier_legendary_d: 'найкрутіші',
+  wardrobe_archive_title: 'Твої образи з минулих колекцій',
+  wardrobe_archive_d: 'Їх більше немає в продажу, але вони твої — вдягай коли хочеш.',
   look_starter: 'Стартовий',
   house_scene_t: 'Чим зайнятий Бобек',
   house_scene_read: 'Читає',

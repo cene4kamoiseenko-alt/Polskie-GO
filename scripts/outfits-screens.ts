@@ -87,7 +87,7 @@ async function main() {
     {
       const tag = '390px покупка';
       const u = await userPage([390, 844], 0);
-      const slug = 'outfit-denim-beanie';
+      const slug = 'outfit-rain-beanie';
       const card = u.page.locator(`[data-outfit="${slug}"]`);
       await card.scrollIntoViewIfNeeded();
       const stage = u.page.locator('.wardrobe-stage [data-look]').first();
@@ -101,7 +101,7 @@ async function main() {
       await u.page.screenshot({ path: `${OUT}/try-390.png` });
       await u.context.close();
 
-      const v = await userPage([390, 844], 1000);
+      const v = await userPage([390, 844], 3000);
       const card2 = v.page.locator(`[data-outfit="${slug}"]`);
       await card2.scrollIntoViewIfNeeded();
       const buys: string[] = [];
@@ -113,12 +113,12 @@ async function main() {
       await sheet2.getByRole('button', { name: 'Надеть' }).waitFor({ timeout: 10_000 });
       check(buys.length === 1, `${tag}: двойной тап «Купить» — один запрос (${buys.length})`);
       const wallet = (await db.select().from(gameWallets).where(eq(gameWallets.userId, v.user.id)))[0].balance;
-      check(wallet >= 1000 - 480 && wallet <= 1000 - 480 + 60, `${tag}: списана цена образа 480 (осталось ${wallet}; до +50 за достижения)`);
+      check(wallet >= 3000 - 2200 && wallet <= 3000 - 2200 + 60, `${tag}: списана цена образа 2200 (осталось ${wallet}; до +50 за значки)`);
       await sheet2.getByRole('button', { name: 'Надеть' }).click();
       await sheet2.waitFor({ state: 'detached', timeout: 10_000 });
       const wear = (await v.call('GET', '/api/me')).body.outfit.wear as Record<string, string>;
       const sorted = Object.entries(wear).map(([k, x]) => `${k}:${x}`).sort().join();
-      check(sorted === 'HAT:beanie-red,JACKET:jacket-denim', `${tag}: на сервере ровно набор образа (${sorted})`);
+      check(sorted === 'HAT:beanie-red,JACKET:jacket-rain', `${tag}: на сервере ровно набор образа (${sorted})`);
       await v.page.waitForTimeout(500);
       check((await card2.getAttribute('data-outfit-state')) === 'wearing', `${tag}: карточка «Надето»`);
       check((await v.page.locator('[data-outfit="outfit-hoodie-pack"]').getAttribute('data-outfit-state')) === 'owned', `${tag}: «Podróżnik» больше не надет, но свой`);

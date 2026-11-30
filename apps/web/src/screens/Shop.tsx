@@ -516,7 +516,7 @@ export default function ShopScreen() {
         <div data-looks>
           <p className="muted mx-4 mt-4 text-[13px] font-bold leading-snug">{t('wardrobe_looks_d')}</p>
           {TIERS.map((tier) => {
-            const list = looks.filter((i) => (TIER_RANK[i.rarity] ?? 0) === TIER_RANK[tier.rarity]);
+            const list = looks.filter((i) => !i.retired && (TIER_RANK[i.rarity] ?? 0) === TIER_RANK[tier.rarity]);
             if (!list.length) return null;
             return (
               <section key={tier.rarity} data-tier={tier.rarity} className="mt-5">
@@ -528,6 +528,14 @@ export default function ShopScreen() {
               </section>
             );
           })}
+          {looks.some((i) => i.retired) && (
+            // Архив (2026-11-30, магазин 6 × 3): снятое с продажи остаётся у купивших и надевается.
+            <section data-tier="archive" className="mt-6">
+              <h2 className="mx-4 text-[20px] font-black leading-tight">{t('wardrobe_archive_title')}</h2>
+              <p className="muted mx-4 mt-1 text-[13px] font-bold leading-snug">{t('wardrobe_archive_d')}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 px-4">{looks.filter((i) => i.retired).map((i, n) => (i.slot === 'OUTFIT' ? outfitCard(i, n) : costumeCard(i, n)))}</div>
+            </section>
+          )}
         </div>
       )}
       </div>

@@ -6,7 +6,7 @@
  */
 import { DEFAULT_REWARDS, type I18n } from '@polski-go/shared';
 import { resetIds } from './builders';
-import { OUTFIT_BY_SLUG, OUTFIT_PRICE_BEFORE_RAISE, raiseSkinPrice } from './outfits';
+import { OUTFIT_BY_SLUG, OUTFIT_PRICE_BEFORE_RAISE, OUTFIT_PRICE_BEFORE_SHOP6, raiseSkinPrice, SHOP_PRICES } from './outfits';
 import { CONTINUATION_TEXT_FIXES } from './continuation-fixes';
 import { EXERCISE_FIXES } from './exercise-fixes';
 import { LESSON_EDITS, TASK_EDITS } from './task-edits';
@@ -424,6 +424,12 @@ export function buildSeedSql(opts: { force?: boolean; preStandard?: boolean } = 
   }
   for (const [slug, before] of OUTFIT_PRICE_BEFORE_RAISE) {
     out.push(`UPDATE cosmetic_items SET price = ${raiseSkinPrice(before)} WHERE slug = ${lit(slug)} AND price = ${before};`);
+  }
+  // Магазин 6 × 3 (2026-11-30): новые цены — только там, где цена всё ещё прежняя (после +50 %). Идёт после +50 %: строка с ценой
+  // до 16.11 сначала получает её, затем — новую.
+  for (const [slug, price] of SHOP_PRICES) {
+    const before = OUTFIT_PRICE_BEFORE_SHOP6.get(slug) ?? raiseSkinPrice(COSTUME_PRICES[slug].price);
+    out.push(`UPDATE cosmetic_items SET price = ${price} WHERE slug = ${lit(slug)} AND price = ${before};`);
   }
 
   // Ковпак гнома, краківська камізелька й обважанек стали костюмами (картинки власника 2026-11-04). На проді рядки вже є з колишнім слотом:
