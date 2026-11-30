@@ -10,7 +10,7 @@ import { LOOK_MANIFEST, equip, equipmentFromWear, resolveLook, unequip } from '@
 import { db } from '../src/db';
 import { cosmeticItems, gameWallets, userAchievements, userInventory, walletTransactions } from '../src/db/schema';
 import { disposeEnv, getEnv, login } from './helpers';
-import { OUTFITS, OUTFIT_COMPONENTS } from '../src/content/outfits';
+import { OUTFITS, OUTFIT_COMPONENTS, RETIRED_LOOKS } from '../src/content/outfits';
 import { costumePrice } from '../src/content/gamification';
 
 afterAll(disposeEnv);
@@ -61,13 +61,15 @@ describe('Каталог магазину: visualStatus', () => {
     const by = new Map<string, Record<string, unknown>>(shop.body.items.map((i: { slug: string }) => [i.slug, i]));
     for (const i of by.values()) {
       expect(Object.keys(i).sort()).toEqual(
-        ['assetKey', 'city', 'equipped', 'id', 'isPremium', 'name', 'outfit', 'owned', 'price', 'rarity', 'rewardOnly', 'slot', 'slug', 'unlock', 'visualStatus'].sort(),
+        ['assetKey', 'city', 'equipped', 'id', 'isPremium', 'name', 'outfit', 'owned', 'price', 'rarity', 'retired', 'rewardOnly', 'slot', 'slug', 'unlock', 'visualStatus'].sort(),
       );
     }
     expect(by.get('cap-green')!.visualStatus).toBe('pending');
     expect(by.get('crown-gold')!.visualStatus).toBe('pending');
     // Нагороди, що чекали картинки, отримали цілісні образи (пакет власника 2026-11-04) і стали костюмами.
-    for (const slug of ['costume-syrenka', 'hat-krasnal', 'vest-krakowiak', 'obwarzanek']) expect(by.get(slug), slug).toMatchObject({ slot: 'COSTUME', visualStatus: 'legacy-whole-look' });
+    for (const slug of ['costume-syrenka', 'obwarzanek']) expect(by.get(slug), slug).toMatchObject({ slot: 'COSTUME', visualStatus: 'legacy-whole-look' });
+    // Колпак гнома и жилет с 2026-11-30 в архиве: новому игроку не показываются.
+    for (const slug of ['hat-krasnal', 'vest-krakowiak']) expect(by.has(slug), slug).toBe(false);
     expect(by.get('costume-artist')!.visualStatus).toBe('legacy-whole-look');
     expect(by.get('hoodie-red')!.visualStatus).toBe('prerendered');
     expect(by.get('backpack-travel')!.visualStatus).toBe('prerendered');
@@ -87,10 +89,11 @@ describe('Каталог магазину: visualStatus', () => {
       [
         // Повторы сняты с продажи (2026-11-03): costume-street-red, costume-puffer-stripes, costume-sherpa — их в каталоге магазина нет.
         'costume-artist', 'costume-dragon', 'costume-duffle', 'costume-puffer', 'costume-street', 'costume-winter',
-        ...OUTFITS.filter((o) => !o.starter).map((o) => o.slug),
+        // Магазин 6 × 3 (2026-11-30): архивные образы новому игроку не показываются.
+        ...OUTFITS.filter((o) => !o.starter && !RETIRED_LOOKS.has(o.slug)).map((o) => o.slug),
       ].sort(),
     );
-    for (const o of OUTFITS) expect(by.get(o.slug)!.visualStatus, o.slug).toBe('prerendered');
+    for (const o of OUTFITS.filter((x) => !RETIRED_LOOKS.has(x.slug))) expect(by.get(o.slug)!.visualStatus, o.slug).toBe('prerendered');
   });
 });
 

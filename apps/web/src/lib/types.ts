@@ -158,7 +158,7 @@ export type FinishResult = {
   /** Первый в жизни пройденный урок (2026-11-24): итог «Первая победа!». */
   firstWin?: boolean;
   newWords: { id: string; pl: string; translations: I18n }[];
-  cityCompleted: null | { cityId: string; nextCity: null | { id: string; slug: string; name: I18n; namePl: string; emoji: string; hasLessons: boolean }; rewards: { slug: string; name: I18n; slot: string }[] };
+  cityCompleted: null | { cityId: string; nextCity: null | { id: string; slug: string; name: I18n; namePl: string; emoji: string; hasLessons: boolean }; rewards: { slug: string; name: I18n; slot: string }[]; zlotki?: number };
   levelConfirmed: Cefr | null;
   /** Входной тест (2026-11-16): уровень A0…B2 и уровень заданий (A2+ — трудные версии уроков). */
   placement: null | { level: Cefr; studyLevel?: StudyLevel | null; unlocked: string[]; cities?: string[] };

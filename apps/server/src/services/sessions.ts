@@ -24,7 +24,7 @@ import { getJourney, journeyFrom, journeyReads, lessonStateIn, type JourneyCity 
 import { activeSubWhere } from './premium';
 import { applyQuestEvents, questReads, type QuestEvents } from './quests';
 import { ctxFrom, ctxReads, dayCandidates, grantItem, grantXp, grantZlotki, touchActivity } from './rewards';
-import { CITY_REWARDS } from '../content/gamification';
+import { CITY_REWARD_ZLOTKI, CITY_REWARDS } from '../content/gamification';
 import { GRAMMAR } from '../content/grammar';
 import { LESSON_RESUME_MS } from './active-lesson';
 import { firstLessonItems } from './first-lesson';
@@ -860,8 +860,8 @@ async function finishOnce(userId: string, sessionId: string) {
   return response;
 }
 
-/** Іспит міста складено: квиток до наступного міста, сувеніри, подорож. */
-async function completeCity(userId: string, cityId: string, now: Date) {
+/** Іспит міста складено: квиток до наступного міста, сувеніри, подорож. Експортовано для тестів нагород. */
+export async function completeCity(userId: string, cityId: string, now: Date) {
   const [visit, cityRow] = await db.batch([
     db.select().from(userCities).where(and(eq(userCities.userId, userId), eq(userCities.cityId, cityId))),
     db.select().from(cities).where(eq(cities.id, cityId)),
@@ -887,6 +887,9 @@ async function completeCity(userId: string, cityId: string, now: Date) {
     stmts.push(grantItem(userId, item.id, `city:${city.slug}`));
     rewards.push({ slug: item.slug, name: item.name, slot: item.slot });
   }
+  // Złotki вместо прежних вещей (2026-11-30): ключ журнала — один раз на игрока и город.
+  const zlotki = CITY_REWARD_ZLOTKI[city.slug] ?? 0;
+  if (zlotki) stmts.push(...grantZlotki(userId, zlotki, `city-bonus:${city.slug}`, `city-bonus:${userId}:${cityId}`).stmts);
   let nextCity = null;
   let currentCityId: string | null = null;
   if (ahead.length) {
@@ -912,7 +915,7 @@ async function completeCity(userId: string, cityId: string, now: Date) {
     }
     nextCity = { id: next.id, slug: next.slug, name: next.name, namePl: next.namePl, emoji: next.emoji, hasLessons };
   }
-  return { result: { cityId, nextCity, rewards }, stmts, currentCityId };
+  return { result: { cityId, nextCity, rewards, zlotki }, stmts, currentCityId };
 }
 
 /**

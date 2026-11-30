@@ -85,7 +85,8 @@ describe('Готові образи: каталог', () => {
     // Как на проде до правки: ковпак в слоте HAT и надет.
     await db.update(cosmeticItems).set({ slot: 'HAT' }).where(eq(cosmeticItems.slug, 'hat-krasnal'));
     await grant(user.id, 'hat-krasnal', 'achievement', true);
-    const fix = buildSeedSql({ force: false }).filter((s) => s.startsWith('UPDATE') && s.includes("'hat-krasnal'"));
+    // Только перенос в слот COSTUME (без замены награды квеста Вроцлава 2026-11-30, где колпак тоже упомянут).
+    const fix = buildSeedSql({ force: false }).filter((s) => s.startsWith('UPDATE') && !s.startsWith('UPDATE quests') && s.includes("'hat-krasnal'"));
     expect(fix).toHaveLength(2);
     for (const s of fix) await db.run(dsql.raw(s));
     expect([await slotOf('hat-krasnal'), await equippedOf('hat-krasnal')]).toEqual(['COSTUME', false]);

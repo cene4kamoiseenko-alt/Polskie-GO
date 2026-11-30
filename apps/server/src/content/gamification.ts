@@ -131,7 +131,8 @@ const STORY_BASE: QuestSeed[] = [
     slug: 's-wroclaw-zgubiony', kind: 'STORY', city: 'wroclaw', icon: '🧭', order: 3,
     title: t('Бобер загубився у Вроцлаві', 'Бобр потерялся во Вроцлаве', 'Bobek is lost in Wrocław'),
     description: t('Бобек шукає Ринкову площу. Допоможи йому зрозуміти напрямки польською!', 'Бобек ищет Рыночную площадь. Помоги ему понять направления по-польски!', 'Bobek is looking for the Market Square. Help him understand directions!'),
-    metric: 'STORY', target: 2, xp: 50, zlotki: 30, rewardItem: 'hat-krasnal',
+    // Колпак гнома — в архиве (2026-11-30): вместо него +200 Złotki (STORY_BONUS_ZLOTKI).
+    metric: 'STORY', target: 2, xp: 50, zlotki: 30,
     stages: [
       {
         title: t('Запитай дорогу', 'Спроси дорогу', 'Ask the way'), start: 'a',
@@ -190,9 +191,12 @@ const STORY_DESCRIPTION: Record<string, I18n> = {
 };
 
 /** Сюжетные квесты: первые главы + продолжение (story-chapters.ts). Этапов столько, сколько глав; награда выросла вместе с длиной (было 50 XP / 30 złotki). */
+/** Złotki сверх 60 вместо вещи, ушедшей в архив (2026-11-30): колпак гнома у квеста Вроцлава. */
+export const STORY_BONUS_ZLOTKI: Record<string, number> = { 's-wroclaw-zgubiony': 200 };
+
 export const STORY_QUESTS: QuestSeed[] = STORY_BASE.map((q) => {
   const stages = [...(q.stages ?? []), ...(STORY_EXTRA_STAGES[q.slug] ?? [])];
-  return { ...q, stages, target: stages.length, xp: 100, zlotki: 60, description: STORY_DESCRIPTION[q.slug] ?? q.description };
+  return { ...q, stages, target: stages.length, xp: 100, zlotki: 60 + (STORY_BONUS_ZLOTKI[q.slug] ?? 0), description: STORY_DESCRIPTION[q.slug] ?? q.description };
 });
 
 export type AchievementSeed = { slug: string; title: I18n; description: I18n; icon: string; metric: string; threshold: number; zlotki: number; rewardItem?: string };
@@ -444,9 +448,12 @@ export const ITEMS: ItemSeed[] = [
 /** Нагороди за проходження іспиту міста (сувенір + костюм). */
 export const CITY_REWARDS: Record<string, string[]> = {
   warszawa: ['souvenir-syrenka', 'costume-syrenka'],
-  krakow: ['souvenir-dragon', 'vest-krakowiak'],
-  // Łódź — місто кіно й художників; Закопане — гори й сніг (уроків ще немає: нагорода чекає на іспит).
-  lodz: ['costume-artist'],
-  zakopane: ['costume-puffer'],
+  krakow: ['souvenir-dragon'],
   wroclaw: ['souvenir-krasnal', 'costume-krasnal'],
 };
+
+/**
+ * Złotki за экзамен города вместо прежних вещей (2026-11-30, награды-костюмы — только 6): краковский жилет — в архиве, художник (Лодзь)
+ * и пуховик (Закопане) продаются в магазине и бесплатно больше не выдаются. Выданное раньше остаётся у игроков.
+ */
+export const CITY_REWARD_ZLOTKI: Record<string, number> = { krakow: 300, lodz: 500, zakopane: 500 };

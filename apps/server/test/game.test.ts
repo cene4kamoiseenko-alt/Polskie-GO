@@ -168,7 +168,8 @@ describe('Магазин і гардероб', () => {
     const { call, user } = await login();
     await setBalance(user.id, 1000);
     const shop = await call('GET', '/api/shop');
-    const reward = shop.body.items.find((i: { slug: string }) => i.slug === 'hat-krasnal');
+    // Колпак гнома с 2026-11-30 в архиве (виден только владельцам) — награда для проверки — сирена.
+    const reward = shop.body.items.find((i: { slug: string }) => i.slug === 'costume-syrenka');
     // Premium-предмет, который можно купить за Złotki (картинка есть): проверка Premium стоит после проверки «можно ли показать».
     const premium = shop.body.items.find((i: { slug: string }) => i.slug === 'costume-dragon');
     expect((await call('POST', '/api/shop/buy', { itemId: reward.id })).body.error).toBe('reward_only');

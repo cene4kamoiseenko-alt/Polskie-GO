@@ -697,9 +697,9 @@ function ResultView({ r, session }: { r: FinishResult; session: SessionStart }) 
           <div className="card w-full p-4">
             <div className="flex items-center justify-center gap-2 text-xl font-black"><Icon name="trophy" size={22} className="text-xp-dark" /> {t('res_city_done')}</div>
             {cityTo && <div className="mt-1 font-black text-pl-red">{cityTo.hasLessons ? t('res_ticket', { city: cityTo.namePl }) : t('res_ticket_soon', { city: cityTo.namePl })}</div>}
-            {r.cityCompleted.rewards.length > 0 && (
-              <div className="mt-2 text-sm font-bold">
-                {t('res_rewards')}: {r.cityCompleted.rewards.map((x) => tr(x.name)).join(', ')}
+            {(r.cityCompleted.rewards.length > 0 || !!r.cityCompleted.zlotki) && (
+              <div className="mt-2 text-sm font-bold" data-city-rewards>
+                {t('res_rewards')}: {[...r.cityCompleted.rewards.map((x) => tr(x.name)), ...(r.cityCompleted.zlotki ? [`+${r.cityCompleted.zlotki} ${t('zlotki')}`] : [])].join(', ')}
               </div>
             )}
           </div>

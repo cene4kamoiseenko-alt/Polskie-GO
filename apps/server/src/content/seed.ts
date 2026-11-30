@@ -43,7 +43,8 @@ export const PRE_STANDARD_CONTENT: CityContent[] = CITY_PLANS.map(([full]) => fu
 /** Предмети, що перейшли в слот COSTUME, і їхній колишній слот (2026-11-04). */
 const RESLOTTED_TO_COSTUME: [string, string][] = [['hat-krasnal', 'HAT'], ['vest-krakowiak', 'JACKET'], ['obwarzanek', 'ACCESSORY']];
 /** Нагороди за іспит міста, додані після запуску: [місто, предмет]. Ті, хто вже склав іспит, теж їх отримують. */
-const LATE_CITY_REWARDS: [string, string][] = [['wroclaw', 'costume-krasnal'], ['lodz', 'costume-artist'], ['zakopane', 'costume-puffer']];
+// Художник (Лодзь) и пуховик (Закопане) с 2026-11-30 продаются в магазине и за экзамен больше не выдаются (у получивших — остаются).
+const LATE_CITY_REWARDS: [string, string][] = [['wroclaw', 'costume-krasnal']];
 /**
  * Перепривязка наград (2026-11-04, «скины поперепривязывай под своё видение»): [таблица, slug, прежний предмет | null, новый предмет].
  * Невидимые награды (вещи без картинки, ковёр после удаления интерьера) заменены видимыми; на проде — только там, где в БД ещё прежний предмет
@@ -467,6 +468,9 @@ export function buildSeedSql(opts: { force?: boolean; preStandard?: boolean } = 
       );
     }
   }
+
+  // Награды-костюмы — только 6 (2026-11-30): квест Вроцлава вместо колпака гнома даёт Złotki; только там, где в БД ещё колпак.
+  out.push(`UPDATE quests SET reward_item_id = NULL, zlotki_reward = 260 WHERE slug = 's-wroclaw-zgubiony' AND reward_item_id = (SELECT id FROM cosmetic_items WHERE slug = 'hat-krasnal');`);
 
   // ── Нагороди, додані пізніше: видаємо тим, хто вже виконав умову (ідемпотентно, без зміни інших предметів) ──
   for (const m of MISSIONS) {
