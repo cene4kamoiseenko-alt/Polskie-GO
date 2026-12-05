@@ -155,8 +155,8 @@ describe('Магазин і гардероб', () => {
     await setBalance(user.id, winter.price + 10);
     const buys = await Promise.all([call('POST', '/api/shop/buy', { itemId: winter.id }), call('POST', '/api/shop/buy', { itemId: winter.id })]);
     expect(buys.filter((b) => b.status === 200)).toHaveLength(1);
-    // (ціна + 10) − ціна + 10 за досягнення «Модник».
-    expect(await balance(user.id)).toBe(20);
+    // (ціна + 10) − ціна. Досягнення «Модник» (+10) знято 2026-11-30: нагороди тепер — значки з рівнями, за покупку значка немає.
+    expect(await balance(user.id)).toBe(10);
 
     const eq = await call('POST', '/api/inventory/equip', { itemId: winter.id, equipped: true });
     expect(eq.body.wear.COSTUME).toBe('costume-winter');

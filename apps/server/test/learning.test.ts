@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { and, count, eq } from 'drizzle-orm';
 import { db } from '../src/db';
-import { cities, gameConfig, playerProgress, reviewSchedule, userAchievements, achievements } from '../src/db/schema';
+import { cities, gameConfig, playerProgress, reviewSchedule, userBadges } from '../src/db/schema';
 import { validateInitData, signInitData } from '../src/lib/telegram';
 import { resetRateLimits } from '../src/hono';
 import { correctAnswers, disposeEnv, isGradable, lessonId, login, playSession, request, sessionItems, veteran } from './helpers';
@@ -86,6 +86,8 @@ describe('Уроки та нагороди', () => {
 
   it('повний урок: XP і Złotki на сервері, слова, наступний урок відкрито', async () => {
     const { call, user } = await veteran();
+    // Четыре урока без ошибок уже были: этот, пятый, открывает значок «Без ошибок» (Brąz, +50 Złotki отдельно от урока).
+    await db.update(playerProgress).set({ perfectLessons: 4 }).where(eq(playerProgress.userId, user.id));
     const lid = await lessonId('waw-1-czesc');
     const start = await call('POST', '/api/sessions', { lessonId: lid });
     // «Скажи вслух» не проверяется: шаг идёт без зачёта, без XP и не входит ни в «верно», ни в «всего».
@@ -95,10 +97,10 @@ describe('Уроки та нагороди', () => {
     expect(fin.status).toBe(200);
     expect(fin.body).toMatchObject({ passed: true, perfect: true, correct: total, total });
     expect(fin.body.xp).toBe(total * 5 + 20 + 10);
-    // 5 за урок + 5 за ідеальний; досягнення «Перші кроки» і «Ідеально!» дають ще Złotki окремо.
+    // 5 за урок + 5 за ідеальний; значок дає Złotki окремо. Старі досягнення («Перші кроки», «Ідеально!») з 2026-11-30 не видаються.
     expect(fin.body.zlotki).toBe(10);
     expect(fin.body.newWords).toHaveLength(6);
-    expect(fin.body.achievements.map((a: { slug: string }) => a.slug)).toEqual(expect.arrayContaining(['first-lesson', 'perfect-1']));
+    expect(fin.body.achievements).toEqual([expect.objectContaining({ slug: 'badge:bez-bledow', level: 1, zlotki: 50 })]);
 
     const p = await progress(user.id);
     // lessonsCompleted: 1 заранее (игрок не новичок) + 1 за этот урок.
@@ -115,6 +117,8 @@ describe('Уроки та нагороди', () => {
 
   it('повторне проходження не дає нескінченних нагород', async () => {
     const { call, user } = await veteran();
+    // Четыре урока без ошибок уже были: этот, пятый, открывает значок «Без ошибок» (Brąz, +50 Złotki отдельно от урока).
+    await db.update(playerProgress).set({ perfectLessons: 4 }).where(eq(playerProgress.userId, user.id));
     const lid = await lessonId('waw-1-czesc');
     const xps: number[] = [];
     for (let i = 0; i < 4; i++) {
@@ -214,8 +218,9 @@ describe('Уроки та нагороди', () => {
     expect((await call('POST', '/api/sessions', { lessonId: await lessonId('lodz-1-alfabet') })).status).toBe(200);
     // Наступне місто після Лодзі ще закрите.
     expect((await call('POST', '/api/sessions', { lessonId: await lessonId('krk-1-rodzina') })).status).toBe(403);
-    const ach = await db.select({ slug: achievements.slug }).from(userAchievements).innerJoin(achievements, eq(achievements.id, userAchievements.achievementId)).where(eq(userAchievements.userId, user.id));
-    expect(ach.map((a) => a.slug)).toContain('city-1');
+    // Перший складений іспит міста — значок «Міста» (Brąz); старе досягнення «city-1» більше не видається.
+    expect(fin.body.achievements.map((a: { slug: string }) => a.slug)).toContain('badge:miasta');
+    expect(await db.select({ level: userBadges.level }).from(userBadges).where(and(eq(userBadges.userId, user.id), eq(userBadges.family, 'miasta')))).toEqual([{ level: 1 }]);
     // Паспорт: штамп Варшави з листівкою й нотаткою; наступні міста — без них.
     const pass = await call('GET', '/api/passport');
     expect(pass.body.stamps).toBe(1);

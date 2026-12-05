@@ -526,6 +526,9 @@ export function buildSeedSql(opts: { force?: boolean; preStandard?: boolean } = 
       ),
     );
   }
+  // Значки с уровнями вместо плоских достижений (2026-11-30, content/badges.ts): выключены все, кроме сезонных (на них держится
+  // пропуск месяца). Полученное раньше не удаляется: строки user_achievements и выданные вещи остаются.
+  out.push(`UPDATE achievements SET is_active = 0 WHERE is_active = 1 AND slug NOT LIKE 'sezon-%';`);
 
   // Лічильник вправ (lessons.exercise_count) ведуть тригери міграції 0005; перерахунок у кінці seed — страховка
   // від розбіжностей. Пише лише рядки, де число справді відрізняється. Лише звичайна версія (порядок < 100, як у тригерах 0023):

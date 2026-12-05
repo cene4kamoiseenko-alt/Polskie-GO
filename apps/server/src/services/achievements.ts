@@ -4,13 +4,16 @@
  * решта рахується запитами (лише для ще не отриманих досягнень).
  * Видача ідемпотентна: INSERT OR IGNORE + ключ ідемпотентності нагороди.
  */
-import { and, asc, count, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { dayDiff, dayKey } from '@polski-go/shared';
 import { db, readBatch, type Stmt } from '../db';
 import {
-  achievements, cityRoutes, dailyActivity, exerciseAttempts, friendships, learningSessions, lessons, playerProgress, reviewSchedule, userAchievements,
-  userCities, userInventory, userLessonProgress, userMissionSteps, userMissions, userQuests, userSettings, userVocabulary, vocabularyEntries,
+  achievements, cityRoutes, dailyActivity, exerciseAttempts, friendships, leagueAwards, learningSessions, lessons, playerProgress, reviewSchedule, userAchievements,
+  userBadges, userCities, userInventory, userLessonProgress, userMissionSteps, userMissions, userQuests, userSettings, userVocabulary, vocabularyEntries,
 } from '../db/schema';
+import { BADGES } from '../content/badges';
+import { cardQueries, goldCards } from './cards';
+import { badgeUpdates, type BadgeRow } from './badge-levels';
 import { MISSIONS } from '../content/missions';
 import { DISHES, PIEROGI_PHRASES } from '../content/vocab-life';
 import { grantItem, grantZlotki, type Progress } from './rewards';
@@ -213,6 +216,21 @@ function planMetric(metric: Metric, userId: string, p: Progress, adjust: Record<
       return goalDaysPlan(userId, adjust.TODAY_XP ?? 0, now);
     case 'SECTIONS':
       return firstSectionsPlan(userId);
+    // Значки (2026-11-30): золотые карточки городов, разные пройденные миссии, места 1–3 в лиге недели, собранные сезоны пропуска.
+    case 'GOLD_CARDS':
+      return { queries: [...cardQueries(userId)], value: ([lessonRows, cityRows]) => goldCards(lessonRows, cityRows) };
+    case 'MISSIONS':
+      return counted(db.select({ n: count() }).from(userMissions).where(eq(userMissions.userId, userId)));
+    case 'LEAGUE_PODIUMS':
+      return counted(db.select({ n: count() }).from(leagueAwards).where(and(eq(leagueAwards.userId, userId), lte(leagueAwards.rank, 3))));
+    case 'SEASONS':
+      return counted(
+        db
+          .select({ n: count() })
+          .from(userAchievements)
+          .innerJoin(achievements, eq(achievements.id, userAchievements.achievementId))
+          .where(and(eq(userAchievements.userId, userId), sql`${achievements.slug} like 'sezon-%'`)),
+      );
     // Подія поточного запиту (урок після перерви від 7 днів) — лише через adjust.
     case 'RETURN':
       return 0;
@@ -221,7 +239,7 @@ function planMetric(metric: Metric, userId: string, p: Progress, adjust: Record<
   }
 }
 
-async function resolveMetrics(metrics: Metric[], userId: string, p: Progress, adjust: Record<string, number>, now = new Date()) {
+export async function resolveMetrics(metrics: Metric[], userId: string, p: Progress, adjust: Record<string, number>, now = new Date()) {
   const unique = [...new Set(metrics)];
   const plans = unique.map((m) => planMetric(m, userId, p, adjust, now));
   const results = await readBatch(plans.flatMap((plan) => (typeof plan === 'number' ? [] : plan.queries)));
@@ -252,19 +270,28 @@ export type UnlockedAchievement = { slug: string; title: unknown; description: u
  * `p` — прогрес з урахуванням змін поточного запиту (null — прочитати з БД);
  * `adjust` — зміни лічильників, ще не записані в БД.
  */
-export async function evaluateAchievements(userId: string, p: Progress | null, adjust: Record<string, number> = {}) {
-  const [all, owned, progressRow] = await db.batch([
+export async function evaluateAchievements(userId: string, p: Progress | null, adjust: Record<string, number> = {}, now = new Date()) {
+  const [all, owned, progressRow, badgeRows] = await db.batch([
     db.select().from(achievements).where(eq(achievements.isActive, true)).orderBy(asc(achievements.order)),
     db.select({ achievementId: userAchievements.achievementId }).from(userAchievements).where(eq(userAchievements.userId, userId)),
     db.select().from(playerProgress).where(eq(playerProgress.userId, userId)),
+    db.select().from(userBadges).where(eq(userBadges.userId, userId)),
   ]);
   const progress = p ?? progressRow[0];
   const have = new Set(owned.map((o) => o.achievementId));
   const pending = all.filter((a) => !have.has(a.id));
   const stmts: Stmt[] = [];
   const unlocked: UnlockedAchievement[] = [];
-  if (!pending.length || !progress) return { unlocked, stmts };
-  const metrics = await resolveMetrics(pending.map((a) => a.metric), userId, progress, adjust);
+  // Значки (2026-11-30): после событий считаются только «лёгкие» семейства не на последнем уровне; тяжёлые — при открытии значков.
+  const rows = new Map<string, BadgeRow>(badgeRows.map((r) => [r.family, r]));
+  const families = BADGES.filter((f) => !f.heavy && (rows.get(f.slug)?.level ?? 0) < f.thresholds.length);
+  if ((!pending.length && !families.length) || !progress) return { unlocked, stmts };
+  const metrics = await resolveMetrics([...pending.map((a) => a.metric), ...families.map((f) => f.metric)], userId, progress, adjust, now);
+  // Ветеран — получал старые (теперь выключенные) достижения: среди его достижений есть неактивные.
+  const active = new Set(all.map((a) => a.id));
+  const badges = badgeUpdates(userId, families, rows, owned.some((o) => !active.has(o.achievementId)), metrics, now);
+  stmts.push(...badges.stmts);
+  unlocked.push(...badges.unlocked);
   for (const a of pending) {
     if ((metrics[a.metric] ?? 0) < a.threshold) continue;
     stmts.push(db.insert(userAchievements).values({ userId, achievementId: a.id }).onConflictDoNothing());

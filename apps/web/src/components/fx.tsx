@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { useT } from '../i18n';
 import { haptic } from '../lib/telegram';
 import { sfx } from '../lib/audio';
-import { Badge } from './Illustrations';
+import { Badge, LevelBadge } from './Illustrations';
 
 /** Число, що плавно зростає від 0 (або від `from`) до `to`. */
 export function CountUp({ to, from = 0, duration = 0.9, delay = 0, className }: { to: number; from?: number; duration?: number; delay?: number; className?: string }) {
@@ -68,7 +68,8 @@ export function Pulse({ pulse, children, className }: { pulse: number; children:
   );
 }
 
-export type NewAchievement = { slug: string; title: never; description: never; icon: string; zlotki: number };
+/** `level` — новий рівень значка (2026-11-30, `badge:<сімейство>`); без нього — старе досягнення (сезонне). */
+export type NewAchievement = { slug: string; title: never; description: never; icon: string; zlotki: number; level?: number; maxLevel?: number };
 
 /** Черга карток нових досягнень: по одній, з унікальним значком; закривається дотиком. */
 export function AchievementQueue({ items, onDone }: { items: NewAchievement[]; onDone?: () => void }) {
@@ -97,9 +98,9 @@ export function AchievementQueue({ items, onDone }: { items: NewAchievement[]; o
             exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 20 }}
           >
-            <div className="text-xs font-black uppercase tracking-widest text-xp-dark">{t('ach_new_title')}</div>
+            <div className="text-xs font-black uppercase tracking-widest text-xp-dark">{t(cur.level ? 'badge_new_level' : 'ach_new_title')}</div>
             <motion.div className="mx-auto my-3 w-fit" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 12, delay: 0.1 }}>
-              <Badge icon={cur.icon} unlocked size={112} />
+              {cur.level ? <LevelBadge icon={cur.icon} level={cur.level} max={cur.maxLevel ?? 4} size={112} /> : <Badge icon={cur.icon} unlocked size={112} />}
             </motion.div>
             <div className="text-xl font-black leading-tight">{tr(cur.title)}</div>
             <p className="muted mt-1 text-sm font-semibold">{tr(cur.description)}</p>

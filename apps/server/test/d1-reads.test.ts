@@ -157,3 +157,18 @@ describe('тик канала читает только то, что нужно 
     }
   });
 });
+
+describe('значки после урока не перебирают всю историю игрока (2026-11-30)', () => {
+  it('игрок, прошедший все уроки: подсчёт после события читает десятки строк, а не все уроки', async () => {
+    const { evaluateAchievements } = await import('../src/services/achievements');
+    const now = Date.now();
+    await d1.prepare(`INSERT INTO users (id, telegram_id, first_name, referral_code) VALUES ('d1badge', 6888888, 'B', 'd1badge')`).run();
+    await d1.prepare(`INSERT INTO player_progress (user_id, lessons_completed) VALUES ('d1badge', 180)`).run();
+    const ids = (await d1.prepare(`SELECT id FROM lessons`).all<{ id: string }>()).results.map((r) => r.id);
+    expect(ids.length).toBeGreaterThanOrEqual(150);
+    for (let i = 0; i < ids.length; i += 100)
+      await d1.prepare(`INSERT INTO user_lesson_progress (user_id, lesson_id, completions, stars, first_completed_at) VALUES ${ids.slice(i, i + 100).map((id) => `('d1badge', '${id}', 1, 3, ${now})`).join(',')}`).run();
+    const r = await measure(() => evaluateAchievements('d1badge', null));
+    expect(r.total, JSON.stringify(r.top)).toBeLessThan(150);
+  });
+});

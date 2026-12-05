@@ -132,15 +132,15 @@ describe('Покупка за ядром образу', () => {
     await setBalance(user.id, price + 20);
     const r = await call('POST', '/api/shop/buy', { itemId: itemId('costume-artist') });
     expect(r.status).toBe(200);
-    // (ціна + 20) − ціна + 10 за досягнення «Модник».
-    expect(r.body.balance).toBe(30);
-    expect(await balance(user.id)).toBe(30);
+    // (ціна + 20) − ціна. Досягнення «Модник» (+10) знято 2026-11-30 (нагороди — значки з рівнями).
+    expect(r.body.balance).toBe(20);
+    expect(await balance(user.id)).toBe(20);
     expect((await inventory(user.id)).find((i) => i.itemId === itemId('costume-artist'))).toMatchObject({ equipped: false, source: 'shop' });
 
     const again = await call('POST', '/api/shop/buy', { itemId: itemId('costume-artist') });
     expect(again.status).toBe(400);
     expect(again.body.error).toBe('already_owned');
-    expect(await balance(user.id)).toBe(30);
+    expect(await balance(user.id)).toBe(20);
     expect(await txCount(user.id, 'buy:')).toBe(1);
   });
 

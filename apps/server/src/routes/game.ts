@@ -20,6 +20,7 @@ import { activeSubscription } from '../services/premium';
 import { claimPremiumGift, premiumBonuses, premiumGift } from '../services/premium-gift';
 import { openSupportFromApp } from '../services/support';
 import { achievementMetrics } from '../services/achievements';
+import { badgesView, setShowcase } from '../services/badges';
 import { answerMission, listMissions, missionHint, startMission } from '../services/missions';
 import { verifyChannel } from '../services/channel';
 import { passport } from '../services/passport';
@@ -85,6 +86,13 @@ r.get('/achievements', async (c) => {
       };
     }),
   );
+});
+
+// ── Значки й вітрина профілю (2026-11-30, services/badges.ts) ──
+r.get('/badges', async (c) => c.json(await badgesView(c.get('userId'))));
+r.put('/profile/showcase', async (c) => {
+  const { badges } = z.object({ badges: z.array(z.string().max(40)).max(3) }).parse(await body(c));
+  return c.json(await setShowcase(c.get('userId'), badges));
 });
 
 // ── Магазин і гардероб ──

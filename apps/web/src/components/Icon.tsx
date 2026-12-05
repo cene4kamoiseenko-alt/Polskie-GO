@@ -7,9 +7,10 @@ import { memo, type ReactNode } from 'react';
 export type LineIconName =
   | 'home' | 'map' | 'book' | 'target' | 'user' | 'flame' | 'coin' | 'star' | 'check' | 'lock' | 'play' | 'arrow-right'
   | 'refresh' | 'alert' | 'clock' | 'bolt' | 'headphones' | 'chevron-right' | 'pin' | 'gift' | 'settings' | 'crown' | 'chat'
-  | 'trophy' | 'layers' | 'x' | 'search' | 'mic' | 'wifi-off' | 'flag' | 'compass' | 'send' | 'camera';
+  | 'trophy' | 'layers' | 'x' | 'search' | 'mic' | 'wifi-off' | 'flag' | 'compass' | 'send' | 'camera' | 'plus';
 
 const P: Record<LineIconName, ReactNode> = {
+  plus: <path d="M12 5v14M5 12h14" />,
   send: <><path d="M21 3.5 3.5 10.6l6.6 2.6 2.6 6.6z" /><path d="M21 3.5 10.1 13.2" /></>,
   camera: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17 7h.01" /></>,
   compass: <><circle cx="12" cy="12" r="8.5" /><path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z" /></>,

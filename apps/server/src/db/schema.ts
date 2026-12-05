@@ -87,6 +87,8 @@ export const userProfiles = sqliteTable('user_profiles', {
   selfLevel: text('self_level', { enum: CEFR }),
   /** Результат вхідного тесту (рекомендація, не сертифікація). */
   placementLevel: text('placement_level', { enum: CEFR }),
+  /** Вітрина профілю (2026-11-30): до трьох значків (slug сімейства), JSON-масив; null — три вищі. */
+  showcase: json<string[]>('showcase'),
   updatedAt: updatedAt(),
 });
 
@@ -458,6 +460,23 @@ export const userAchievements = sqliteTable(
     seen: bool('seen').notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.userId, t.achievementId] })],
+);
+
+/**
+ * Значки з рівнями (2026-11-30, content/badges.ts): найвищий рівень сімейства (0–4). Рядок рівня 0 — лише позначка першого підрахунку
+ * для гравців, зареєстрованих до запуску значків (рівні, досягнуті раніше, ставляться без Złotki: retro = 1).
+ */
+export const userBadges = sqliteTable(
+  'user_badges',
+  {
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    family: text('family').notNull(),
+    level: integer('level').notNull().default(0),
+    unlockedAt: ts('unlocked_at'),
+    retro: bool('retro').notNull().default(false),
+    seen: bool('seen').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.family] }), check('user_badges_level', sql`${t.level} BETWEEN 0 AND 4`)],
 );
 
 // ───────────────────────── Гардероб, домик, гаманець ─────────────────────────

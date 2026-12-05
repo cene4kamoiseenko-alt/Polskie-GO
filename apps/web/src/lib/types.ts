@@ -165,7 +165,7 @@ export type FinishResult = {
   /** Автоподстройка уровня заданий после урока. */
   studyLevelChange?: null | { from: StudyLevel | null; to: StudyLevel | null; dir: 'up' | 'down' };
   questsCompleted: { id: string; title: I18n; icon: string }[];
-  achievements: { slug: string; title: I18n; description?: I18n; icon: string; zlotki: number }[];
+  achievements: { slug: string; title: I18n; description?: I18n; icon: string; zlotki: number; level?: number; maxLevel?: number }[];
   durationSec: number;
 };
 
@@ -274,8 +274,26 @@ export type MissionRun = {
 export type MissionFinish = {
   first: boolean; flawless: boolean; mistakes: number; hints: number; xp: number; zlotki: number; levelUp: number | null; streak: number; streakIncreased: boolean;
   phrases: { pl: string; tr: I18n }[]; newWords: { id: string; pl: string; translations: I18n }[];
-  achievements: { slug: string; title: never; description: never; icon: string; zlotki: number }[];
+  achievements: { slug: string; title: never; description: never; icon: string; zlotki: number; level?: number; maxLevel?: number }[];
 };
 export type MissionAnswer =
   | { correct: true; firstTry: boolean; line: MissionLine | null; explain: I18n; next: number | null; finished?: MissionFinish }
   | { correct: false; why: I18n; mistakes: number };
+
+/** Значки з рівнями (2026-11-30, GET /api/badges). */
+export type BadgeStep = { level: number; name: string; at: number; zlotki: number; description: I18n };
+export type BadgeFamilyView = {
+  slug: string;
+  icon: string;
+  title: I18n;
+  level: number;
+  levelName: string | null;
+  maxLevel: number;
+  value: number;
+  levels: BadgeStep[];
+  description: I18n;
+  next: { level: number; name: string; at: number; zlotki: number } | null;
+  unlockedAt: string | null;
+  isNew: boolean;
+};
+export type BadgesView = { families: BadgeFamilyView[]; showcase: string[]; totals: { levels: number; max: number } };

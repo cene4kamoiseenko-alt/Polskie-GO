@@ -419,6 +419,8 @@ const BADGE_RASTER: Record<string, string> = {
   explore: 'explore', mic: 'pronunciation', writing: 'writing', gift: 'gift', trophy: 'leaderboard', passport: 'passport', house: 'house',
   '📘': 'lessons', '🔥': 'streak', '💪': 'achievements', '📖': 'writing', '📚': 'dictionary', '🎫': 'passport', '🗺️': 'map',
   '🛍️': 'shopping', '🤝': 'dialog', '📜': 'quests', '🎁': 'gift', '🏆': 'leaderboard',
+  // Значки с уровнями (2026-11-30, apps/server/src/content/badges.ts).
+  'receipt-check': 'writing', review: 'review', paws: 'xp', friends: 'friends', scroll: 'scroll', 'season-gift': 'gift',
 };
 const BADGE_VECTOR: Record<string, ArtName> = { '🐾': 'sprout', '🎓': 'grad', '⭐': 'star', '💯': 'star', '🧠': 'crown' };
 
@@ -460,6 +462,58 @@ export const Badge = memo(function Badge({ icon, unlocked, size = 72, tier }: { 
         </span>
       )}
     </div>
+  );
+});
+
+// ───────────────────────── Значок з рівнем ─────────────────────────
+
+/** Рівні значка: 0 — ще не відкрито, 1 Brąz, 2 Srebro, 3 Złoto, 4 Diament. Світлий, основний і темний (контур) тони. */
+const LEVEL_TONES: [string, string, string][] = [
+  ['#E4E8EE', '#B4BDC8', '#7C8794'],
+  ['#F6C29A', '#C06A33', '#7A3A12'],
+  ['#F4F8FC', '#A9B8CA', '#55657A'],
+  ['#FFE38A', '#EE9F1E', '#8A5200'],
+  ['#DDF7FF', '#4FC3EE', '#155A78'],
+];
+export const levelTone = (level: number) => LEVEL_TONES[Math.max(0, Math.min(4, level))];
+
+/**
+ * Значок з рівнем: медаль, рамка якої — колір рівня (бронза → срібло → золото → діамант), всередині — символ сімейства.
+ * Під медаллю — крапки рівнів (скільки відкрито з усіх). Невідкритий — сірий із замком.
+ */
+export const LevelBadge = memo(function LevelBadge({ icon, level, max = 4, size = 72, pips = true }: { icon: string; level: number; max?: number; size?: number; pips?: boolean }) {
+  const [hi, mid, ink] = levelTone(level);
+  const raster = BADGE_RASTER[icon] ? iconAsset(BADGE_RASTER[icon]) : null;
+  const gid = `lvl-badge-${level}`;
+  const glow = level === 4 ? 'drop-shadow(0 0 9px rgba(79,195,238,0.7))' : level === 3 ? 'drop-shadow(0 0 7px rgba(255,200,87,0.6))' : undefined;
+  return (
+    <span className="level-badge" data-level={level} style={{ width: size }}>
+      <span className="relative block" style={{ width: size, height: size, filter: glow }}>
+        <svg viewBox="0 0 80 80" width={size} height={size} aria-hidden className="block">
+          <defs>
+            <linearGradient id={gid} x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stopColor={hi} /><stop offset="1" stopColor={mid} /></linearGradient>
+          </defs>
+          <path d="M40 4l9 6 11-1 4 10 10 5-1 11 6 9-6 9 1 11-10 5-4 10-11-1-9 6-9-6-11 1-4-10-10-5 1-11-6-9 6-9-1-11 10-5 4-10 11 1z" fill={`url(#${gid})`} stroke={ink} strokeWidth={2.2} strokeLinejoin="round" />
+          {level > 0 && <path d="M22 16 Q40 6 58 16" stroke="#fff" strokeWidth="2.4" fill="none" opacity="0.55" strokeLinecap="round" />}
+          <circle cx="40" cy="40" r="27" fill={P.cream} stroke={ink} strokeWidth={2} />
+          <circle cx="40" cy="40" r="23" fill="none" stroke={mid} strokeWidth={1.6} strokeDasharray="2 3" />
+          {level === 4 && <path d="M64 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" stroke={ink} strokeWidth={1} strokeLinejoin="round" />}
+        </svg>
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 leading-[0]" style={level ? undefined : { filter: 'grayscale(1)', opacity: 0.5 }}>
+          {raster ? <img src={raster} alt="" style={{ width: size * 0.56, height: size * 0.56, objectFit: 'contain' }} draggable={false} /> : <Art name="star" size={size * 0.5} />}
+        </span>
+        {level === 0 && (
+          <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full bg-elev shadow" aria-hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+          </span>
+        )}
+      </span>
+      {pips && (
+        <span className="level-badge-pips" aria-hidden>
+          {Array.from({ length: max }, (_, i) => <i key={i} style={i < level ? { background: levelTone(i + 1)[1], borderColor: levelTone(i + 1)[2] } : undefined} />)}
+        </span>
+      )}
+    </span>
   );
 });
 

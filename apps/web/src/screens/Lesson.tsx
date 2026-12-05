@@ -18,7 +18,7 @@ import { Beaver } from '../components/Beaver';
 import { Icon, type LineIconName } from '../components/Icon';
 import { Art } from '../components/GameArt';
 import { ComboBadge, ComboTitle } from '../components/ComboPraise';
-import { Badge, Stamp } from '../components/Illustrations';
+import { Badge, LevelBadge, Stamp } from '../components/Illustrations';
 import { AchievementQueue, CountUp, Pulse, XpBurst } from '../components/fx';
 import { Confetti, EmptyState, ErrorState, Modal, Progress, RichText, ScreenSkeleton, SpeakButton, cx, useBackButton, useToast } from '../components/ui';
 import { PronHint } from '../components/PronHint';
@@ -737,8 +737,8 @@ function ResultView({ r, session }: { r: FinishResult; session: SessionStart }) 
         ))}
         {r.achievements.map((a, i) => (
           <motion.div key={a.slug} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.5 + i * 0.15 }} className="card flex w-full items-center gap-3 p-3 text-left font-bold">
-            <Badge icon={a.icon} unlocked size={44} />
-            {t('res_achievement')} {tr(a.title)}
+            {a.level ? <LevelBadge icon={a.icon} level={a.level} size={44} pips={false} /> : <Badge icon={a.icon} unlocked size={44} />}
+            {t(a.level ? 'badge_new_level' : 'res_achievement')} {tr(a.title)}
           </motion.div>
         ))}
         {showAch && <AchievementQueue items={r.achievements as never} />}

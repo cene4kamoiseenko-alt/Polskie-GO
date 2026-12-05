@@ -152,6 +152,9 @@ html.reduced-motion .streak-card .streak-flame { animation: none; }
 .raster-badge.is-unlocked[data-tier='gold'] > img { filter: drop-shadow(0 3px 9px #ffba4745); }
 .raster-badge.is-unlocked[data-tier='legendary'] > img { filter: drop-shadow(0 3px 9px #b894ff66); }
 .raster-badge-lock { position: absolute; bottom: 0; right: 0; width: 23px; height: 23px; display: grid; place-items: center; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 50%; }
+.level-badge { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+.level-badge-pips { display: flex; gap: 3px; }
+.level-badge-pips > i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--border); background: transparent; }
 .city-caption { position: absolute; top: 14px; left: 14px; z-index: 1; max-width: 42%; padding: 7px 11px; border: 1px solid #ffffff38; border-radius: 10px; background: #07182cb3; color: #fff4df; font-size: 12px; font-weight: 900; letter-spacing: .03em; pointer-events: none; backdrop-filter: blur(10px); }
 .nav-raster { object-fit: contain; filter: drop-shadow(0 2px 2px #0002); }
 

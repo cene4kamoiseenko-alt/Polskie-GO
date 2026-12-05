@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { db } from '../src/db';
-import { achievements, cosmeticItems, dailyActivity, gameWallets, missionRuns, playerProgress, quests, reviewSchedule, userAchievements, userInventory, userMissionSteps, userMissions, userQuests, userSettings, userVocabulary } from '../src/db/schema';
+import { achievements, cosmeticItems, dailyActivity, gameWallets, missionRuns, playerProgress, quests, reviewSchedule, userAchievements, userInventory, userMissionSteps, userMissions, userQuests, userSettings, userVocabulary, walletTransactions } from '../src/db/schema';
 import { addDays, dayKey } from '@polski-go/shared';
 import { goalXpFor } from '../src/services/goal';
 import { buildSeedSql } from '../src/content/seed';
@@ -39,6 +39,12 @@ async function playMission(call: Call, m: Mission, opts: { mistakeAt?: number; h
   }
   return { runId, finished: last!.body.finished };
 }
+
+/** Другие миссии уже пройдены — так следующая открывает значок «Миссии» (Brąz — 5 разных). */
+const missionsDone = (userId: string, slugs: string[]) =>
+  db.insert(userMissions).values(slugs.map((missionSlug) => ({ userId, missionSlug, completions: 1, flawless: 0, bestMistakes: 0, firstCompletedAt: new Date(), lastCompletedAt: new Date() })));
+const badgePayouts = async (userId: string, family: string) =>
+  (await db.select({ reason: walletTransactions.reason }).from(walletTransactions).where(and(eq(walletTransactions.userId, userId), like(walletTransactions.reason, `badge:${family}:%`)))).map((t) => t.reason);
 
 const mine = async (userId: string) =>
   (await db.select({ slug: achievements.slug }).from(userAchievements).innerJoin(achievements, eq(achievements.id, userAchievements.achievementId)).where(eq(userAchievements.userId, userId))).map((a) => a.slug);
@@ -131,15 +137,16 @@ describe('Місії: проходження', () => {
     expect(r.body.correct).toBe(true);
   });
 
-  it('перше проходження: нагорода, вирази в повторенні, досягнення; повтор — лише невеликий XP, без дублювання', async () => {
+  it('перше проходження: нагорода, вирази в повторенні, значок «Місії»; повтор — лише невеликий XP, без дублювання', async () => {
     const { call, user } = await login();
+    await missionsDone(user.id, ['orlen-pump', 'first-tram', 'orlen-coffee', 'krakow-pierogi']);
     const w0 = (await db.query.gameWallets.findFirst({ where: eq(gameWallets.userId, user.id) }))!.balance;
     const { finished } = await playMission(call, zabka, { mistakeAt: 2 });
     expect(finished).toMatchObject({ first: true, flawless: false, mistakes: 1, xp: zabka.xp, zlotki: zabka.zlotki });
     expect(finished.phrases.length).toBeGreaterThan(3);
     expect(finished.newWords.map((w: { pl: string }) => w.pl)).toEqual(expect.arrayContaining(['hot dog', 'sos', 'gazowana']));
-    expect(finished.achievements.map((a: { slug: string }) => a.slug)).toEqual(expect.arrayContaining(['pierwsza-zabka', 'pierwsza-rozmowa']));
-    expect(finished.achievements.map((a: { slug: string }) => a.slug)).not.toContain('bez-zaminki');
+    // П’ята різна місія — значок «Місії» (Brąz, +50). Старі досягнення місій («Перша Żabka» тощо) з 2026-11-30 не видаються.
+    expect(finished.achievements).toEqual([expect.objectContaining({ slug: 'badge:misje', level: 1, zlotki: 50 })]);
     const sos = VOCAB.find((v) => v.pl === 'sos')!;
     const vocabRows = await db.select().from(userVocabulary).where(eq(userVocabulary.userId, user.id));
     expect(vocabRows.length).toBeGreaterThan(5);
@@ -147,18 +154,17 @@ describe('Місії: проходження', () => {
     expect(reviews.length).toBe(vocabRows.length);
     expect(sos).toBeTruthy();
     const w1 = (await db.query.gameWallets.findFirst({ where: eq(gameWallets.userId, user.id) }))!.balance;
-    expect(w1 - w0).toBeGreaterThanOrEqual(zabka.zlotki);
+    expect(w1 - w0).toBeGreaterThanOrEqual(zabka.zlotki + 50);
 
-    // Повтор без помилок: XP 10 (раз на день), без Złotki; тепер — «Без заминки біля каси».
+    // Повтор без помилок: XP 10 (раз на день), без Złotki і без значка (та сама місія — не нова).
     await wait(5);
     const again = await playMission(call, zabka);
     expect(again.finished).toMatchObject({ first: false, flawless: true, xp: 10, zlotki: 0 });
-    expect(again.finished.achievements.map((a: { slug: string }) => a.slug)).toEqual(['bez-zaminki']);
+    expect(again.finished.achievements).toEqual([]);
     // Третє проходження того ж дня — XP уже не нараховується.
     const third = await playMission(call, zabka);
     expect(third.finished.xp).toBe(0);
-    const slugs = await mine(user.id);
-    expect(slugs.filter((s) => s === 'pierwsza-zabka')).toHaveLength(1);
+    expect(await badgePayouts(user.id, 'misje')).toEqual(['badge:misje:1']);
     const p = await db.query.playerProgress.findFirst({ where: eq(playerProgress.userId, user.id) });
     expect(p!.xpTotal).toBeGreaterThanOrEqual(zabka.xp + 10);
   });
@@ -176,6 +182,7 @@ describe('Місії: проходження', () => {
 
   it('паралельні відповіді на той самий крок не дублюють нагороду', async () => {
     const { call, user } = await login();
+    await missionsDone(user.id, ['zabka-first-order', 'first-tram', 'orlen-coffee', 'krakow-pierogi']);
     const m = MISSIONS.find((x) => x.slug === 'orlen-pump')!;
     const start = await call('POST', `/api/missions/${m.slug}/start`);
     const runId = start.body.runId;
@@ -185,17 +192,16 @@ describe('Місії: проходження', () => {
     expect(res.filter((r) => r.status === 200 && r.body.finished).length).toBe(1);
     const um = await db.query.userMissions.findFirst({ where: (t, { and: a, eq: e }) => a(e(t.userId, user.id), e(t.missionSlug, m.slug)) });
     expect(um!.completions).toBe(1);
-    expect((await mine(user.id)).filter((s) => s === 'kolumna-trzy')).toHaveLength(1);
+    // Значок «Місії» за п’яту місію — один раз, хоч відповідей три.
+    expect(await badgePayouts(user.id, 'misje')).toEqual(['badge:misje:1']);
+    expect(res.flatMap((r) => r.body.finished?.achievements ?? []).filter((a: { slug: string }) => a.slug === 'badge:misje')).toHaveLength(1);
   });
 
-  it('галерея: точні умови, прогрес і дата; список місій показує стан і сцени Premium', async () => {
+  it('значки: прогрес місій до наступного рівня; список місій показує стан і сцени Premium', async () => {
     const { call } = await login();
     await playMission(call, MISSIONS.find((x) => x.slug === 'first-tram')!);
-    const gallery = await call('GET', '/api/achievements');
-    const tram = gallery.body.find((a: { slug: string }) => a.slug === 'swoj-w-tramwaju');
-    expect(tram.unlockedAt).toBeTruthy();
-    const shop = gallery.body.find((a: { slug: string }) => a.slug === 'lowca-zakupow');
-    expect(shop).toMatchObject({ progress: 0, threshold: 5, unlockedAt: null });
+    const badges = await call('GET', '/api/badges');
+    expect(badges.body.families.find((f: { slug: string }) => f.slug === 'misje')).toMatchObject({ level: 0, value: 1, next: { level: 1, at: 5, zlotki: 50 } });
     const list = await call('GET', '/api/missions');
     expect(list.body.missions.find((m: { slug: string }) => m.slug === 'first-tram').completions).toBe(1);
     // Колишні «скоро» стали сценами Premium: без Premium вони в списку із замком.
@@ -236,11 +242,11 @@ describe('Місії: проходження', () => {
     expect(got.map((g) => g.slug).filter((x) => x.startsWith('costume-'))).toEqual(['costume-conductor']);
   });
 
-  it('перший візит до urzędu відкриває досягнення «Перший візит до urzędu»', async () => {
+  it('перший візит до urzędu: нові слова в повторенні; старе досягнення «Перший візит до urzędu» не видається', async () => {
     const { call } = await login();
     const urzad = MISSIONS.find((m) => m.slug === 'urzad-pesel')!;
     const { finished } = await playMission(call, urzad);
-    expect(finished.achievements.map((a: { slug: string }) => a.slug)).toContain('pierwszy-urzad');
+    expect(finished.achievements).toEqual([]);
     expect(finished.newWords.map((w: { pl: string }) => w.pl)).toEqual(expect.arrayContaining(['numerek', 'stanowisko', 'potwierdzenie']));
   });
 });
