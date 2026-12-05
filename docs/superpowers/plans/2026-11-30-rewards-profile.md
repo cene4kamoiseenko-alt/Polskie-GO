@@ -98,3 +98,6 @@
   во всех 20 городах по 8 уроков.
 - Final: minor (deferred): ветеран, который в первом же запросе после выкладки переходит порог значка, получает этот уровень как
   «за прошлое», без Złotki (не больше одного уровня на семейство).
+- Задача 6: выполнена — `npm run typecheck`, `assets`, `build:web` OK; браузер: `badges-screens` 45, `cards-screens` 39, `player-screens` 115,
+  `outfits-screens` 45, `npm run e2e` все сценарии, `npm run a11y` 0 нарушений на 38 проверках; полный `npm test` — shared 231/231,
+  server 1149/1149 (114 файлов).
