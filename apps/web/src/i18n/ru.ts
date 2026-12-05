@@ -679,6 +679,7 @@ export const ru: Dict = {
   player_hidden: "Игрок скрыл свой профиль — видно только имя.",
   player_not_found: "Профиль недоступен: игрок скрыл его или аккаунта больше нет.",
   player_badges_none: "Значков пока нет",
+  player_cards_none: "Карточек городов пока нет",
   player_edit_showcase: "Изменить витрину",
   player_open: "Открыть профиль: {name}",
   player_you_hint: "Так твой профиль видят другие игроки.",

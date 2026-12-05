@@ -6,7 +6,8 @@
  *
  * Игрок «Ola z Krakowa»: значки (Złoto, Srebro, Brąz), карточки (Варшава — золото, Лодзь — серебро, Краков — бронза), костюм
  * «Starówka» надет, костюм-награда в шкафу; победитель прошлой недели. Проверки: профиль открывается нажатием среди победителей
- * прошлой недели и у друзей; очки коллекции — те же, что отдаёт API; витрина, альбом 20 карточек с уровнями, 15 значков, надетый
+ * прошлой недели и у друзей; очки коллекции — те же, что отдаёт API; значки (витрина + остальные открытые маленькими, закрытых нет),
+ * только открытые карточки (лучшие первыми), высота страницы ≤ 1600 px (владелец 05.12: «очень большая страница»), надетый
  * костюм на Бобеке, жалоба открывает диалог; «Публичный профиль» выключен — только имя; скрылся из рейтингов (не друг) —
  * «профиль недоступен»; свой профиль — блок «Коллекция» и «Как тебя видят другие» без кнопки жалобы. Нет горизонтальной
  * прокрутки, имя не обрезано, картинки загружены — 360 / 390 / 430, тёмная и светлая тема.
@@ -63,6 +64,9 @@ async function main() {
     { userId: ola.user.id, family: 'lekcje', level: 3, unlockedAt: new Date() },
     { userId: ola.user.id, family: 'seria', level: 2, unlockedAt: new Date() },
     { userId: ola.user.id, family: 'slowa', level: 1, unlockedAt: new Date() },
+    // Ещё два открытых — в витрину не входят (витрина — три высших), показываются маленькими под ней.
+    { userId: ola.user.id, family: 'bez-bledow', level: 2, unlockedAt: new Date() },
+    { userId: ola.user.id, family: 'misje', level: 1, unlockedAt: new Date() },
   ]).onConflictDoNothing();
   await pass(ola.user.id, 'warszawa', 3);
   await pass(ola.user.id, 'lodz', 2);
@@ -132,15 +136,27 @@ async function main() {
         check(score === api.collection.score, `${tag}: очки коллекции на экране = API (${score} / ${api.collection.score})`);
         const legend = (await p.locator('[data-collection-legend]').innerText()).replace(/\s+/g, ' ');
         check(legend.includes(`Значки ${api.collection.badges}`) && legend.includes(`Карточки ${api.collection.cards}`) && legend.includes(`Образы ${api.collection.looks}`), `${tag}: разбивка очков подписана (${legend})`);
-        check((await p.locator('[data-player-showcase] > div').count()) === 3, `${tag}: витрина — 3 значка`);
-        const tiers = await p.locator('[data-player-card]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-player-card'), Number(e.getAttribute('data-card-tier'))])));
-        check(Object.keys(tiers).length === 20 && tiers.warszawa === 3 && tiers.lodz === 2 && tiers.krakow === 1, `${tag}: альбом 20 карточек, Варшава/Лодзь/Краков — ${tiers.warszawa}/${tiers.lodz}/${tiers.krakow}`);
+        // Компактный профиль (владелец 05.12: «очень большая страница»): витрина — три высших значка, остальные открытые — маленькими
+        // под ней, закрытых нет (их число — в заголовке); карточки — только открытые, лучшие первыми.
+        const showcase = await p.locator('[data-player-showcase] [data-badge]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-badge')}:${e.getAttribute('data-level')}`));
+        check(showcase.join() === 'lekcje:3,seria:2,bez-bledow:2', `${tag}: витрина — три высших значка (${showcase.join()})`);
+        const more = await p.locator('[data-player-badges-more] [data-badge]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-badge')}:${e.getAttribute('data-level')}`));
+        check(more.join() === 'slowa:1,misje:1', `${tag}: остальные открытые значки — маленькими (${more.join()})`);
+        const moreText = (await p.locator('[data-player-badges-more]').innerText()).replace(/\s+/g, ' ');
+        check(/Слова/.test(moreText) && /Миссии/.test(moreText) && /Brąz/i.test(moreText), `${tag}: у маленьких значков название и уровень (${moreText})`);
+        check((await p.locator('[data-badge][data-level="0"]').count()) === 0, `${tag}: закрытых значков на странице нет`);
+        const badgesTitle = (await p.locator('[data-player-badges-title]').innerText()).replace(/\s+/g, ' ');
+        check(/5\/15/.test(badgesTitle), `${tag}: в заголовке значков — открыто 5 из 15 (${badgesTitle})`);
+        const cards = await p.locator('[data-player-card]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-player-card')}:${e.getAttribute('data-card-tier')}`));
+        check(cards.join() === 'warszawa:3,lodz:2,krakow:1', `${tag}: только открытые карточки, лучшие первыми (${cards.join()})`);
+        const cardsTitle = (await p.locator('[data-player-cards-title]').innerText()).replace(/\s+/g, ' ');
+        check(/3\/20/.test(cardsTitle), `${tag}: в заголовке карточек — 3 из 20 (${cardsTitle})`);
         const counts = (await p.locator('[data-player-card-counts]').innerText()).replace(/\s+/g, ' ');
         check(/1 Золото 1 Серебро 1 Бронза/i.test(counts), `${tag}: счётчики карточек (${counts})`);
-        const badges = await p.locator('[data-player-badges] [data-badge]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-badge'), Number(e.getAttribute('data-level'))]));
-        check(badges.length === 15 && badges.some(([s, l]) => s === 'lekcje' && l === 3), `${tag}: 15 значков, «Уроки» — Złoto`);
+        const height = await p.evaluate(() => document.documentElement.scrollHeight);
+        check(height <= 1600, `${tag}: страница профиля не длиннее 1600 px (${height}; было ≈ 2180)`);
         // Названия значков целиком и без разрыва посреди слова (находка: в 4 колонки «Коллекцио-нер», «Грамматик-а»).
-        const clippedTitles = await p.locator('[data-player-badges] [data-badge] span.line-clamp-2').evaluateAll((els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 || (e.textContent ?? '').split(/\s+/).some((w) => { const r = document.createRange(); const i = (e.textContent ?? '').indexOf(w); r.setStart(e.firstChild!, i); r.setEnd(e.firstChild!, i + w.length); return r.getClientRects().length > 1; })).map((e) => e.textContent));
+        const clippedTitles = await p.locator('[data-player-showcase] [data-badge-title], [data-player-badges-more] [data-badge-title]').evaluateAll((els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 || (e.textContent ?? '').split(/\s+/).some((w) => { const r = document.createRange(); const i = (e.textContent ?? '').indexOf(w); r.setStart(e.firstChild!, i); r.setEnd(e.firstChild!, i + w.length); return r.getClientRects().length > 1; })).map((e) => e.textContent));
         check(clippedTitles.length === 0, `${tag}: названия значков не обрезаны${clippedTitles.length ? ' (' + clippedTitles.join(', ') + ')' : ''}`);
         const equipped = await p.locator('[data-player-look] [data-look]').getAttribute('data-look-equipped');
         check((equipped ?? '').includes(winter.assetKey), `${tag}: на Бобеке надет костюм игрока (${equipped})`);
@@ -204,6 +220,7 @@ async function main() {
       await v.page.locator('[data-profile-public]').click();
       await v.page.locator('[data-player-self]').waitFor({ timeout: 15_000 });
       check((await v.page.locator('[data-player-report]').count()) === 0 && v.page.url().includes(`/player/${v.user.id}`), `390px ${theme}: «Как тебя видят другие» — свой публичный профиль без жалобы`);
+      await settle(v.page); // иначе снимок попадает на проявление страницы — выходит затемнённым
       await v.page.screenshot({ path: `${OUT}/self-${theme}.png`, fullPage: true });
       await v.context.close();
     }

@@ -72,9 +72,9 @@ export const ShowcaseRow = memo(function ShowcaseRow({ badges, empty }: { badges
   return (
     <div className="grid grid-cols-3 gap-2" data-player-showcase>
       {badges.map((b) => (
-        <div key={b.slug} className="flex min-w-0 flex-col items-center gap-1 text-center">
+        <div key={b.slug} className="flex min-w-0 flex-col items-center gap-1 text-center" data-badge={b.slug} data-level={b.level}>
           <LevelBadge icon={b.icon} level={b.level} max={b.maxLevel} size={66} />
-          <span className="line-clamp-1 max-w-full text-[12.5px] font-black leading-tight">{tr(b.title)}</span>
+          <span className="line-clamp-1 max-w-full text-[12.5px] font-black leading-tight" data-badge-title>{tr(b.title)}</span>
           <LevelChip level={b.level} name={b.levelName} />
         </div>
       ))}

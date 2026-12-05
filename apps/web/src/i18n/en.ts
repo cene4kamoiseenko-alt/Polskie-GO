@@ -679,6 +679,7 @@ export const en: Dict = {
   player_hidden: "This player keeps their profile private — only the name is visible.",
   player_not_found: "This profile isn't available: the player hid it or the account no longer exists.",
   player_badges_none: "No badges yet",
+  player_cards_none: "No city cards yet",
   player_edit_showcase: "Edit showcase",
   player_open: "Open profile: {name}",
   player_you_hint: "This is how other players see your profile.",

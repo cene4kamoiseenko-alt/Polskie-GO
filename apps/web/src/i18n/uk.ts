@@ -700,6 +700,7 @@ export const uk = {
   player_hidden: "Гравець приховав свій профіль — видно лише ім’я.",
   player_not_found: "Профіль недоступний: гравець приховав його або акаунта більше немає.",
   player_badges_none: "Значків поки немає",
+  player_cards_none: "Карток міст поки немає",
   player_edit_showcase: "Змінити вітрину",
   player_open: "Відкрити профіль: {name}",
   player_you_hint: "Так твій профіль бачать інші гравці.",

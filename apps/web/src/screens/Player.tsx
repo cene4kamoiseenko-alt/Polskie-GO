@@ -1,6 +1,6 @@
 /**
  * Профіль гравця (2026-11-30, GET /api/players/:id): Бобек у його образі, ім'я, рівень, ліга, Premium, з якого місяця грає,
- * найкраща серія, слова, міста, очки колекції, вітрина, альбом карток і всі значки. Лише для читання; «Поскаржитися» —
+ * найкраща серія, слова, міста, очки колекції, значки (вітрина + решта відкритих дрібно), відкриті картки міст. Лише для читання; «Поскаржитися» —
  * наявні скарги на гравця. Відкривається з ліги, друзів і переможців минулого тижня; свій — «як тебе бачать інші».
  * Приховав «Публічний профіль» — лише ім'я й фото; приховався з рейтингів і ми не друзі — 404 («профіль недоступний»).
  */
@@ -20,7 +20,7 @@ import { UserAvatar } from '../components/Avatars';
 import { CityHero } from '../components/CityHero';
 import { CityCard, TierCount } from '../components/CityCard';
 import { LevelBadge } from '../components/Illustrations';
-import { CollectionScore, LevelChip, LooksRow, ShowcaseRow } from '../components/PlayerCollection';
+import { CollectionScore, LooksRow, ShowcaseRow } from '../components/PlayerCollection';
 import { ReportDialog, type ReportTarget } from '../components/ReportPlayer';
 import { Art, type ArtName } from '../components/GameArt';
 import { Icon } from '../components/Icon';
@@ -110,7 +110,12 @@ function SeeAll({ to, label }: { to: string; label: string }) {
 function FullProfile({ p, onReport }: { p: Full; onReport: () => void }) {
   const { t, tr } = useT();
   const c = useReportCopy();
-  const unlocked = p.badges.filter((b) => b.level > 0).length;
+  // Компактно (власник 05.12: «дуже велика сторінка»): закритих значків і карток тут немає — лише їх число в заголовку.
+  // Значки: вітрина (три) крупно, решта відкритих — дрібно під нею; картки: лише відкриті, найкращі першими, рядком із прокруткою.
+  const opened = p.badges.filter((b) => b.level > 0).sort((a, b) => b.level - a.level);
+  const inShowcase = new Set(p.showcase.map((b) => b.slug));
+  const moreBadges = opened.filter((b) => !inShowcase.has(b.slug));
+  const openedCards = p.cards.filter((card) => card.tier > 0).sort((a, b) => b.tier - a.tier || a.stop - b.stop);
   return (
     <div className="space-y-5">
       {p.self && <p className="muted mx-4 -mt-1 text-[12.5px] font-semibold leading-snug" data-player-self>{t('player_you_hint')}</p>}
@@ -118,38 +123,52 @@ function FullProfile({ p, onReport }: { p: Full; onReport: () => void }) {
       <Stats p={p} />
       <div className="px-4"><CollectionScore c={p.collection} /></div>
 
-      <Section title={t('badges_showcase')} action={p.self ? <SeeAll to="/achievements" label={t('player_edit_showcase')} /> : undefined}>
-        <div className="card p-3"><ShowcaseRow badges={p.showcase} empty={t('player_badges_none')} /></div>
-      </Section>
+      <section className="px-4">
+        <div className="mb-2.5 flex items-end justify-between gap-3">
+          <h2 className="section-title" data-player-badges-title>{t('collection_badges')} · {opened.length}/{p.badges.length}</h2>
+          {p.self && <SeeAll to="/achievements" label={t('player_edit_showcase')} />}
+        </div>
+        <div className="card p-3" data-player-badges>
+          <ShowcaseRow badges={p.showcase} empty={t('player_badges_none')} />
+          {moreBadges.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-1.5 border-t border-[var(--border)] pt-3" data-player-badges-more>
+              {moreBadges.map((b) => (
+                <li key={b.slug} className="flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-muted py-1 pl-1 pr-2.5" data-badge={b.slug} data-level={b.level}>
+                  <LevelBadge icon={b.icon} level={b.level} max={b.maxLevel} size={28} pips={false} />
+                  <span className="text-[12.5px] font-black leading-tight" data-badge-title>{tr(b.title)}</span>
+                  <span className="muted text-[11.5px] font-bold leading-tight">{b.levelName}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
-      <Section title={t('cards_title')} action={p.self ? <SeeAll to="/passport" label={t('home_see_all')} /> : undefined}>
-        <div className="flex gap-2" data-player-card-counts>
-          <TierCount tier={3} n={p.cardCounts.gold} />
-          <TierCount tier={2} n={p.cardCounts.silver} />
-          <TierCount tier={1} n={p.cardCounts.bronze} />
+      <section className="px-4">
+        <div className="mb-2.5 flex items-end justify-between gap-3">
+          <h2 className="section-title" data-player-cards-title>{t('cards_title')} · {openedCards.length}/{p.cards.length}</h2>
+          {p.self && <SeeAll to="/passport" label={t('home_see_all')} />}
         </div>
-        <div className="mt-2.5 grid grid-cols-4 gap-2" data-player-cards>
-          {p.cards.map((card) => (
-            <div key={card.slug} className="min-w-0" data-player-card={card.slug} data-card-tier={card.tier}>
-              <CityCard slug={card.slug} namePl={card.namePl} stop={card.stop} tier={card.tier} size="mini" />
-              <span className={card.tier ? 'mt-1 block line-clamp-2 break-words text-center text-[10.5px] font-black leading-tight' : 'muted mt-1 block line-clamp-2 break-words text-center text-[10.5px] font-bold leading-tight'}>{card.namePl}</span>
+        {openedCards.length ? (
+          <>
+            <div className="flex gap-2" data-player-card-counts>
+              <TierCount tier={3} n={p.cardCounts.gold} />
+              <TierCount tier={2} n={p.cardCounts.silver} />
+              <TierCount tier={1} n={p.cardCounts.bronze} />
             </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={`${t('badges_all')} · ${unlocked}/${p.badges.length}`}>
-        {/* Відкриті — першими (вищий рівень вище), закриті — блідо, без плашки: замок на значку вже каже «не відкрито». */}
-        <div className="grid grid-cols-3 gap-2" data-player-badges>
-          {[...p.badges].sort((a, b) => b.level - a.level).map((b) => (
-            <div key={b.slug} className="card flex min-w-0 flex-col items-center gap-1 px-1.5 pb-2.5 pt-2.5 text-center" data-badge={b.slug} data-level={b.level}>
-              <LevelBadge icon={b.icon} level={b.level} max={b.maxLevel} size={58} />
-              <span className={b.level ? 'line-clamp-2 max-w-full text-[12px] font-black leading-tight' : 'muted line-clamp-2 max-w-full text-[12px] font-bold leading-tight'}>{tr(b.title)}</span>
-              {b.level ? <LevelChip level={b.level} name={b.levelName} /> : <span className="sr-only">{t('badge_locked')}</span>}
-            </div>
-          ))}
-        </div>
-      </Section>
+            <ul className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-player-cards>
+              {openedCards.map((card) => (
+                <li key={card.slug} className="w-[84px] shrink-0" data-player-card={card.slug} data-card-tier={card.tier}>
+                  <CityCard slug={card.slug} namePl={card.namePl} stop={card.stop} tier={card.tier} size="mini" />
+                  <span className="mt-1 block line-clamp-2 break-words text-center text-[10.5px] font-black leading-tight">{card.namePl}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="card muted p-3.5 text-center text-[13px] font-semibold" data-player-cards>{t('player_cards_none')}</p>
+        )}
+      </section>
 
       <Section title={t('collection_looks')} action={p.self ? <SeeAll to="/shop" label={t('home_see_all')} /> : undefined}>
         <div className="card p-3.5"><LooksRow looks={p.looks} /></div>
