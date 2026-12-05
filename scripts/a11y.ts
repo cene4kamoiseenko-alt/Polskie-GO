@@ -77,6 +77,10 @@ async function main() {
         await settle(u.p);
         await audit(u.p, route, theme);
       }
+      // Профиль игрока (2026-11-30): свой публичный — герой, очки коллекции, витрина, альбом и значки.
+      await u.p.goto(u.url(`/player/${u.user.id}`));
+      await settle(u.p);
+      await audit(u.p, '/player/:id', theme);
       // Крок «Повтори вслух» (екран D).
       await asVeteran(u.user.id);
       const lessonId = (await u.call('GET', '/api/journey')).body.nextLesson.id as string;
