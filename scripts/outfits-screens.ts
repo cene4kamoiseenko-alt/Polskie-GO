@@ -74,7 +74,10 @@ async function main() {
       for (const el of await u.page.locator('[data-outfit] img').all()) await el.scrollIntoViewIfNeeded();
       await u.page.waitForTimeout(900);
       const imgs = await u.page.locator('[data-outfit] img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0));
-      check(imgs.length >= 30 && imgs.every(Boolean), `${tag}: картинки образов загружены (${imgs.filter(Boolean).length}/${imgs.length})`);
+      // Магазин 6 × 3 (2026-11-30): число образов по уровням проверено выше («7/6/6»); здесь — у каждой карточки готового образа
+      // (`data-outfit`, у костюмов своя разметка) есть картинки, и все загружены.
+      const outfitCards = await u.page.locator('[data-outfit]').count();
+      check(outfitCards > 0 && imgs.length >= outfitCards && imgs.every(Boolean), `${tag}: картинки образов загружены (${imgs.filter(Boolean).length}/${imgs.length}, карточек ${outfitCards})`);
       const clip = await u.page.locator('[data-outfit] h3').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
       check(clip === 0, `${tag}: названия образов не обрезаны`);
       check(await u.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: нет горизонтальной прокрутки`);
@@ -131,7 +134,8 @@ async function main() {
     //      примерка показывала Бобека в кепке и очках, «Надеть» не было. «Путешественник» = стартовый образ Podróżnik (худи и рюкзак).
     {
       const tag = '390px путешественник';
-      const u = await userPage([390, 844], 1000);
+      // «Miejski luzak» — Starówka, 2000 zł (магазин 6 × 3, 2026-11-30).
+      const u = await userPage([390, 844], 2500);
       const luzak = ((await u.call('GET', '/api/shop')).body.items as { id: string; slug: string }[]).find((i) => i.slug === 'outfit-hoodie-cap-glasses')!;
       await u.call('POST', '/api/shop/buy', { itemId: luzak.id });
       await u.call('POST', '/api/inventory/equip', { itemId: luzak.id, equipped: true });
