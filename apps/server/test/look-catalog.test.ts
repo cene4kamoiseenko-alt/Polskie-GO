@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/content/gamification';
+import { OUTFIT_BY_SLUG, RETIRED_LOOKS, SHOP_PRICES } from '../src/content/outfits';
 import { LOOK_CATALOG_HOUSE_SLOTS, LOOK_CATALOG_WEAR_SLOTS, LOOK_MANIFEST, canPurchase, findLookItem } from '@polski-go/shared';
 
 const wearables = ITEMS.filter((i) => (LOOK_CATALOG_WEAR_SLOTS as readonly string[]).includes(i.slot));
@@ -38,16 +39,25 @@ describe('образ ↔ каталог', () => {
     ]);
   });
 
-  it('скины дорогие: легендарные, лишь за Złotki и дороже любой другой вещи магазина', () => {
+  // Магазин 6 × 3 (2026-11-30): самый дорогой образ теперь дракон (5 000 zł), поэтому правило «скины дороже всего» заменено на
+  // «скины в продаже — уровень Wawel, дороже любого образа Osiedle и Starówka»; остальные три — в архиве.
+  it('скины дорогие: легендарные, лишь за Złotki; в продаже — Wawel, дороже любого образа Osiedle и Starówka', () => {
     const skins = wearables.filter((i) => /^costume-(street|puffer|sherpa|duffle)/.test(i.slug));
     expect(skins.map((i) => i.slug).sort()).toEqual(['costume-duffle', 'costume-puffer', 'costume-puffer-stripes', 'costume-sherpa', 'costume-street', 'costume-street-red']);
-    const others = wearables.filter((i) => !skins.includes(i));
-    const maxOther = Math.max(...others.map((i) => i.price));
     for (const s of skins) {
       expect(s.rarity, s.slug).toBe('legendary');
       expect(s.rewardOnly, s.slug).toBeFalsy();
       expect(s.premium, s.slug).toBeFalsy();
-      expect(s.price, s.slug).toBeGreaterThan(maxOther);
+    }
+    const onSale = skins.filter((s) => !RETIRED_LOOKS.has(s.slug));
+    expect(onSale.map((s) => s.slug).sort()).toEqual(['costume-duffle', 'costume-puffer', 'costume-street']);
+    const tierOf = (slug: string) => OUTFIT_BY_SLUG.get(slug)?.tier ?? ITEMS.find((i) => i.slug === slug)?.rarity;
+    const lower = [...SHOP_PRICES].filter(([slug]) => tierOf(slug) !== 'legendary');
+    expect(lower).toHaveLength(12);
+    const maxLower = Math.max(...lower.map(([, price]) => price));
+    for (const s of onSale) {
+      expect(SHOP_PRICES.get(s.slug), s.slug).toBe(s.price);
+      expect(s.price, s.slug).toBeGreaterThan(maxLower);
     }
   });
 });

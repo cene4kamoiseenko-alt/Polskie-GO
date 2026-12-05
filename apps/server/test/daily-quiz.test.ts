@@ -152,7 +152,12 @@ describe('план на 30 дней', () => {
     const untouched = (await planRange('2027-03-05', 1)).map((r) => r.questionId);
     // Прошлый день: отправка могла уже идти — строку не трогаем.
     const yesterday = addDays(warsawDay(new Date()), -1);
-    await db.insert(dailyQuizPlan).values({ day: yesterday, level: 'A1', questionId: 'removed-in-the-past', image: 'lidl' }).onConflictDoNothing();
+    // Строка могла уже быть: тест выше строит план с 2026-12-01 на 30 дней — в декабре 2026 «вчера» попадает в него (было: вставка
+    // молча пропускалась, и проверка видела настоящий вопрос). Поэтому — запись поверх.
+    await db
+      .insert(dailyQuizPlan)
+      .values({ day: yesterday, level: 'A1', questionId: 'removed-in-the-past', image: 'lidl' })
+      .onConflictDoUpdate({ target: [dailyQuizPlan.day, dailyQuizPlan.level], set: { questionId: 'removed-in-the-past', image: 'lidl' } });
     await ensurePlan(addDays(warsawDay(new Date()), -2), 4);
     await ensurePlan('2027-03-01', 6);
     const rows = await planRange('2027-03-01', 6);

@@ -5,7 +5,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildSeedSql } from '../src/content/seed';
-import { STORY_QUESTS, STORY_TARGET_BEFORE } from '../src/content/gamification';
+import { STORY_BONUS_ZLOTKI, STORY_QUESTS, STORY_TARGET_BEFORE } from '../src/content/gamification';
 import { disposeEnv, getEnv } from './helpers';
 
 afterAll(disposeEnv);
@@ -42,7 +42,8 @@ describe('Сюжетные квесты: обновление уже засея�
       const r = await row(d1, q.slug);
       expect(r.target, q.slug).toBe(5);
       expect(r.xp, q.slug).toBe(100);
-      expect(r.zlotki, q.slug).toBe(60);
+      // Вроцлав — +200 вместо колпака гнома (2026-11-30, STORY_BONUS_ZLOTKI).
+      expect(r.zlotki, q.slug).toBe(60 + (STORY_BONUS_ZLOTKI[q.slug] ?? 0));
       expect(r.description, q.slug).not.toBe(OLD_DESCRIPTION);
       expect(r.description, q.slug).toContain(q.description.ru);
       expect(r.steps, `${q.slug}: добавлены главы`).toBe(5);

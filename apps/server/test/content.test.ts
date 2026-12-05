@@ -3,7 +3,7 @@ import { checkAnswer, EXERCISE_TYPES, spreadByType, type ExerciseItem, type Orde
 import { CITY_CONTENT } from '../src/content/seed';
 import { PLACEMENT, EXAM_A1 } from '../src/content/exams';
 import { VOCAB } from '../src/content/vocab';
-import { STORY_QUESTS, STORY_TARGET_BEFORE } from '../src/content/gamification';
+import { STORY_BONUS_ZLOTKI, STORY_QUESTS, STORY_TARGET_BEFORE } from '../src/content/gamification';
 import { correctAnswers } from './helpers';
 
 const lessons = [...CITY_CONTENT.flatMap((c) => c.routes.flatMap((r) => r.lessons)), PLACEMENT, EXAM_A1];
@@ -62,7 +62,8 @@ describe('Навчальний контент', () => {
       expect(q.stages, q.slug).toHaveLength(5);
       expect(q.target, `${q.slug}: target = числу розділів`).toBe(q.stages!.length);
       expect(q.xp, q.slug).toBe(100);
-      expect(q.zlotki, q.slug).toBe(60);
+      // 60 Złotki; квест Вроцлава — ещё +200 вместо колпака гнома, ушедшего в архив (2026-11-30, STORY_BONUS_ZLOTKI).
+      expect(q.zlotki, q.slug).toBe(60 + (STORY_BONUS_ZLOTKI[q.slug] ?? 0));
       let total = 0;
       const newChoices: NonNullable<(typeof STORY_QUESTS)[number]['stages']>[number]['nodes'][string][] = [];
       for (const [si, st] of q.stages!.entries()) {
