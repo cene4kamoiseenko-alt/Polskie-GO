@@ -31,13 +31,22 @@ export const cardQueries = (userId: string) =>
     db.select({ slug: cities.slug, at: userCities.bossPassedAt }).from(userCities).innerJoin(cities, eq(cities.id, userCities.cityId)).where(and(eq(userCities.userId, userId), isNotNull(userCities.bossPassedAt))),
   ] as const;
 
-/** Уровни карточек по строкам `cardQueries` (сырые строки D1: [lessonId, stars] и [slug, at]). */
-export function cardTiers(lessonRows: unknown[][], cityRows: unknown[][]): Map<string, { tier: CardTier; passedAt: number | null }> {
-  const stars = new Map(lessonRows.map(([id, s]) => [id as string, Number(s)]));
-  const passed = new Map(cityRows.map(([slug, at]) => [slug as string, at == null ? null : Number(at)]));
-  const out = new Map<string, { tier: CardTier; passedAt: number | null }>();
-  for (const [city, ids] of CITY_LESSON_IDS) out.set(city, { tier: cardTier(passed.has(city), ids, stars), passedAt: passed.get(city) ?? null });
+export type CityCard = { tier: CardTier; total: number; done: number; perfect: number };
+
+/** Карточки всех городов: уровень и уроки (всего / пройдено / на 3 звезды) — для паспорта и «как улучшить». */
+export function cityCards(stars: ReadonlyMap<string, number>, passed: ReadonlySet<string>): Map<string, CityCard> {
+  const out = new Map<string, CityCard>();
+  for (const [city, ids] of CITY_LESSON_IDS) {
+    out.set(city, {
+      tier: cardTier(passed.has(city), ids, stars),
+      total: ids.length,
+      done: ids.filter((id) => stars.has(id)).length,
+      perfect: ids.filter((id) => (stars.get(id) ?? 0) >= 3).length,
+    });
+  }
   return out;
 }
 
-export const goldCards = (lessonRows: unknown[][], cityRows: unknown[][]) => [...cardTiers(lessonRows, cityRows).values()].filter((c) => c.tier === 3).length;
+/** Число золотых карточек по сырым строкам `cardQueries` (D1: [lessonId, stars] и [slug, at]) — счётчик значка «Коллекционер». */
+export const goldCards = (lessonRows: unknown[][], cityRows: unknown[][]) =>
+  [...cityCards(new Map(lessonRows.map(([id, s]) => [id as string, Number(s)])), new Set(cityRows.map(([slug]) => slug as string))).values()].filter((c) => c.tier === 3).length;

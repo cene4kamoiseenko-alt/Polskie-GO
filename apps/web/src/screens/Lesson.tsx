@@ -18,7 +18,8 @@ import { Beaver } from '../components/Beaver';
 import { Icon, type LineIconName } from '../components/Icon';
 import { Art } from '../components/GameArt';
 import { ComboBadge, ComboTitle } from '../components/ComboPraise';
-import { Badge, LevelBadge, Stamp } from '../components/Illustrations';
+import { Badge, LevelBadge } from '../components/Illustrations';
+import { CityCard } from '../components/CityCard';
 import { AchievementQueue, CountUp, Pulse, XpBurst } from '../components/fx';
 import { Confetti, EmptyState, ErrorState, Modal, Progress, RichText, ScreenSkeleton, SpeakButton, cx, useBackButton, useToast } from '../components/ui';
 import { PronHint } from '../components/PronHint';
@@ -686,7 +687,7 @@ function ResultView({ r, session }: { r: FinishResult; session: SessionStart }) 
             transition={{ delay: 0.9, type: 'spring', stiffness: 260, damping: 14 }}
             onClick={() => nav('/passport')}
           >
-            <Stamp slug={stampCity.slug} name={stampCity.namePl} stamped size={72} />
+            <span className="w-[86px] shrink-0"><CityCard slug={stampCity.slug} namePl={stampCity.namePl} stop={0} tier={1} size="mini" /></span>
             <div className="min-w-0 flex-1">
               <div className="font-black">{t('passport_new_stamp')}</div>
               <div className="text-sm font-bold text-pl-red">{t('passport_open')} →</div>
