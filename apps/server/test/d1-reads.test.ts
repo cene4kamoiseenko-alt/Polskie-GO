@@ -172,3 +172,21 @@ describe('значки после урока не перебирают всю и
     expect(r.total, JSON.stringify(r.top)).toBeLessThan(150);
   });
 });
+
+describe('профиль игрока читает только своё (2026-11-30)', () => {
+  it('чужой профиль игрока со всеми уроками: уроки игрока + десятки строк, без перебора игроков, друзей и инвентаря', async () => {
+    const { playerProfile } = await import('../src/services/player');
+    const now = Date.now();
+    await d1.prepare(`INSERT INTO users (id, telegram_id, first_name, referral_code) VALUES ('d1prof', 6888889, 'P', 'd1prof')`).run();
+    await d1.prepare(`INSERT INTO user_settings (user_id, ui_language, updated_at) VALUES ('d1prof', 'ru', ${now})`).run();
+    await d1.prepare(`INSERT INTO player_progress (user_id, lessons_completed) VALUES ('d1prof', 180)`).run();
+    const ids = (await d1.prepare(`SELECT id FROM lessons`).all<{ id: string }>()).results.map((r) => r.id);
+    for (let i = 0; i < ids.length; i += 100)
+      await d1.prepare(`INSERT INTO user_lesson_progress (user_id, lesson_id, completions, stars, first_completed_at) VALUES ${ids.slice(i, i + 100).map((id) => `('d1prof', '${id}', 1, 3, ${now})`).join(',')}`).run();
+    // Чужие дружбы и значки — их профиль читать не должен.
+    await d1.prepare(`INSERT INTO friendships (id, requester_id, addressee_id, status, created_at) VALUES ${Array.from({ length: 300 }, (_, i) => `('d1f${i}', 'd1u${i}', 'd1u${i + 1}', 'ACCEPTED', ${now})`).join(',')}`).run();
+    await d1.prepare(`INSERT INTO user_badges (user_id, family, level, unlocked_at) VALUES ${Array.from({ length: 300 }, (_, i) => `('d1u${i}', 'lekcje', 1, ${now})`).join(',')}`).run();
+    const r = await measure(() => playerProfile('d1u7', 'd1prof'));
+    expect(r.total, JSON.stringify(r.top)).toBeLessThan(ids.length + 150);
+  });
+});

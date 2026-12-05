@@ -1,18 +1,18 @@
 /**
- * Профіль (референси «Профіль» і «Статистика»): картка мандрівника з містом, рівень польської
- * (лише через іспити), лічильники, гардероб, швидкі розділи, медалі за рівнями,
- * статистика 7/30/90 днів за реальними даними, шість навичок та історія занять.
+ * Профіль (референси «Профіль» і «Статистика»): картка мандрівника з містом і лігою, колекція (очки, вітрина значків,
+ * картки міст, образи — 2026-11-30, GET /api/players/:id), рівень польської (лише через іспити), лічильники, гардероб,
+ * швидкі розділи, статистика 7/30/90 днів за реальними даними, шість навичок та історія занять.
  */
 import { Suspense, lazy, useState } from 'react';
-import { motion } from '../lib/motion';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, achTier } from '../components/Illustrations';
 import { Icon, type LineIconName } from '../components/Icon';
 import { SocialLinks } from '../components/SocialPromo';
 import { useT, type TKey } from '../i18n';
 import { api } from '../lib/api';
 import { useJourney, useMe, useShop } from '../lib/queries';
+import { leagueArt } from '../lib/assets';
+import type { PlayerProfile } from '../lib/types';
 import { haptic } from '../lib/telegram';
 import { Beaver, BeaverLook } from '../components/Beaver';
 import { useTryOn } from '../lib/look';
@@ -20,6 +20,8 @@ import { Art, type ArtName } from '../components/GameArt';
 import { CityHero } from '../components/CityHero';
 import { LEVEL_COLORS } from './Onboarding';
 import { XpChart } from '../components/XpChart';
+import { TierCount } from '../components/CityCard';
+import { CollectionScore, LooksRow, ShowcaseRow } from '../components/PlayerCollection';
 import { EmptyState, Progress, Section, Skeleton, cx } from '../components/ui';
 import { rankFor, TopStats } from './Home';
 import { inkOn } from '../lib/color';
@@ -32,7 +34,6 @@ type Stats = {
   vocabulary: Record<string, number>;
   history: { id: string; mode: string; lesson: { title: never; kind: string } | null; correct: number; total: number; xp: number; finishedAt: string }[];
 };
-type Ach = { slug: string; title: never; description: never; icon: string; threshold: number; progress: number; unlockedAt: string | null; isNew: boolean; zlotki: number };
 
 /** Шість навичок: групи вправ зводяться до основних мовних умінь. */
 const SKILLS: { id: string; key: TKey; groups: string[]; icon: LineIconName; color: string }[] = [
@@ -61,7 +62,9 @@ export default function ProfileScreen() {
   const [range, setRange] = useState<7 | 30 | 90>(7);
   const [tour, setTour] = useState(false);
   const stats = useQuery({ queryKey: ['stats', range], queryFn: () => api<Stats>(`/me/stats?days=${range}`) });
-  const ach = useQuery({ queryKey: ['achievements'], queryFn: () => api<Ach[]>('/achievements') });
+  // Свій профіль гравця — той самий, що бачать інші (очки колекції, вітрина, картки, образи).
+  const player = useQuery({ queryKey: ['player', me.id], queryFn: () => api<PlayerProfile>(`/players/${me.id}`) });
+  const mine = player.data && !player.data.hidden ? player.data : null;
   const name = me.profile.displayName || me.firstName;
   const journey = useJourney();
   const shop = useShop();
@@ -75,9 +78,6 @@ export default function ProfileScreen() {
     const rows = (stats.data?.skills ?? []).filter((s) => groups.includes(s.skill.split('.')[0]));
     return rows.length ? Math.round(rows.reduce((s, r) => s + r.mastery, 0) / rows.length) : 0;
   };
-  const medals = [...(ach.data ?? [])]
-    .sort((a, b) => Number(!!b.unlockedAt) - Number(!!a.unlockedAt) || b.progress / b.threshold - a.progress / a.threshold)
-    .slice(0, 4);
 
   return (
     <div className="space-y-5 pb-4">
@@ -105,7 +105,17 @@ export default function ProfileScreen() {
               <Progress value={me.progress.levelXp} max={me.progress.levelXpNeeded} height={9} color="linear-gradient(90deg,#25D79B,#7CF0C3)" />
               <span className="shrink-0 text-[11px] font-black text-white">{me.progress.levelXp}/{me.progress.levelXpNeeded}</span>
             </div>
-            {city && <div className="mt-1 flex items-center gap-1 text-[13px] font-bold text-white"><Icon name="pin" size={14} className="text-coral" filled /> {city.namePl}</div>}
+            {(city || mine) && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-bold text-white">
+                {city && <span className="flex items-center gap-1"><Icon name="pin" size={14} className="text-coral" filled /> {city.namePl}</span>}
+                {mine && (
+                  <span className="flex items-center gap-1" data-profile-league>
+                    {leagueArt('shield') ? <img src={leagueArt('shield')!} alt="" width={14} height={15} className="object-contain" draggable={false} /> : <Icon name="trophy" size={14} />}
+                    {t(`league_${mine.league}` as TKey)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <button onClick={() => nav('/settings')} className="glass-card absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center !rounded-full text-white" aria-label={t('profile_settings')}>
             <Icon name="settings" size={18} />
@@ -113,6 +123,48 @@ export default function ProfileScreen() {
           {me.premium.active && <span className="absolute left-2 top-1"><Art name="crown" size={24} /></span>}
         </div>
       </div>
+
+      {/* Колекція (2026-11-30): очки з розбивкою, вітрина значків, картки міст і образи — те, що бачать інші гравці */}
+      <Section title={t('collection_title')}>
+        {mine ? (
+          <div className="space-y-2.5" data-profile-collection>
+            <CollectionScore c={mine.collection} hint />
+            {/* Уся картка натискається: кнопка-заголовок розтягнута на картку (after:inset-0), вміст — поза кнопкою (div у button — невалідно). */}
+            <div className="card relative p-3" data-profile-showcase>
+              <button onClick={() => { haptic.tap(); nav('/achievements'); }} className="mb-2 flex w-full items-center justify-between gap-2 text-left font-black after:absolute after:inset-0 after:z-[1] after:rounded-[inherit]">
+                {t('badges_showcase')}
+                <span className="flex items-center gap-1 text-sm text-sky">{t('player_edit_showcase')} <Icon name="chevron-right" size={16} /></span>
+              </button>
+              <ShowcaseRow badges={mine.showcase} empty={t('badges_showcase_empty')} />
+            </div>
+            <div className="card relative p-3" data-profile-cards>
+              <button onClick={() => { haptic.tap(); nav('/passport'); }} className="mb-2 flex w-full items-center justify-between gap-2 text-left font-black after:absolute after:inset-0 after:z-[1] after:rounded-[inherit]">
+                {t('cards_title')}
+                <span className="muted flex items-center gap-1 text-sm">{mine.cardCounts.gold + mine.cardCounts.silver + mine.cardCounts.bronze}/{mine.cards.length} <Icon name="chevron-right" size={16} /></span>
+              </button>
+              <div className="flex gap-2">
+                <TierCount tier={3} n={mine.cardCounts.gold} />
+                <TierCount tier={2} n={mine.cardCounts.silver} />
+                <TierCount tier={1} n={mine.cardCounts.bronze} />
+              </div>
+            </div>
+            <div className="card relative p-3" data-profile-looks>
+              <button onClick={() => { haptic.tap(); nav('/shop'); }} className="mb-2 flex w-full items-center justify-between gap-2 text-left font-black after:absolute after:inset-0 after:z-[1] after:rounded-[inherit]">
+                {t('collection_looks')}
+                <Icon name="chevron-right" size={16} className="text-[var(--text-muted)]" />
+              </button>
+              <LooksRow looks={mine.looks} />
+            </div>
+            <button onClick={() => { haptic.tap(); nav(`/player/${me.id}`); }} className="stat-card w-full !gap-2 !p-3" data-profile-public>
+              <Icon name="user" size={20} className="shrink-0 text-sky" />
+              <span className="min-w-0 flex-1 text-left text-[14px] font-black leading-tight">{t('collection_how_others')}</span>
+              <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--text-muted)]" />
+            </button>
+          </div>
+        ) : player.error ? null : (
+          <Skeleton className="h-56" />
+        )}
+      </Section>
 
       {/* Рівень польської — лише за іспитами */}
       <button onClick={() => nav('/exams')} className="stat-card mx-4 w-[calc(100%-2rem)] !gap-3 !p-3">
@@ -201,30 +253,6 @@ export default function ProfileScreen() {
           )}
         </div>
       </div>
-
-      {/* Досягнення */}
-      <Section title={t('profile_achievements')} action={<button className="flex items-center gap-1 text-sm font-black text-sky" onClick={() => nav('/achievements')}>{t('home_see_all')} <Icon name="arrow-right" size={16} /></button>}>
-        {ach.isLoading ? (
-          <Skeleton className="h-32" />
-        ) : (
-          <div className="grid grid-cols-4 gap-2">
-            {medals.map((a, i) => (
-              <motion.button
-                key={a.slug}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                onClick={() => nav('/achievements')}
-                className={cx('task-card flex flex-col items-center gap-1 px-1 pb-2 pt-2 text-center', a.unlockedAt && 'is-done')}
-              >
-                <Badge icon={a.icon} unlocked={!!a.unlockedAt} size={56} tier={achTier(a.zlotki)} />
-                <span className="line-clamp-2 text-[11.5px] font-black leading-tight">{tr(a.title)}</span>
-                <span className="muted line-clamp-2 text-[9.5px] font-bold leading-tight">{tr(a.description)}</span>
-              </motion.button>
-            ))}
-          </div>
-        )}
-      </Section>
 
       {/* Статистика */}
       <Section

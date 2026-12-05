@@ -10,25 +10,12 @@ import { useT } from '../i18n';
 import { api } from '../lib/api';
 import { haptic } from '../lib/telegram';
 import { ErrorState, Progress, ScreenHeader, ScreenSkeleton, Sheet, SpeakButton } from '../components/ui';
-import { CityCard, cardNext, type CardLessons, type CardTier } from '../components/CityCard';
+import { CityCard, TierCount, cardNext, type CardLessons, type CardTier } from '../components/CityCard';
 import { levelTone } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 
 type City = { slug: string; name: I18n; namePl: string; stop: number; stampedAt: string | null; postcard: { pl: string; tr: I18n } | null; note: I18n | null; tier: CardTier; lessons: CardLessons };
 type Data = { stamps: number; total: number; cards: { bronze: number; silver: number; gold: number }; cities: City[] };
-
-function TierCount({ tier, n }: { tier: 1 | 2 | 3; n: number }) {
-  const { t } = useT();
-  const [hi, mid, ink] = levelTone(tier);
-  return (
-    <div className="flex flex-1 flex-col items-center rounded-2xl py-2" style={{ background: `${mid}22`, border: `1.5px solid ${mid}77` }}>
-      <span className="text-xl font-black leading-none">{n}</span>
-      <span className="tier-chip mt-1 text-[10.5px] font-black uppercase tracking-wide" style={{ '--tier-fg': hi, '--tier-ink': ink } as React.CSSProperties}>
-        {t(tier === 3 ? 'tier_gold' : tier === 2 ? 'tier_silver' : 'tier_bronze')}
-      </span>
-    </div>
-  );
-}
 
 export default function PassportScreen() {
   const { t, tr, date } = useT();

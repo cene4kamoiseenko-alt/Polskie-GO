@@ -297,3 +297,28 @@ export type BadgeFamilyView = {
   isNew: boolean;
 };
 export type BadgesView = { families: BadgeFamilyView[]; showcase: string[]; totals: { levels: number; max: number } };
+
+/** Значок у профілі гравця (GET /api/players/:id): лише рівень, без прогресу. */
+export type PlayerBadge = { slug: string; icon: string; title: I18n; level: number; levelName: string | null; maxLevel: number };
+export type PlayerCollection = { score: number; badges: number; cards: number; looks: number };
+/** Профіль гравця — свій або чужий, лише для читання. `hidden` — гравець вимкнув «Публічний профіль»: тільки ім'я й фото. */
+export type PlayerProfile = { id: string; name: string; photoUrl: string | null; self: boolean; friend: boolean; premium: boolean } & (
+  | { hidden: true }
+  | {
+      hidden: false;
+      level: number;
+      league: string;
+      /** Місяць реєстрації, `YYYY-MM`. */
+      joinedMonth: string;
+      streakBest: number;
+      words: number;
+      citiesPassed: number;
+      outfit: { wear: Me['outfit']['wear'] };
+      collection: PlayerCollection;
+      showcase: PlayerBadge[];
+      badges: PlayerBadge[];
+      cards: { slug: string; namePl: string; stop: number; tier: 0 | 1 | 2 | 3 }[];
+      cardCounts: { bronze: number; silver: number; gold: number };
+      looks: { shop: number; shopTotal: number; rewards: number; rewardsTotal: number; archive: number };
+    }
+);

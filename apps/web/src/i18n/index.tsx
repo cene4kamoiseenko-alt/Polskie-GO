@@ -24,7 +24,7 @@ export function preloadLang(lang: UiLang): Promise<void> {
       delete pending[lang];
     }));
 }
-const LOCALES: Record<UiLang, string> = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-GB' };
+export const LOCALES: Record<UiLang, string> = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-GB' };
 
 export type TKey = keyof Dict;
 type Ctx = {

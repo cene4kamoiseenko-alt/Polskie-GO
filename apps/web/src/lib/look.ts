@@ -29,6 +29,11 @@ export function useLook(mood: string = 'happy', view: LookView = 'front'): Resol
   return useMemo(() => resolveLook(null, wear, { mood, view }), [wear, mood, view]);
 }
 
+/** Образ іншого гравця за його надітим (GET /api/players/:id): те саме ядро resolveLook, власність перевірив сервер. */
+export function useLookOf(wear: LookLegacyWear | undefined, mood: string = 'happy', view: LookView = 'front'): ResolvedLook {
+  return useMemo(() => resolveLook(null, wear ?? NO_WEAR, { mood, view }), [wear, mood, view]);
+}
+
 /**
  * Живописний стан предмета магазину: поле сервера (`visualStatus`), а якщо його немає (старий сервер під час
  * деплою) — те саме правило ядра canPurchase, що й на сервері. `pending`/`unknown` — «візуал готується».

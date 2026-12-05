@@ -11,23 +11,10 @@ import { haptic } from '../lib/telegram';
 import type { BadgeFamilyView, BadgesView } from '../lib/types';
 import { ErrorState, Progress, ScreenHeader, ScreenSkeleton, Sheet, cx, useToast } from '../components/ui';
 import { LevelBadge, levelTone } from '../components/Illustrations';
+import { LevelChip } from '../components/PlayerCollection';
 import { Icon } from '../components/Icon';
 
 const SHOWCASE_MAX = 3;
-
-/** Назва рівня у кольорі рівня; світлий текст у темній темі, темний — у світлій (контраст ≥ 4.5:1). */
-export function LevelChip({ level, name }: { level: number; name: string | null }) {
-  const { t } = useT();
-  const [hi, mid, ink] = levelTone(level);
-  return (
-    <span
-      className="tier-chip rounded-full px-1.5 py-px text-[10px] font-black uppercase tracking-wide"
-      style={{ background: `${mid}33`, border: `1px solid ${mid}88`, '--tier-fg': level ? hi : 'var(--text-muted)', '--tier-ink': level ? ink : 'var(--text-muted)' } as React.CSSProperties}
-    >
-      {level ? name : t('badge_locked')}
-    </span>
-  );
-}
 
 /** Найближчий новий рівень: найбільша частка шляху до наступного порогу (лише там, де вже є прогрес). */
 const closest = (families: BadgeFamilyView[]) =>
@@ -42,9 +29,12 @@ export default function AchievementsScreen() {
   const q = useQuery({ queryKey: ['badges'], queryFn: () => api<BadgesView>('/badges') });
   const [openSlug, setOpenSlug] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // Екран значків знімає точку «нове» на профілі — лічильник у /api/me треба перечитати.
+  // Екран значків знімає точку «нове» на профілі — лічильник у /api/me треба перечитати; «важкі» сімейства (пам'ять,
+  // колекціонер тощо) отримують рівень саме тут — очки колекції в профілі гравця теж перечитуються.
   useEffect(() => {
-    if (q.data) qc.invalidateQueries({ queryKey: ['me'] });
+    if (!q.data) return;
+    qc.invalidateQueries({ queryKey: ['me'] });
+    qc.invalidateQueries({ queryKey: ['player'] });
   }, [q.data, qc]);
   if (q.isLoading) return <ScreenSkeleton />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;

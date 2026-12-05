@@ -105,7 +105,7 @@ export async function leaderboard(userId: string, scope: 'league' | 'friends' | 
     },
     lastWeek: winners.map((w) => {
       const u = winnerNames.find((n) => n.id === w.userId);
-      return { rank: w.rank, xp: w.xp, zlotki: w.zlotki, name: u ? displayName(u) : 'Bóbr', photoUrl: u?.photoUrl ?? null, isMe: w.userId === userId };
+      return { rank: w.rank, xp: w.xp, zlotki: w.zlotki, userId: w.userId, name: u ? displayName(u) : 'Bóbr', photoUrl: u?.photoUrl ?? null, isMe: w.userId === userId };
     }),
   };
 }

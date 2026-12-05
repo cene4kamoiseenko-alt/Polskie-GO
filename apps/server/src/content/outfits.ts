@@ -102,6 +102,12 @@ export const SHOP_PRICES: ReadonlyMap<string, number> = new Map([
   ['outfit-rain-beanie-glasses-pack', 4000], ['outfit-hoodie-cap-glasses-scarf-pack', 4200], ['costume-street', 4500], ['costume-puffer', 4500], ['costume-duffle', 4800], ['costume-dragon', 5000],
 ]);
 
+/** Уровень образа магазина 6 × 3 — по порядку `SHOP_PRICES`: первые 6 — Osiedle, следующие 6 — Starówka, последние 6 — Wawel. */
+export const SHOP_TIERS: ReadonlyMap<string, OutfitTier> = new Map([...SHOP_PRICES.keys()].map((slug, i): [string, OutfitTier] => [slug, i < 6 ? 'rare' : i < 12 ? 'epic' : 'legendary']));
+
+/** Шесть костюмов-наград (2026-11-30): сирена, гном, обважанек, бариста, повар, пилот. */
+export const REWARD_LOOKS: readonly string[] = ['costume-syrenka', 'costume-krasnal', 'obwarzanek', 'costume-barista', 'costume-chef', 'costume-conductor'];
+
 export const OUTFITS: readonly Outfit[] = [
   { slug: STARTER_OUTFIT, variant: 'hoodie-pack', name: 'Podróżnik', tier: 'common', price: 0, items: variantItems('hoodie-pack'), hoodie: true, starter: true },
   ...ROWS.map(([variant, name, tier, price]): Outfit => {

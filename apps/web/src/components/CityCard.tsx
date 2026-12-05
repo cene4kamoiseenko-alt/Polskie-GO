@@ -47,8 +47,8 @@ export const CityCard = memo(function CityCard({ slug, namePl, stop, tier, lesso
         </span>
       )}
       {tier === 0 && (
-        <span className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-elev shadow" aria-hidden>
-          <Icon name="lock" size={15} />
+        <span className={cx('absolute grid place-items-center rounded-full bg-elev shadow', mini ? 'right-1 top-1 h-5 w-5' : 'right-1.5 top-1.5 h-7 w-7')} aria-hidden>
+          <Icon name="lock" size={mini ? 11 : 15} />
         </span>
       )}
       {!mini && (
@@ -74,3 +74,17 @@ export const CityCard = memo(function CityCard({ slug, namePl, stop, tier, lesso
     </span>
   );
 });
+
+/** Скільки карток рівня: число й назва рівня в його кольорі (альбом паспорта, профіль гравця). */
+export function TierCount({ tier, n }: { tier: 1 | 2 | 3; n: number }) {
+  const { t } = useT();
+  const [hi, mid, ink] = levelTone(tier);
+  return (
+    <div className="flex flex-1 flex-col items-center rounded-2xl py-2" style={{ background: `${mid}22`, border: `1.5px solid ${mid}77` }}>
+      <span className="text-xl font-black leading-none">{n}</span>
+      <span className="tier-chip mt-1 text-[10.5px] font-black uppercase tracking-wide" style={{ '--tier-fg': hi, '--tier-ink': ink } as React.CSSProperties}>
+        {t(tier === 3 ? 'tier_gold' : tier === 2 ? 'tier_silver' : 'tier_bronze')}
+      </span>
+    </div>
+  );
+}

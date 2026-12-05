@@ -39,6 +39,7 @@ const GrammarScreen = lazy(() => import('./screens/Grammar'));
 const MissionsScreen = lazy(() => import('./screens/Missions'));
 const MissionScreen = lazy(() => import('./screens/Mission'));
 const PassportScreen = lazy(() => import('./screens/Passport'));
+const PlayerScreen = lazy(() => import('./screens/Player'));
 const SlangScreen = lazy(() => import('./screens/Slang'));
 const PassScreen = lazy(() => import('./screens/Pass'));
 // «Потянуть вниз — обновить»: отдельный чанк, подключается уже после старта (бюджет JS холодного старта).
@@ -269,6 +270,7 @@ export function App() {
                 <Route path="/life" element={<MissionsScreen />} />
                 <Route path="/life/:slug" element={<MissionScreen />} />
                 <Route path="/passport" element={<PassportScreen />} />
+                <Route path="/player/:id" element={<PlayerScreen />} />
                 <Route path="/slang" element={<SlangScreen />} />
                 <Route path="/pass" element={<PassScreen />} />
                 <Route path="*" element={<HomeScreen />} />

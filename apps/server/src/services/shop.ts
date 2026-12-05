@@ -28,7 +28,7 @@ type OwnedRow = { source: string };
  * Образ свій: стартовий, куплений (рядок OUTFIT) або всі речі набору отримані НЕ через образи — куплені раніше поштучно чи як нагорода.
  * Так колишні покупки не пропадають, а речі з дешевих образів не складаються в дорогий.
  */
-function outfitOwned(o: Outfit, hasOutfitRow: boolean, rowBySlug: (slug: string) => OwnedRow | undefined): boolean {
+export function outfitOwned(o: Outfit, hasOutfitRow: boolean, rowBySlug: (slug: string) => OwnedRow | undefined): boolean {
   if (o.starter || hasOutfitRow) return true;
   return o.items.every((slug) => {
     const r = rowBySlug(slug);
@@ -310,6 +310,11 @@ export async function outfit(userId: string) {
     .from(userInventory)
     .innerJoin(cosmeticItems, eq(cosmeticItems.id, userInventory.itemId))
     .where(and(eq(userInventory.userId, userId), eq(userInventory.equipped, true)));
+  return wearOf(rows);
+}
+
+/** Надетое по строкам инвентаря (только `equipped`): одежда по слотам, мебель дома, жильё. Профиль игрока читает их своим пакетом. */
+export function wearOf(rows: readonly { slot: string; assetKey: string }[]) {
   const wear: Record<string, string> = {};
   const house: string[] = [];
   let home = DEFAULT_HOUSING;

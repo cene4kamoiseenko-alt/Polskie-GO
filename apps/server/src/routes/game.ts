@@ -15,6 +15,7 @@ import { markLeagueAwardSeen } from '../services/league';
 import { inviteLink, prepareInvite } from '../services/invite';
 import { buyStreakFreeze, repairStreak } from '../services/spend';
 import { reportPlayer } from '../services/reports';
+import { playerProfile } from '../services/player';
 import { cancelSubscription, createInvoice, listPlans } from '../services/payments';
 import { activeSubscription } from '../services/premium';
 import { claimPremiumGift, premiumBonuses, premiumGift } from '../services/premium-gift';
@@ -145,6 +146,8 @@ r.post('/friends/:id/respond', async (c) => {
   const { accept } = z.object({ accept: z.boolean() }).parse(await body(c));
   return c.json(await respondFriend(c.get('userId'), c.req.param('id'), accept));
 });
+// Профиль игрока (2026-11-30, services/player.ts): нажатие на игрока в лиге, у друзей, среди победителей; доступ — там же.
+r.get('/players/:id', async (c) => c.json(await playerProfile(c.get('userId'), c.req.param('id'))));
 // Жалоба на игрока (имя или фото в рейтинге и у друзей): требование Google Play к приложениям, где игроки видят чужие имена.
 r.post('/players/:id/report', rateLimit(10, 60_000, 'report'), async (c) => {
   const { reason } = z.object({ reason: z.enum(REPORT_REASONS) }).parse(await body(c));

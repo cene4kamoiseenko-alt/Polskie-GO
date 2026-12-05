@@ -1,7 +1,8 @@
 /**
  * Рейтинг (референси «Ліга» і «Друзі»): подіум трійки лідерів на тлі вечірнього Кракова,
  * моя картка з прогресом до наступної ліги, список гравців ліги; вкладка друзів —
- * запрошення, код, додавання за кодом і порівняння. Лише реальні користувачі.
+ * запрошення, код, додавання за кодом і порівняння. Лише реальні користувачі. Натиск на гравця (подіум, рядок ліги,
+ * переможці минулого тижня, друг) відкриває його профіль /player/:id (2026-11-30); прапорець скарги — окрема кнопка.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from '../lib/motion';
@@ -29,7 +30,7 @@ type Row = { rank: number; userId: string; name: string; photoUrl: string | null
 type Board = {
   week: string; endsAt?: string; league: string; minXp?: number; prizeMinXp?: number; prizes?: number[]; rows: Row[];
   me?: { xpTotal: number; weekXp?: number; rank?: number; toJoin?: number; toPodium?: number; next: { league: string; at: number } | null };
-  lastWeek?: { rank: number; xp: number; zlotki: number; name: string; photoUrl: string | null; isMe: boolean }[];
+  lastWeek?: { rank: number; xp: number; zlotki: number; userId?: string; name: string; photoUrl: string | null; isMe: boolean }[];
 };
 type Friend = { id: string; status: string; incoming: boolean; user: { id: string; name: string; photoUrl: string | null; level: number | null; xp: number | null; streak: number | null; languageLevel: string | null } };
 
@@ -56,6 +57,7 @@ function PlayerAvatar({ row, size, ring }: { row: Row; size: number; ring?: stri
 /** Подиум недели: вечерний Краков, три пьедестала владельца (золото выше), медаль места в медальоне, корона над аватаром. */
 const STEP = { 1: { ring: '#FFC857', avatar: 70, width: '37%' }, 2: { ring: '#C9D6E6', avatar: 54, width: '31.5%' }, 3: { ring: '#E39A6B', avatar: 54, width: '31.5%' } } as const;
 function Podium({ rows }: { rows: Row[] }) {
+  const nav = useNavigate();
   return (
     <div className="hero-card league-podium relative mx-4 h-[292px]" data-lb-podium>
       <CityHero slug="krakow" color="#F2994A" name="" sign={false} evening skyline height={292} className="absolute inset-0" />
@@ -73,7 +75,9 @@ function Podium({ rows }: { rows: Row[] }) {
               <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.08 * place, type: 'spring', stiffness: 220, damping: 17 }} className="relative mb-[-6px] flex flex-col items-center">
                 {crown && <img src={crown} alt="" className="league-crown" style={{ width: cfg.avatar * (place === 1 ? 0.72 : 0.66) }} draggable={false} />}
                 {row ? (
-                  <PlayerAvatar row={row} size={cfg.avatar} ring={cfg.ring} />
+                  <button type="button" className="rounded-full" onClick={() => { haptic.tap(); nav(`/player/${row.userId}`); }} data-player-open={row.userId} aria-label={row.name}>
+                    <PlayerAvatar row={row} size={cfg.avatar} ring={cfg.ring} />
+                  </button>
                 ) : (
                   <span className="grid place-items-center rounded-full border-2 border-dashed border-white/45 bg-night/55 text-xl font-black text-white/60" style={{ width: cfg.avatar, height: cfg.avatar }}>?</span>
                 )}
@@ -147,21 +151,31 @@ function PrizeStrip({ board }: { board: Board }) {
 /** Победители прошлой недели: соцдоказательство, что призы настоящие. */
 function LastWeek({ board }: { board: Board }) {
   const { t } = useT();
+  const nav = useNavigate();
   const list = board.lastWeek ?? [];
   if (!list.length) return null;
   return (
     <section className="px-4" data-lb-last-week>
       <h2 className="section-title mb-2">{t('lb_last_week')}</h2>
       <div className="stat-card !block divide-y divide-[var(--hairline)] !p-0">
-        {list.map((w) => (
-          <div key={w.rank} className="flex items-center gap-2.5 px-3 py-2">
-            <RankMedal rank={w.rank} size={28} />
-            <UserAvatar url={w.photoUrl} seed={w.name} size={30} />
-            <span className={cx('min-w-0 flex-1 truncate text-[14px] font-black', w.isMe && 'text-xp')}>{w.name}</span>
-            <span className="shrink-0 text-[12px] font-bold text-[var(--text-muted)]">{w.xp} XP</span>
-            <span className="shrink-0 rounded-full bg-xp/20 px-2 py-0.5 text-[12px] font-black text-xp">+{w.zlotki} zł</span>
-          </div>
-        ))}
+        {list.map((w) => {
+          const body = (
+            <>
+              <RankMedal rank={w.rank} size={28} />
+              <UserAvatar url={w.photoUrl} seed={w.userId ?? w.name} size={30} />
+              <span className={cx('min-w-0 flex-1 truncate text-[14px] font-black', w.isMe && 'text-xp')}>{w.name}</span>
+              <span className="shrink-0 text-[12px] font-bold text-[var(--text-muted)]">{w.xp} XP</span>
+              <span className="shrink-0 rounded-full bg-xp/20 px-2 py-0.5 text-[12px] font-black text-xp">+{w.zlotki} zł</span>
+            </>
+          );
+          return w.userId ? (
+            <button key={w.rank} type="button" className="flex w-full items-center gap-2.5 px-3 py-2 text-left" onClick={() => { haptic.tap(); nav(`/player/${w.userId}`); }} data-player-open={w.userId}>
+              {body}
+            </button>
+          ) : (
+            <div key={w.rank} className="flex items-center gap-2.5 px-3 py-2">{body}</div>
+          );
+        })}
       </div>
     </section>
   );
@@ -303,22 +317,24 @@ export default function SocialScreen() {
               ) : (
                 <div className="space-y-2">
                   {others.map((r, i) => (
-                    <motion.div key={r.userId} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }} className={cx('lb-row relative flex items-center gap-2.5 overflow-hidden px-3 py-2', r.rank === 1 && 'is-gold', r.rank === 3 && 'is-bronze', r.rank === 2 && 'is-silver')}>
+                    <motion.div key={r.userId} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }} className={cx('lb-row relative flex items-center gap-1 overflow-hidden py-2 pl-3 pr-1.5', r.rank === 1 && 'is-gold', r.rank === 3 && 'is-bronze', r.rank === 2 && 'is-silver')}>
+                      <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => { haptic.tap(); nav(`/player/${r.userId}`); }} data-player-open={r.userId}>
                       <RankMedal rank={r.rank} size={38} />
                       <UserAvatar url={r.photoUrl} seed={r.userId} size={44} ring={r.rank === 1 ? '#FFC857' : r.rank === 2 ? '#C9D6E6' : r.rank === 3 ? '#E39A6B' : '#36B9FF'} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 truncate text-[15px] font-black text-white">
+                      <span className="block min-w-0 flex-1">
+                        <span className="flex items-center gap-1 truncate text-[15px] font-black text-white">
                           <span className="truncate">{r.name}</span>
                           {r.premium && <Icon name="crown" size={15} filled className="shrink-0 text-xp" aria-label="Premium" />}
-                        </div>
-                        <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-bold text-sky">
+                        </span>
+                        <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-bold text-sky">
                           <span className="truncate">{t('lb_level_short', { n: r.level })}</span>
-                        </div>
-                      </div>
+                        </span>
+                      </span>
                       <span className="relative flex flex-col items-end leading-tight">
                         <span className="text-[16px] font-black text-white">{r.xp} XP</span>
                         {!!r.prize && <span className="text-[11.5px] font-black text-xp">+{r.prize} zł</span>}
                       </span>
+                      </button>
                       <ReportButton target={{ id: r.userId, name: r.name }} onOpen={setReporting} />
                     </motion.div>
                   ))}
@@ -400,13 +416,16 @@ export default function SocialScreen() {
             <div className="space-y-2 px-4">
               {friends.data.friends.map((f) => (
                 <div key={f.id} className="lb-row flex items-center gap-2.5 px-3 py-2.5">
+                  {/* Профіль друга — лише після прийняття: до того гравець, що сховався з рейтингів, для нас ще не друг (404). */}
+                  <button type="button" disabled={f.status === 'PENDING'} className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default" onClick={() => { haptic.tap(); nav(`/player/${f.user.id}`); }} data-player-open={f.status === 'PENDING' ? undefined : f.user.id}>
                   <UserAvatar url={f.user.photoUrl} seed={f.user.id} size={44} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-black text-white">{f.user.name}</div>
-                    <div className="text-[12px] font-bold text-mist">
+                  <span className="block min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-black text-white">{f.user.name}</span>
+                    <span className="block text-[12px] font-bold text-mist">
                       {f.user.level !== null ? <>{t('lb_level_n', { n: f.user.level })} · <Art name="flame" size={14} className="inline-block align-[-2px]" /> {f.user.streak} · {f.user.languageLevel}</> : t('friends_hidden')}
-                    </div>
-                  </div>
+                    </span>
+                  </span>
+                  </button>
                   {f.incoming ? (
                     <div className="flex gap-1">
                       <button className="btn btn-green min-h-0 px-3 py-1.5 text-xs" onClick={() => respond(f.id, true)}>{t('friends_accept')}</button>
