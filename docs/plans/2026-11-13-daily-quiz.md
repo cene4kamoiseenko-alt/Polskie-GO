@@ -1,7 +1,5 @@
 # Вопрос дня — план работ
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** раз в день бот присылает всем, кто писал боту, и игрокам приложения вопрос по польскому с фото сцены; после ответа приходит пояснение и кнопка к уроку. Владелец видит в админке план на 30 дней, запускает рассылку сам и видит, кому вопрос дошёл, кто ответил и верно ли.
 
 **Architecture:**
@@ -12,7 +10,7 @@
 
 **Tech Stack:** Hono, Cloudflare Workers + D1 (Drizzle, `drizzle-kit generate`), Vitest + Miniflare (подмена Bot API `fakeTelegram`), React + Vite + Tailwind 4 (админка), sharp (картинки), Playwright + axe (`scripts/admin-screens.ts`).
 
-**Spec:** `docs/superpowers/specs/2026-11-13-daily-quiz-design.md`
+**Spec:** `docs/specs/2026-11-13-daily-quiz-design.md`
 
 ## Global Constraints
 
@@ -31,7 +29,7 @@
 - Права в админке:
   - смотреть страницу — `SUPERADMIN` и `SUPPORT`;
   - менять план, запускать и выключать вопросы — только `SUPERADMIN`.
-- Коммиты без строк-подписей ИИ (правило владельца). Секреты владельца не коммитить.
+- Секреты владельца не коммитить.
 - Пока идёт браузерная проверка (`admin-screens`), файлы не правим.
 
 ## Review Focus

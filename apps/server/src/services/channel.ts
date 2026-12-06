@@ -1,5 +1,5 @@
 /**
- * Подписка на канал @polskigoo (2026-11-23, docs/superpowers/specs/2026-11-23-channel-mission-design.md).
+ * Подписка на канал @polskigoo (2026-11-23, docs/specs/2026-11-23-channel-mission-design.md).
  * Бот спрашивает Telegram (getChatMember), состоит ли игрок в канале; подтверждённая подписка пишется в users.channel_joined_at
  * и навсегда открывает миссию канала (content/mission-channel.ts). Повторно Telegram не спрашиваем.
  * getChatMember для канала работает, только если бот — администратор канала (права можно не давать); иначе Telegram отвечает

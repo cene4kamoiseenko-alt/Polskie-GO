@@ -1,5 +1,5 @@
 /**
- * Миссия за подписку на канал @polskigoo (docs/superpowers/specs/2026-11-23-channel-mission-design.md):
+ * Миссия за подписку на канал @polskigoo (docs/specs/2026-11-23-channel-mission-design.md):
  * замок у миссии канала, проверка подписки через Bot API getChatMember, доступ навсегда после проверки.
  */
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';

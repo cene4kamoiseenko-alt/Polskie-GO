@@ -1,5 +1,5 @@
 /**
- * Delivery encoding for the six approved generated masters. No vector artwork or masks.
+ * Delivery encoding for the six approved masters. No vector artwork or masks.
  * С 2026-11-28 review, mistakes, timer, speed, settings собирает scripts/build-sticker-icons.mjs; отсюда остаётся только friends — запуск вернёт старые пять.
  */
 import { sharp } from './lib/sprite.mjs';

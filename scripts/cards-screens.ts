@@ -1,5 +1,5 @@
 /**
- * Альбом карточек городов (2026-11-30, docs/superpowers/specs/2026-11-30-rewards-profile-design.md) в реальном браузере (Chromium).
+ * Альбом карточек городов (2026-11-30, docs/specs/2026-11-30-rewards-profile-design.md) в реальном браузере (Chromium).
  *
  *   node --import tsx scripts/cards-screens.ts   → test-results/cards/*.png
  *

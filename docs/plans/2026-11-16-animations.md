@@ -1,14 +1,12 @@
 # Большие анимации: шесть сцен — план работ
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** шесть анимаций на растровых картинках игры: переезд в город, сундук, новый уровень, огонёк и юбилей серии, итоги недели лиги, живая главная.
 
 **Architecture:** чистая логика «когда праздновать» — в `packages/shared` (с тестами vitest). В приложении — общий слой сцен (очередь, оболочка на весь экран, полёт растровых картинок) в `apps/web/src/components/scenes/`, по файлу на сцену. Сцены встраиваются в существующие места (главная, итоги урока, карта). Проверка — отдельный браузерный сценарий `scripts/scenes-check.ts` с записью видео.
 
 **Tech Stack:** React 18, framer-motion 12 (только через `apps/web/src/lib/motion.ts`), Tailwind 4 + CSS в `apps/web/src/index.css`, Playwright, vitest (packages/shared), sharp (скрипт картинок).
 
-**Spec:** `docs/superpowers/specs/2026-11-16-animations-design.md`
+**Spec:** `docs/specs/2026-11-16-animations-design.md`
 
 ## Global Constraints
 

@@ -1,6 +1,6 @@
 # Канал @polskigoo и секретная миссия
 
-Дата: 2026-11-23. Дизайн — `docs/superpowers/specs/2026-11-23-channel-mission-design.md`.
+Дата: 2026-11-23. Дизайн — `docs/specs/2026-11-23-channel-mission-design.md`.
 
 ## Что видит игрок
 

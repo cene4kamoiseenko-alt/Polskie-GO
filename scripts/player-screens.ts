@@ -1,5 +1,5 @@
 /**
- * Профиль игрока и коллекция на своём профиле (2026-11-30, docs/superpowers/specs/2026-11-30-rewards-profile-design.md, раздел 5)
+ * Профиль игрока и коллекция на своём профиле (2026-11-30, docs/specs/2026-11-30-rewards-profile-design.md, раздел 5)
  * в реальном браузере (Chromium).
  *
  *   node --import tsx scripts/player-screens.ts   → test-results/player/*.png

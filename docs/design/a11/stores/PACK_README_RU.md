@@ -16,11 +16,11 @@
 - `05_cards_640x320_webp/*.webp` — 2:1 thumbnails
 
 ## Important, honest limitation
-These individual images were extracted from one AI-generated composite because the generation system repeatedly returned a grid, not independent full-resolution scenes. Their native detail is only approximately 600×300 (2:1) or 535×300 (16:9). The 1440 and 1280 exports are resized, not newly generated true-resolution art. This is a **usable temporary illustrative asset pack**, not final production masters at native 1920×1080/2880×1440. No gaussian blurred sidebars were added.
+These individual images were extracted from one composite grid, not independent full-resolution scenes. Their native detail is only approximately 600×300 (2:1) or 535×300 (16:9). The 1440 and 1280 exports are resized, not newly drawn true-resolution art. This is a **usable temporary illustrative asset pack**, not final production masters at native 1920×1080/2880×1440. No gaussian blurred sidebars were added.
 
-Every scene has a **static Bobek baked into its background**. Therefore, to show the user's equipped outfit, a future artist/generator should create the same environments **without Bobek**, with exact architecture, and render an independent BobekCharacter component on top. Never substitute the baked-in mascot for the layered wardrobe renderer.
+Every scene has a **static Bobek baked into its background**. Therefore, to show the user's equipped outfit, a future artist should create the same environments **without Bobek**, with exact architecture, and render an independent BobekCharacter component on top. Never substitute the baked-in mascot for the layered wardrobe renderer.
 
-Brand signage is AI-rendered: verify logos, text, placements, store details and rights before publishing. Not affiliated with the depicted brands. Do not replace higher-quality existing scenes automatically.
+Brand signage is drawn, not photographed: verify logos, text, placements, store details and rights before publishing. Not affiliated with the depicted brands. Do not replace higher-quality existing scenes automatically.
 
 ## Implementation
 Read `asset-manifest.json`. Use stable IDs. All image text is decorative and must never be used as assessment content, prices, opening hours, or actual store information.

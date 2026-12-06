@@ -13,7 +13,7 @@ import { chromiumPath, startStand } from './lib/stand';
 const root = process.cwd();
 
 /**
- * Новичку первый урок короткий (без «Повтори вслух», docs/superpowers/specs/2026-11-24-engagement-design.md, раздел 3):
+ * Новичку первый урок короткий (без «Повтори вслух», docs/specs/2026-11-24-engagement-design.md, раздел 3):
  * проверка шага «Повтори вслух» играет за игрока, уже прошедшего один урок, — ему урок выдаётся полностью.
  */
 async function asVeteran(userId: string) {

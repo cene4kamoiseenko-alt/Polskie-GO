@@ -920,7 +920,7 @@ export async function completeCity(userId: string, cityId: string, now: Date) {
 
 /**
  * Итог входного теста v2 (2026-11-16): уровень — последний сданный блок (2 из 3), уровень заданий — A2 и выше.
- * Города не открываются: все начинают с первого города, задания — своего уровня (docs/superpowers/specs/2026-11-16-levels-design.md).
+ * Города не открываются: все начинают с первого города, задания — своего уровня (docs/specs/2026-11-16-levels-design.md).
  */
 function applyPlacement(userId: string, items: ExerciseItem[], state: SessionState) {
   const answers = items.filter((i) => state.answers[i.key]?.done && !state.answers[i.key].skipped).map((i) => ({ level: i.level ?? 'A0', correct: state.answers[i.key].firstCorrect }));

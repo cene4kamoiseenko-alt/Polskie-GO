@@ -1,7 +1,5 @@
 # Живые миссии и уроки (вариант А) — план
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** на каждом шаге миссии и урока — картинка места сверху с движением и живой реакцией на ответ (вариант А).
 
 **Architecture:** реестр библиотеки картинок (имя файла → темы, точка фокуса) и правила выбора живут в `packages/shared`
@@ -11,7 +9,7 @@
 
 **Tech Stack:** React + `../lib/motion` (framer-motion API, `useReducedMotion`), Tailwind, vitest (shared), Playwright + axe (скрипты), sharp.
 
-**Spec:** `docs/superpowers/specs/2026-11-24-living-missions-design.md`
+**Spec:** `docs/specs/2026-11-24-living-missions-design.md`
 
 ## Global Constraints
 

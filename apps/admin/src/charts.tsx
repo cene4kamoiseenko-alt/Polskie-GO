@@ -17,7 +17,7 @@ function niceMax(v: number) {
 
 type Series = { label: string; color: string; values: number[] };
 
-/** Прямоугольник со скруглёнными верхними углами: «данные» закругляются, основание остаётся прямым (навык dataviz: rounded data-end, square baseline). */
+/** Прямоугольник со скруглёнными верхними углами: «данные» закругляются, основание остаётся прямым (rounded data-end, square baseline). */
 function topRounded(x: number, y: number, w: number, h: number, r: number) {
   const rr = Math.max(0, Math.min(r, w / 2, h));
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`;

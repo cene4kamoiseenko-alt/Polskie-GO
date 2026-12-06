@@ -2,8 +2,8 @@
   "product": "POLSKI GO",
   "pack": "shops-and-inpost-v1",
   "style": "warm golden hour painterly 2.5D/CGI; Bobek red hoodie",
-  "source_type": "cropped AI generated composite, NOT true independently rendered full-resolution masters",
-  "source_montage": "00_full_generation_reference/generation_montage_original.png",
+  "source_type": "cropped composite grid, NOT true independently rendered full-resolution masters",
+  "source_montage": "00_full_reference/montage_original.png",
   "source_canvas_px": [
     1672,
     941
@@ -123,7 +123,7 @@
   "warnings": [
     "Each source crop comes from a composite: native panel resolution is limited. Large exports are resized and cannot restore original detail.",
     "All five images include static Bobek; do not use these as a dynamically dressable character renderer.",
-    "Some text and signage may be AI-inaccurate; review branding and factual signage before production.",
+    "Some text and signage may be inaccurate; review branding and factual signage before production.",
     "Retail trademarks belong to their respective owners; do not imply official affiliation."
   ]
 }

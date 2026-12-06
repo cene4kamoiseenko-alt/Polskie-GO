@@ -34,7 +34,7 @@ describe('Фони міст', () => {
     }
   });
 
-  it('missing: файлу немає, а в документі є вимоги і промпт для цього міста', () => {
+  it('missing: файлу немає, а в документі є вимоги для цього міста', () => {
     for (const [slug, art] of Object.entries(CITY_ART)) {
       if (art.status !== 'missing') continue;
       expect(existsSync(file(`${slug}.webp`)), slug).toBe(false);

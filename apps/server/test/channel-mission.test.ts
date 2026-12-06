@@ -1,5 +1,5 @@
 /**
- * Миссия за подписку на канал @polskigoo (docs/superpowers/specs/2026-11-23-channel-mission-design.md):
+ * Миссия за подписку на канал @polskigoo (docs/specs/2026-11-23-channel-mission-design.md):
  * квест-комната «Тайна Твардовского» в Кракове, ~20 минут. Держит форму длинной истории (как Premium-сцены),
  * учит слова górny/dolny/środkowy и «oraz», которых раньше в курсе не было, и кладёт их в словарь.
  */

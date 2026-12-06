@@ -1,5 +1,5 @@
 /**
- * Хранилище вовлечённости (docs/superpowers/specs/2026-11-24-engagement-design.md): карточка бота — одна на человека в день,
+ * Хранилище вовлечённости (docs/specs/2026-11-24-engagement-design.md): карточка бота — одна на человека в день,
  * флаг игрока (тур по вкладкам) ставится один раз, выключатель карточек сохраняется и снимается.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

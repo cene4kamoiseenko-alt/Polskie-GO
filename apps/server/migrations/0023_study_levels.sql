@@ -1,4 +1,4 @@
--- Свой уровень на общей дороге (2026-11-16, docs/superpowers/specs/2026-11-16-levels-design.md):
+-- Свой уровень на общей дороге (2026-11-16, docs/specs/2026-11-16-levels-design.md):
 -- уровень задания (NULL — обычная версия урока; A2/B1/B2 — трудные версии с порядком 100+/200+/300+; во входном тесте — блок A0…B2),
 -- уровень заданий игрока и счётчики автоподстройки.
 ALTER TABLE `exercises` ADD `level` text CHECK (`level` IN ('A0', 'A1', 'A2', 'B1', 'B2'));--> statement-breakpoint

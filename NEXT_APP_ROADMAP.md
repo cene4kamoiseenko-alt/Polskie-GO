@@ -83,9 +83,9 @@
 
 `apps/web/src/assets/cities/<slug>.webp` (1440×720 из мастера ≥ 2880×1440, WebP q74–76, ≤ 220 КБ) и `<slug>@640.webp` (≤ 60 КБ). После замены — `status: 'final'` в `CITY_ART` (инструкция в `docs/CITY_ART_INVENTORY.md`).
 
-### Промты (по одному на город)
+### Задания (по одному на город)
 
-Общая часть — в начало каждого промта:
+Общая часть — в начало каждого задания:
 
 > Wide 2:1 cartoon painterly illustration, 2880×1440, warm golden-hour light, vivid saturated colours, soft outlines, cheerful travel-game city card in one consistent style. No text, no letters, no logos, no readable signs, no watermarks, no characters or people in close-up. The main landmark sits in the central 60 % of the width, between 15 % and 85 % of the height. Calm empty foreground (cobblestones, water or grass) in the lower-left third.
 
@@ -144,4 +144,4 @@
 | Редизайн экранов (загрузка, карта, карточки, итог) | вёрстка по макетам, ревью архитектуры | много однотипной вёрстки; ревью — архитектура компонентов и производительность |
 | Анимации Бобека, гардероб, слои | ведущий разработчик (ADR-005) | общая модель персонажа, риск сломать «один Бобек везде» |
 | Миграции D1, платежи, webhook, админка | ведущий разработчик | данные пользователей и деньги |
-| Мастер-файлы городов и art-only картинки бота | владелец (генерация по промтам выше), подключение — любой разработчик | генерацией изображений в этой среде никто не располагает |
+| Мастер-файлы городов и art-only картинки бота | владелец (по заданиям выше), подключение — любой разработчик | нужен художник |

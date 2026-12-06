@@ -1,5 +1,5 @@
 /**
- * Запас канала @polskigoo (1.0, этап 4; docs/superpowers/specs/2026-11-23-channel-autopost-design.md).
+ * Запас канала @polskigoo (1.0, этап 4; docs/specs/2026-11-23-channel-autopost-design.md).
  * Тексты — на украинском, как в канале. Тест — викторина Telegram (sendPoll, type quiz), пост — картинка Бобека с подписью
  * в HTML Telegram (sendPhoto). Проверки качества — test/channel-bank.test.ts.
  */

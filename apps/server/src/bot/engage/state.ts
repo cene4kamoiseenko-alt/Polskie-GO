@@ -1,6 +1,6 @@
 /**
  * Карточки бота: включены ли (app_state, ключ `engage`). По умолчанию выключены — владелец включает их в админке после просмотра
- * (docs/superpowers/specs/2026-11-24-engagement-design.md, раздел 8).
+ * (docs/specs/2026-11-24-engagement-design.md, раздел 8).
  */
 import { eq } from 'drizzle-orm';
 import { db } from '../../db';

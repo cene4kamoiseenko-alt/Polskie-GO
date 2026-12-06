@@ -1,5 +1,5 @@
 /**
- * Экран значков (2026-11-30, docs/superpowers/specs/2026-11-30-rewards-profile-design.md) в реальном браузере (Chromium, не Telegram).
+ * Экран значков (2026-11-30, docs/specs/2026-11-30-rewards-profile-design.md) в реальном браузере (Chromium, не Telegram).
  *
  *   node --import tsx scripts/badges-screens.ts   → test-results/badges/*.png
  *

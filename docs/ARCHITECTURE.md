@@ -26,7 +26,7 @@ apps/server       Cloudflare Worker
   src/db/schema.ts, migrations/       схема D1 (Drizzle, 40 таблиц) и SQL-миграции + тригеры-охранники
   src/worker.ts, src/app.ts           точка входа (fetch + cron), Hono-приложение
   src/content/    учебный контент: vocab, warszawa, krakow, wroclaw, exams, gamification, cities
-  src/services/   journey, sessions, quests, achievements, rewards, shop, social, payments, ai, profile
+  src/services/   journey, sessions, quests, achievements, rewards, shop, social, payments, profile
   src/routes/     public (auth, профиль), learn, game, telegram (webhook), admin
   test/           интеграционные тесты на локальной D1 (Miniflare)
 apps/web/src
@@ -45,7 +45,7 @@ apps/admin/src    админ-панель (универсальный CRUD + д�
 Главная ─┬─ Продолжить → Урок → Результаты → (Карта: анимация путешествия)
          ├─ Тренировки: Повторение · Мои ошибки · 5 минут · Быстрый раунд
          ├─ Слово дня → Словарь
-         └─ Ещё: Словарь · Rozmowa AI · Egzaminy · Рейтинг · Гардероб · Домик · Дневник · Друзья
+         └─ Ещё: Словарь · Egzaminy · Рейтинг · Гардероб · Домик · Дневник · Друзья
 Карта ──── Город (шторка) → Уроки города
 Обучение ─ Переключатель городов → тропа уроков → Урок / Экзамен города
 Квесты ─── Ежедневные · Еженедельные · Сюжетные → Сюжетная сцена
@@ -126,7 +126,7 @@ celebrate, sleep, travel, gift, cheer, surprised` (глаза, брови, ро�
 | Игра | `quests`, `quest_steps`, `user_quests`, `achievements`, `user_achievements`, `cosmetic_items`, `user_inventory`, `game_wallets`, `wallet_transactions`, `xp_events` |
 | Соц. | `friendships`, `leaderboards` (недельные лиги) |
 | Монетизация | `subscription_plans`, `subscriptions`, `payment_events` |
-| AI | `ai_conversations`, `ai_usage` |
+| Архив ИИ-репетитора (убран 2026-11-04) | `ai_conversations`, `ai_usage` — данные не удаляются |
 | Админ | `admin_users`, `admin_audit_logs`, `game_config`, `notification_campaigns`, `notification_log` |
 
 Внешние ключи с каскадами, уникальные ограничения для идемпотентности, CHECK-ограничения (баланс ≥ 0 и др.),
@@ -137,7 +137,7 @@ celebrate, sleep, travel, gift, cheer, surprised` (глаза, брови, ро�
 * Проверка подписи `initData` (HMAC-SHA256, `WebAppData`), срок жизни `auth_date`; сессионный токен HMAC.
 * Админка: PBKDF2-хэши паролей, роли `SUPERADMIN / EDITOR / SUPPORT`, журнал всех изменений.
 * Webhook бота защищён `X-Telegram-Bot-Api-Secret-Token`.
-* Секреты (бот, AI, сессии) — только на сервере. Dev-вход невозможен при `ENVIRONMENT=production`.
+* Секреты (бот, сессии) — только на сервере. Dev-вход невозможен при `ENVIRONMENT=production`.
 * Пользователь может экспортировать все свои данные (JSON) и удалить аккаунт (каскадно; платёжный
   журнал обезличивается для бухгалтерии).
 
@@ -149,12 +149,10 @@ celebrate, sleep, travel, gift, cheer, surprised` (глаза, брови, ро�
   пользователя, сумму) → `successful_payment` (идемпотентно по `telegram_payment_charge_id`) → Premium.
   Клиент только ждёт подтверждения сервера.
 * Отмена автопродления — `editUserStarSubscription`; Premium действует до конца периода. Возвраты — `refunded_payment`.
-* Бесплатными навсегда остаются карта, базовый путь A0–B2, словарь, квесты; Premium — расширенный AI,
-  ролевые игры, подготовка к экзамену с AI, премиум-косметика. Złotki не продаются за деньги.
+* Бесплатными навсегда остаются карта, базовый путь A0–B2, словарь, квесты; Premium — пропуск месяца,
+  сцены Premium, щит серии, XP тренировки ×2, подарок месяца (`docs/PREMIUM_LOGIC_V2.md`). Złotki не продаются за деньги.
 
-## 11. AI-преподаватель
+## 11. ИИ-репетитор
 
-`services/ai.ts`: системный промпт учитывает подтверждённый уровень и язык объяснений; режимы
-разговор / проверка грамматики / объяснение (Free), ролевые игры (кафе, врач, ужонд, собеседование,
-аренда, вокзал) и подготовка к экзамену (Premium). Лимиты в день (Free/Premium из админки), месячный
-бюджет выходных токенов, учёт токенов в `ai_usage`. Без ключа — честный ограниченный режим со словарём.
+Убран по решению владельца 2026-11-04: экран, маршруты, сервис и зависимость удалены, старые ссылки `/ai` ведут на
+главную. Таблицы `ai_conversations` и `ai_usage` остаются — данные не удаляются.

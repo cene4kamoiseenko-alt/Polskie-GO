@@ -1,14 +1,12 @@
 # Миссия за подписку на канал — план реализации
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** длинная миссия «Тайна Твардовского» (escape room, Краков) открывается после проверенной ботом подписки на @polskigoo; реклама канала и Instagram в миссиях, на главной, в профиле и в /start бота.
 
 **Architecture:** у миссии новый флаг `channel: true` — как `premium`, но замок снимает `users.channel_joined_at`. Его ставит `POST /channel/verify` после `getChatMember` Bot API. Ссылки на соцсети — общая константа в `@polski-go/shared`, её используют и приложение, и бот.
 
 **Tech Stack:** Hono + Drizzle + D1 (Cloudflare Workers), React 18 + TanStack Query, vitest + Miniflare, Telegram Bot API.
 
-**Spec:** `docs/superpowers/specs/2026-11-23-channel-mission-design.md`
+**Spec:** `docs/specs/2026-11-23-channel-mission-design.md`
 
 ## Global Constraints
 

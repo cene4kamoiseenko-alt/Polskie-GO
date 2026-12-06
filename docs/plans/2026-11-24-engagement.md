@@ -1,7 +1,5 @@
 # Вовлечённость — план реализации
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** одно сообщение бота в день по старшинству (возвращение → новичок → миссия недели → вопрос дня), мост «вопрос дня →
 разминка», короткий первый урок, экран «С возвращением» с подарком, тур по вкладкам и отчёты в админке.
 
@@ -12,7 +10,7 @@
 
 **Tech Stack:** Cloudflare Workers + Hono + Drizzle + D1, Telegram Bot API, React (web, admin), vitest (Miniflare), Playwright-скрипты.
 
-**Spec:** `docs/superpowers/specs/2026-11-24-engagement-design.md`
+**Spec:** `docs/specs/2026-11-24-engagement-design.md`
 
 ## Global Constraints
 
@@ -454,7 +452,7 @@
 
 **Files:**
 - Modify: `docs/TELEGRAM_BOT.md` (раздел «Карточки бота»), `docs/RETENTION_AUDIT_RU.md` (пункт 7: что сделано 2026-11-24),
-  `docs/superpowers/specs/2026-11-24-engagement-design.md` (статус «сделано», отступления)
+  `docs/specs/2026-11-24-engagement-design.md` (статус «сделано», отступления)
 
 - [ ] **Step 1:** документы: кто что получает (таблица из спека), как включить, что смотреть в админке через неделю.
 - [ ] **Step 2:** полный прогон в рабочей копии `.wt-head` (`npx vitest run`, `npm test -w @polski-go/shared`), `npm run typecheck`,
