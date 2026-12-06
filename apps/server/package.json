@@ -16,7 +16,7 @@
   "dependencies": {
     "@polski-go/shared": "0.1.0",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.15",
+    "hono": "4.13.23",
     "zod": "4.6.7"
   },
   "devDependencies": {
