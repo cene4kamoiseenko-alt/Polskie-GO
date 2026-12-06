@@ -97,6 +97,36 @@ describe('привязка владельца', () => {
     expect(await handleChannelLink(STRANGER, 'X', STRANGER, late.code, new Date(now.getTime() + 11 * 60_000))).toBe(false);
     expect(calls.map((c) => c.params.text)).toEqual([LINK_BAD, LINK_OK, LINK_BAD, LINK_BAD]);
   });
+
+  // Аудит 2026-12: код — 6 цифр (миллион вариантов), а владелец кода решает, что уходит в канал. Без предела попыток код можно
+  // перебирать сообщениями «/kanal …» все 10 минут его жизни.
+  const otherThan = (code: string, i: number) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, '0');
+
+  it('подбор кода: после 5 неверных попыток код сгорает — верный больше не принимается, владелец прежний', async () => {
+    const calls = fakeTelegram();
+    const now = new Date('2027-01-10T08:00:00Z');
+    await writeChannelSettings({ ownerTelegramId: OWNER, ownerName: 'Owner' });
+    const { code } = await createLinkCode(now);
+    for (let i = 0; i < 5; i++) expect(await handleChannelLink(STRANGER, 'X', STRANGER, otherThan(code, i), now)).toBe(false);
+    expect(await handleChannelLink(STRANGER, 'X', STRANGER, code, now)).toBe(false);
+    expect((await readChannelSettings()).ownerTelegramId).toBe(OWNER);
+    expect(calls.every((c) => c.params.text === LINK_BAD)).toBe(true);
+    // Новый код из админки снова работает; четыре опечатки владельца код не сжигают.
+    const fresh = await createLinkCode(now);
+    for (let i = 0; i < 4; i++) expect(await handleChannelLink(OWNER, 'Owner', OWNER, otherThan(fresh.code, i), now)).toBe(false);
+    expect(await handleChannelLink(OWNER, 'Owner', OWNER, fresh.code, now)).toBe(true);
+  });
+
+  it('параллельный подбор не обходит предел: 30 одновременных неверных попыток сжигают код', async () => {
+    fakeTelegram();
+    const now = new Date('2027-01-10T08:00:00Z');
+    await writeChannelSettings({ ownerTelegramId: OWNER, ownerName: 'Owner' });
+    const { code } = await createLinkCode(now);
+    const results = await Promise.all(Array.from({ length: 30 }, (_, i) => handleChannelLink(STRANGER, 'X', STRANGER, otherThan(code, i), now)));
+    expect(results.every((r) => r === false)).toBe(true);
+    expect(await handleChannelLink(STRANGER, 'X', STRANGER, code, now)).toBe(false);
+    expect((await readChannelSettings()).ownerTelegramId).toBe(OWNER);
+  });
 });
 
 describe('тик', () => {

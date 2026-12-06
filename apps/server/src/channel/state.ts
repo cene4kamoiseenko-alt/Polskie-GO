@@ -2,7 +2,7 @@
  * Настройки автопостинга канала (app_state «channel») и код привязки владельца (app_state «channel_link»).
  * По умолчанию автопостинг выключен; без привязанного Telegram владельца предпросмотр не уходит и ничего не публикуется.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { appState, CHANNEL_SLOTS } from '../db/schema';
 import { zonedTime } from '../bot/daily/state';
@@ -96,10 +96,30 @@ export async function createLinkCode(now = new Date()): Promise<{ code: string; 
   return { code, expiresAt };
 }
 
+/**
+ * Попыток на один код (аудит 2026-12, docs/SECURITY_AUDIT_2026-12.md): код — 6 цифр, а его владелец решает, что уходит в канал.
+ * Без предела код перебирали бы сообщениями «/kanal …» все 10 минут его жизни; после 5 неверных попыток он сгорает.
+ */
+export const LINK_MAX_ATTEMPTS = 5;
+
 /** Код верный и не просрочен — владелец привязан, код больше не действует. */
 export async function consumeLinkCode(code: string, telegramId: number, name: string | null, now = new Date()): Promise<boolean> {
-  const v = await readKey<{ code?: string; expiresAt?: number }>(LINK_KEY);
-  if (!v?.code || typeof v.expiresAt !== 'number' || v.expiresAt <= now.getTime() || v.code !== code.trim()) return false;
+  // Каждая попытка — один условный UPDATE: счётчик растёт, а код отдаётся на сверку, только пока он не просрочен и попыток было
+  // меньше предела. D1 выполняет UPDATE по одному, поэтому одновременные сообщения предел не обходят.
+  const attempts = sql`coalesce(json_extract(${appState.value}, '$.attempts'), 0)`;
+  const [row] = await db
+    .update(appState)
+    .set({ value: sql`json_set(${appState.value}, '$.attempts', ${attempts} + 1)` as unknown as Record<string, unknown>, updatedAt: now })
+    .where(
+      and(
+        eq(appState.key, LINK_KEY),
+        sql`json_extract(${appState.value}, '$.code') IS NOT NULL`,
+        sql`json_extract(${appState.value}, '$.expiresAt') > ${now.getTime()}`,
+        sql`${attempts} < ${LINK_MAX_ATTEMPTS}`,
+      ),
+    )
+    .returning({ code: sql<string>`json_extract(${appState.value}, '$.code')` });
+  if (!row || row.code !== code.trim()) return false;
   await writeKey(LINK_KEY, {});
   await writeChannelSettings({ ownerTelegramId: telegramId, ownerName: name });
   return true;
