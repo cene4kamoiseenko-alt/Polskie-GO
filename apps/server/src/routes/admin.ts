@@ -363,8 +363,10 @@ a.get('/resources/:name', async (c) => {
     conds.push(or(...res.search.map((f) => sql`lower(${cols[f]}) LIKE ${s}`)));
   }
   const where = and(...conds);
-  const take = Math.min(Number(q.take ?? 100), 500);
-  const skip = Number(q.skip ?? 0);
+  // Аудит 2026-12: take=-1 давал «LIMIT -1» (вся таблица), take=abc — ошибку 500. Админка шлёт 100 или 500.
+  const { take, skip } = z
+    .object({ take: z.coerce.number().int().min(1).max(500).default(100), skip: z.coerce.number().int().min(0).default(0) })
+    .parse({ take: q.take, skip: q.skip });
   const order = res.orderBy.map((o) => (o.startsWith('-') ? desc(cols[o.slice(1)]) : asc(cols[o])));
   const [rows, total] = await db.batch([
     db.select().from(res.table).where(where).orderBy(...order).limit(take).offset(skip),

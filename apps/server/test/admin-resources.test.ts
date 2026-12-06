@@ -34,4 +34,18 @@ describe('списки админки на полном курсе', () => {
     expect(items.length).toBeGreaterThan(90);
     expect(items.every((x) => x.city && x._count.lessons > 0)).toBe(true);
   });
+
+  // Аудит 2026-12: take=-1 превращался в «LIMIT -1» — вся таблица одним ответом; take=abc давал 500.
+  it('размер страницы проверяется: take — целое 1–500, skip — целое ≥ 0, иначе 400', async () => {
+    for (const q of ['take=-1', 'take=0', 'take=501', 'take=abc', 'take=1.5', 'skip=-5', 'skip=abc']) {
+      const r = await admin(`/resources/exercises?${q}`);
+      expect(r.status, q).toBe(400);
+      expect(r.body.error, q).toBe('validation_error');
+    }
+    const page = await admin('/resources/exercises?take=500&skip=500');
+    expect(page.status).toBe(200);
+    expect(page.body.items.length).toBe(500);
+    expect(page.body.total).toBeGreaterThan(1000);
+    expect((await admin('/resources/exercises')).body.items.length).toBe(100);
+  });
 });
