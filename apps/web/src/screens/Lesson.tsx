@@ -526,6 +526,11 @@ export default function LessonScreen() {
                       <span className="muted">{t('lesson_correct_answer')}</span> {caText}
                     </div>
                   )}
+                  {!result.correct && !!result.extraWords?.length && (
+                    <div className="mt-1 text-sm font-semibold" data-extra-words>
+                      <RichText text={t(result.extraWords.length > 1 ? 'lesson_extra_words' : 'lesson_extra_word', { w: result.extraWords.map((w) => `**${w}**`).join(', ') })} />
+                    </div>
+                  )}
                   {item.type === 'PRONUNCIATION' && <div className="mt-1 text-sm font-semibold">{t('lesson_repeat_note')}</div>}
                   {result.explanation && (
                     <div className="mt-1 text-sm font-semibold">

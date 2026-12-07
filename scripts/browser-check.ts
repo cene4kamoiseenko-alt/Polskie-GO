@@ -36,6 +36,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromiumPath, startStand } from './lib/stand';
+import { spareScenarios } from './lib/spare-tiles-check';
 import { MAP_ART, MAP_SPOTS, mapHitRect, mapStarPoint } from '../packages/shared/src/mapArt';
 import { equipmentFromWear, lookDataAttributes, resolveLook, toLookItemId, tryOn } from '../packages/shared/src/look/index';
 import { signInitData } from '../apps/server/src/lib/telegram';
@@ -1233,6 +1234,10 @@ async function main() {
     await mis.page.getByText('Спасибо! Мы проверим задание.').first().waitFor();
     await mis.context.close();
 
+    // ── Лишние плашки (жалоба 2026-12, waw-2-uprzejmosc): подсказка «Нужны не все слова» и «Лишнее слово: …» в уроке и миссии.
+    console.log('Лишние плашки');
+    await soft('S1 лишние плашки: урок, случай из жалобы, миссия', () => spareScenarios({ stand, browser, screens: SCREENS, check, errors }));
+
     // Намірно зламаний чанк Shop.tsx: React у dev-режимі дублює помилку, перехоплену межею, у pageerror.
     const unexpected = errors.filter((e) => !e.includes('/src/screens/Shop.tsx'));
     check(unexpected.length === 0, `без несподіваних помилок сторінки${unexpected.length ? ': ' + unexpected.join(' | ') : ''}`);
@@ -1240,8 +1245,8 @@ async function main() {
     check(
       softFailures.length === 0 && softSkipped.length === 0,
       softFailures.length || softSkipped.length
-        ? `A2/A3/A4/L1/M2/B1: упало сценариев ${softFailures.length}, не запускалось ${softSkipped.length}\n  - ${[...softFailures, ...softSkipped].join('\n  - ')}`
-        : 'A2/A3/A4/L1/M2/B1: все сценарии пройдены',
+        ? `A2/A3/A4/L1/M2/B1/S1: упало сценариев ${softFailures.length}, не запускалось ${softSkipped.length}\n  - ${[...softFailures, ...softSkipped].join('\n  - ')}`
+        : 'A2/A3/A4/L1/M2/B1/S1: все сценарии пройдены',
     );
   } finally {
     await browser.close();

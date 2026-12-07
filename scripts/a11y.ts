@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromiumPath, startStand } from './lib/stand';
+import { MISSIONS } from '../apps/server/src/content/missions';
 
 const root = process.cwd();
 
@@ -93,6 +94,34 @@ async function main() {
       await u.p.locator('[data-repeat]').waitFor({ timeout: 20_000 });
       await u.p.waitForTimeout(800);
       await audit(u.p, 'voice-task', theme);
+      // Задание из плашек с лишними плашками: подсказка «Нужны не все слова» под полем ответа (жалоба 2026-12).
+      const tu = await page(theme);
+      await asVeteran(tu.user.id);
+      const tilesStarted = (await tu.call('POST', '/api/sessions', { lessonId })).body;
+      const spareKey = (tilesStarted.items as { key: string; data: { spare?: boolean } }[]).find((i) => i.data.spare)?.key;
+      if (!spareKey) throw new Error('в первом уроке нет задания с лишними плашками');
+      for (const item of await stand.sessionItems(tilesStarted.sessionId)) {
+        if (item.key === spareKey) break;
+        for (const a of stand.correctAnswers(item)) await tu.call('POST', `/api/sessions/${tilesStarted.sessionId}/answer`, { key: item.key, answer: a });
+      }
+      await tu.p.goto(tu.url('/lesson/' + lessonId));
+      await tu.p.locator('[data-spare-hint]').waitFor({ timeout: 20_000 });
+      await tu.p.waitForTimeout(800);
+      await audit(tu.p, 'tiles-task', theme);
+      // Шаг миссии «собери фразу» с той же подсказкой.
+      const zabka = MISSIONS.find((m) => m.slug === 'zabka-first-order')!;
+      const build = zabka.steps.findIndex((st) => st.kind === 'build');
+      const runId = (await tu.call('POST', `/api/missions/${zabka.slug}/start`)).body.runId as string;
+      for (let i = 0; i < build; i++) {
+        const st = zabka.steps[i];
+        await tu.call('POST', `/api/missions/runs/${runId}/answer`, { step: i, ...(st.kind === 'build' ? { text: st.answer } : { option: st.options!.findIndex((o) => o.ok) }) });
+      }
+      await tu.p.goto(tu.url('/life/' + zabka.slug));
+      await tu.p.getByRole('button', { name: /Продолжить/ }).first().click({ timeout: 20_000 });
+      await tu.p.locator('[data-spare-hint]').waitFor({ timeout: 20_000 });
+      await tu.p.waitForTimeout(800);
+      await audit(tu.p, 'mission-build', theme);
+      await tu.context.close();
       // Заставка під час завантаження і «Немає зв'язку» (екрани A і B).
       await u.p.route('**/api/me', async (r) => { await new Promise((ok) => setTimeout(ok, 4000)); await r.continue().catch(() => {}); });
       await u.p.goto(u.url('/'));

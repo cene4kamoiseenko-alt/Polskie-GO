@@ -324,7 +324,7 @@ const POLISH = ['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż'];
 
 function TextExercise({ item, result, onChange, onSubmit }: ExProps) {
   const { t, tr } = useT();
-  const data = d<{ source?: I18n; pl?: string; base?: string; audioText?: string; audioUrl?: string; translation?: I18n; options?: string[]; tokens?: string[] }>(item);
+  const data = d<{ source?: I18n; pl?: string; base?: string; audioText?: string; audioUrl?: string; translation?: I18n; options?: string[]; tokens?: string[]; spare?: boolean }>(item);
   const [value, setValue] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -409,7 +409,7 @@ function TextExercise({ item, result, onChange, onSubmit }: ExProps) {
           </div>
         )}
         {item.type === 'DICTATION' && data.audioText && !result && <CantListen place="controls" text={data.audioText} onSkip={() => onSubmit({ skipped: true })} />}
-        <TileBuilder itemKey={item.key} tokens={tiles} result={result} onWords={(words) => onChange(words ? { text: words.join(' ') } : null)} />
+        <TileBuilder itemKey={item.key} tokens={tiles} spare={!!data.spare} result={result} onWords={(words) => onChange(words ? { text: words.join(' ') } : null)} />
         {item.type === 'DICTATION' && data.audioText && !result && <CantListen place="bottom" text={data.audioText} onSkip={() => onSubmit({ skipped: true })} />}
       </div>
     );
@@ -468,13 +468,13 @@ function TextExercise({ item, result, onChange, onSubmit }: ExProps) {
 // ───────── Складання речення ─────────
 function OrderExercise({ item, result, onChange }: ExProps) {
   const { tr } = useT();
-  const data = d<{ tokens: string[]; translation?: I18n }>(item);
+  const data = d<{ tokens: string[]; translation?: I18n; spare?: boolean }>(item);
   return (
     <div className="space-y-5">
       {data.translation && (
         <div className="card prompt-card p-4 text-center text-xl font-black">{tr(data.translation)}</div>
       )}
-      <TileBuilder itemKey={item.key} tokens={data.tokens} result={result} onWords={(words) => onChange(words ? { tokens: words } : null)} />
+      <TileBuilder itemKey={item.key} tokens={data.tokens} spare={!!data.spare} result={result} onWords={(words) => onChange(words ? { tokens: words } : null)} />
     </div>
   );
 }
@@ -482,8 +482,10 @@ function OrderExercise({ item, result, onChange }: ExProps) {
 /**
  * Сборка фразы из слов-плашек: банк слов внизу, собранное — в пунктирной рамке сверху. Общая для «Собери предложение» и для переводов и диктантов.
  * `onWords` получает слова в выбранном порядке или null, пока ничего не выбрано.
+ * `spare` — сервер сообщил, что часть плашек не нужна ни одному верному ответу: до ответа видна подсказка «Нужны не все слова» (жалоба 2026-12:
+ * игрок собрал все плашки и не понял, почему «Неверно»). После ответа её место занимает строка «Лишнее слово: …» в панели ответа.
  */
-function TileBuilder({ itemKey, tokens, result, onWords }: { itemKey: string; tokens: string[]; result: AnswerResult | null; onWords: (words: string[] | null) => void }) {
+function TileBuilder({ itemKey, tokens, spare, result, onWords }: { itemKey: string; tokens: string[]; spare?: boolean; result: AnswerResult | null; onWords: (words: string[] | null) => void }) {
   const { t } = useT();
   const [picked, setPicked] = useState<number[]>([]);
   const reduced = useReducedMotion();
@@ -519,6 +521,11 @@ function TileBuilder({ itemKey, tokens, result, onWords }: { itemKey: string; to
             </motion.button>
           ))}
         </div>
+        {spare && !result && (
+          <p data-spare-hint className="muted -mt-3 text-center text-[13px] font-bold">
+            {t('ex_spare_tiles')}
+          </p>
+        )}
         <div className="flex flex-wrap justify-center gap-2">
           {tokens.map((tok, i) =>
             picked.includes(i) ? (

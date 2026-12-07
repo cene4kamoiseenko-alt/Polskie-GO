@@ -478,6 +478,11 @@ function BuildArea({ step, chosen, setChosen, locked, state }: { step: MissionSt
           </motion.button>
         ))}
       </div>
+      {step.spare && !locked && (
+        <p data-spare-hint className="muted mb-1 mt-2 text-center text-[13px] font-bold">
+          {t('ex_spare_tiles')}
+        </p>
+      )}
       <div className="flex flex-wrap justify-center gap-2 pt-1">
         {tokens.map((tok, i) =>
           chosen.includes(i) ? (
@@ -485,7 +490,7 @@ function BuildArea({ step, chosen, setChosen, locked, state }: { step: MissionSt
               {tok}
             </span>
           ) : (
-            <motion.button key={i} layoutId={reduced ? undefined : `tok-${step.id}-${i}`} layout={layout} className="chip !rounded-xl !px-3.5 !py-2 text-[17px] !font-extrabold" disabled={locked} onClick={() => { haptic.select(); setChosen([...chosen, i]); }}>
+            <motion.button key={i} data-mission-token layoutId={reduced ? undefined : `tok-${step.id}-${i}`} layout={layout} className="chip !rounded-xl !px-3.5 !py-2 text-[17px] !font-extrabold" disabled={locked} onClick={() => { haptic.select(); setChosen([...chosen, i]); }}>
               {tok}
             </motion.button>
           ),

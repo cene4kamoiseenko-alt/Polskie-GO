@@ -5,7 +5,7 @@
  * Перше проходження дає повну нагороду, повторні — невеликий XP раз на день.
  */
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { dayKey, diagnoseOrder, normalize, orderVariants, seededRandom, shuffle, type I18n } from '@polski-go/shared';
+import { dayKey, diagnoseOrder, hasSpareTiles, normalize, orderVariants, seededRandom, shuffle, spareWords, type I18n } from '@polski-go/shared';
 import { atomic, chunks, db, type Stmt } from '../db';
 import { cosmeticItems, missionRuns, newId, reviewSchedule, subscriptions, userMissionSteps, userMissions, userSettings, userVocabulary, users, vocabularyEntries, xpEvents } from '../db/schema';
 import { activeSubWhere, isPremium } from './premium';
@@ -64,12 +64,17 @@ export function bankTokens(step: MissionStep): string[] {
   return out;
 }
 
-/** Крок для клієнта: без позначок правильності; порядок варіантів і слів стабільний для проходження. */
-function publicStep(m: Mission, step: MissionStep, seed: string) {
+/**
+ * Крок для клієнта: без позначок правильності; порядок варіантів і слів стабільний для проходження.
+ * `spare` — у банку є слова, не потрібні жодній правильній фразі (клієнт попереджає «потрібні не всі слова»; скарга 2026-12, spareTiles.ts).
+ */
+export function publicStep(m: Mission, step: MissionStep, seed: string) {
   const rnd = seededRandom(hashSeed(`${seed}:${step.id}`));
   const base = { id: step.id, kind: step.kind, line: step.line ?? null, task: step.task };
   if (step.kind === 'build') {
-    return { ...base, tokens: shuffle(bankTokens(step), rnd) };
+    const bank = bankTokens(step);
+    const spare = hasSpareTiles(bank, acceptedPhrases(step).map((p) => [p]));
+    return { ...base, tokens: shuffle(bank, rnd), ...(spare ? { spare: true } : {}) };
   }
   const order = shuffle(step.options!.map((_, i) => i), rnd);
   return { ...base, options: order.map((i) => ({ id: i, pl: step.options![i].pl ?? null, text: step.options![i].text ?? null })) };
@@ -235,6 +240,38 @@ const WHY_MIXED: I18n = {
 };
 
 /**
+ * Клієнт надсилає фразу текстом (плашки через пробіл). Плашки з кількох слів («hot dog») знаходимо в тексті назад, щоб назвати зайву плашку
+ * цілою, а не по словах.
+ */
+function tilesIn(text: string, bank: readonly string[]): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const multi = bank.map((t) => normalize(t).split(' ')).filter((w) => w.length > 1).sort((a, b) => b.length - a.length);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; ) {
+    const hit = multi.find((w) => w.every((x, k) => i + k < words.length && normalize(words[i + k]) === x));
+    const n = hit?.length ?? 1;
+    out.push(words.slice(i, i + n).join(' '));
+    i += n;
+  }
+  return out;
+}
+
+/** Зайві плашки у відповіді «build»: без них фраза правильна (spareTiles.ts); null, якщо помилка в іншому. */
+export function buildExtras(step: MissionStep, text: string): string[] | null {
+  return spareWords(acceptedPhrases(step).map((p) => [p]), tilesIn(text, bankTokens(step)));
+}
+
+const quote = (ws: string[], open: string, close: string) => ws.map((w) => `${open}${w}${close}`).join(', ');
+function extraWhy(ws: string[]): I18n {
+  const many = ws.length > 1;
+  return {
+    uk: `${many ? 'Зайві слова' : 'Зайве слово'}: ${quote(ws, '«', '»')}. Без ${many ? 'них' : 'нього'} фраза правильна.`,
+    ru: `${many ? 'Лишние слова' : 'Лишнее слово'}: ${quote(ws, '«', '»')}. Без ${many ? 'них' : 'него'} фраза верна.`,
+    en: `${many ? 'Extra words' : 'Extra word'}: ${quote(ws, '“', '”')}. The phrase is right without ${many ? 'them' : 'it'}.`,
+  };
+}
+
+/**
  * Пояснення до неправильної відповіді «build»: за словами відповіді, а не за самим фактом помилки. Пояснення форми («після poproszę —
  * знахідний відмінок») лишається лише тоді, коли вибрано хибну форму (woda замість wodę); якщо форми правильні, а порядок інший або слів бракує,
  * про відмінок не мовимо (скарга власника 2026-11-07: «приложение не должно объяснять ошибку падежом, если падеж использован правильно»).
@@ -242,7 +279,14 @@ const WHY_MIXED: I18n = {
 export function buildWhy(step: MissionStep, text: string): I18n {
   const accepted = acceptedPhrases(step).map((p) => [p]);
   const given = text.split(/\s+/).filter(Boolean);
-  switch (diagnoseOrder(accepted, given)) {
+  const diagnosis = diagnoseOrder(accepted, given);
+  // Зайві плашки називаємо; якщо серед них хибна форма («woda» поруч із «wodę»), пояснення форми лишається поруч.
+  const extras = buildExtras(step, text);
+  if (extras) {
+    const why = extraWhy(extras);
+    return diagnosis === 'trap' ? { uk: `${why.uk} ${step.explain.uk}`, ru: `${why.ru} ${step.explain.ru}`, en: `${why.en} ${step.explain.en}` } : why;
+  }
+  switch (diagnosis) {
     case 'trap': return step.explain;
     case 'order': return WHY_ORDER;
     case 'missing': return WHY_MISSING;

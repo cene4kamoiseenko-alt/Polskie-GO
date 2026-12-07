@@ -14,8 +14,9 @@ import {
 } from './types';
 import { matchText, normalize } from './text';
 import { grammarOptions } from './grammarOptions';
-import { sentenceTiles } from './sentenceTiles';
+import { sentenceTiles, tileWords } from './sentenceTiles';
 import { diagnoseOrder, orderVariants } from './orderVariants';
+import { hasSpareTiles, spareWords } from './spareTiles';
 
 export type AnswerPayload =
   | { optionId: string }
@@ -48,6 +49,14 @@ export function seededRandom(seed: number): () => number {
 
 export type PublicItem = Omit<ExerciseItem, 'data' | 'exerciseId'> & { data: Record<string, unknown> };
 
+/** Верные ответы сборки: эталон, перечисленные автором альтернативы и допустимые порядки из записи (orderVariants.ts) — у польского порядок слов свободный. */
+function orderOptions(d: OrderData): string[][] {
+  return [d.answer, ...(d.alternatives ?? []), ...orderVariants(d.answer).map((v) => [v])];
+}
+
+/** Признак «в задании есть лишние плашки» (spareTiles.ts): клиент предупреждает, что нужны не все слова. Сами лишние плашки клиенту не уходят. */
+const spareFlag = (tiles: readonly string[], accepted: readonly (readonly string[])[]) => (hasSpareTiles(tiles, accepted) ? { spare: true } : {});
+
 /**
  * Готує вправу для клієнта: прибирає правильні відповіді, перемішує варіанти.
  * Перевірка завжди виконується на сервері.
@@ -67,12 +76,15 @@ export function toPublicItem(item: ExerciseItem, rnd: () => number = Math.random
     const forms = t === 'GRAMMAR' ? grammarOptions(item.data as TextData) : null;
     if (forms) return { ...rest, data: { ...d, options: shuffle(forms, rnd) } };
     // Перевод предложения и диктант собираются из слов-плашек (sentenceTiles.ts): поле ввода и ряд польских букв не нужны. Ответ клиент шлёт текстом.
-    if (t === 'SENTENCE_TRANSLATION' || t === 'DICTATION') return { ...rest, data: { ...d, tokens: shuffle(sentenceTiles(item.data as TextData), rnd) } };
+    if (t === 'SENTENCE_TRANSLATION' || t === 'DICTATION') {
+      const tiles = sentenceTiles(item.data as TextData);
+      return { ...rest, data: { ...d, tokens: shuffle(tiles, rnd), ...spareFlag(tiles, (item.data as TextData).accepted.map((a) => [a])) } };
+    }
     return { ...rest, data: d };
   }
   if (ORDER_TYPES.includes(t)) {
     const { answer: _a, alternatives: _alt, ...d } = item.data as OrderData;
-    return { ...rest, data: { ...d, tokens: shuffle(d.tokens, rnd) } };
+    return { ...rest, data: { ...d, tokens: shuffle(d.tokens, rnd), ...spareFlag(d.tokens, orderOptions(item.data as OrderData)) } };
   }
   if (t === 'MATCH_PAIRS') {
     const d = item.data as MatchData;
@@ -141,17 +153,20 @@ export function checkAnswer(item: ExerciseItem, payload: AnswerPayload): CheckRe
       return { correct: !!exact, done: true, correctAnswer: exact ?? d.accepted[0] };
     }
     const { match, best } = matchText(input, d.accepted, { allowTypos: t !== 'GRAMMAR' });
-    return { correct: match !== 'wrong', almost: match === 'diacritics' || match === 'typo', done: true, correctAnswer: best };
+    // Перевод и диктант из плашек: если ответ неверен только из-за лишних плашек, называем их.
+    const extra = match === 'wrong' && (t === 'SENTENCE_TRANSLATION' || t === 'DICTATION') ? spareWords(d.accepted.map((a) => [a]), tileWords(input)) : null;
+    return { correct: match !== 'wrong', almost: match === 'diacritics' || match === 'typo', done: true, correctAnswer: best, ...(extra ? { extraWords: extra } : {}) };
   }
 
   if (ORDER_TYPES.includes(t)) {
     const d = item.data as OrderData;
     const tokens = Array.isArray(p.tokens) ? (p.tokens as unknown[]).map(String) : [];
     const given = normalize(tokens.join(' '));
-    // Верные: эталон, перечисленные автором альтернативы и допустимые порядки из записи (orderVariants.ts) — у польского порядок слов свободный.
-    const options = [d.answer, ...(d.alternatives ?? []), ...orderVariants(d.answer).map((v) => [v])];
+    const options = orderOptions(d);
     const correct = options.some((o) => normalize(o.join(' ')) === given);
-    return { correct, done: true, correctAnswer: d.answer.join(' '), ...(correct ? {} : { diagnosis: diagnoseOrder(options, tokens) }) };
+    if (correct) return { correct, done: true, correctAnswer: d.answer.join(' ') };
+    const extra = spareWords(options, tokens);
+    return { correct, done: true, correctAnswer: d.answer.join(' '), diagnosis: diagnoseOrder(options, tokens), ...(extra ? { extraWords: extra } : {}) };
   }
 
   if (t === 'MATCH_PAIRS') {

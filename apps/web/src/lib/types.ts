@@ -242,6 +242,8 @@ export type MissionStepPublic = {
   task: I18n;
   options?: { id: number; pl: string | null; text: I18n | null }[];
   tokens?: string[];
+  /** В банке есть слова, не нужные ни одной верной фразе: до ответа подсказка «Нужны не все слова». */
+  spare?: boolean;
 };
 export type MissionSummary = {
   slug: string; category: string; tags: string[]; city: string; scene: string; title: I18n; goal: I18n;
