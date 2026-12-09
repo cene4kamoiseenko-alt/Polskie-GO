@@ -328,6 +328,7 @@ const ACTION_RU: Record<string, string> = {
   channel_unlink: 'отвязал Telegram владельца от',
   channel_plan: 'изменил пост',
   channel_own_post: 'написал свой пост',
+  channel_rebuild: 'пересобрал с завтра',
 };
 const ENTITY_RU: Record<string, string> = {
   cities: 'город',
@@ -367,6 +368,7 @@ const OBJECT_CASE: Record<string, string> = {
   'channel_unlink:channel': 'автопостинга',
   'channel_plan:channel': 'в плане канала',
   'channel_own_post:channel': 'в план канала',
+  'channel_rebuild:channel': 'план канала',
 };
 const RESOURCE_NAMES = new Set(['cities', 'routes', 'lessons', 'exercises', 'vocabulary', 'quests', 'questSteps', 'achievements', 'items', 'plans']);
 

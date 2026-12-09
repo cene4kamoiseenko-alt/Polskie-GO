@@ -12,7 +12,7 @@ import { addDays, warsawDay } from '../bot/daily/state';
 import { isQuizScene, QUIZ_SCENES, quizSceneFile, SCENE_LABELS } from '../bot/quiz/scenes';
 import { botImageUrl } from '../bot/catalog';
 import { CHANNEL_SOURCE, contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
-import { ensureChannelPlan, planRows, stockDays, type ChannelRow } from '../channel/plan';
+import { ensureChannelPlan, planRows, rebuildChannelPlan, stockDays, type ChannelRow } from '../channel/plan';
 import { replaceItem } from '../channel/bot';
 import { sendPreview } from '../channel/tick';
 import { CHANNEL_PLAN_DAYS, CHANNEL_SLOTS, createLinkCode, readChannelSettings, slotAt, validTimes, writeChannelSettings, type ChannelSlot } from '../channel/state';
@@ -192,6 +192,12 @@ export async function updateChannelSettings(b: { enabled?: boolean; preview?: st
   // Новое включение — сброс прошлой ошибки Telegram: владелец, скорее всего, уже исправил права бота.
   const reset = b.enabled === true && !cur.enabled ? { botError: null, botErrorAt: null } : {};
   return writeChannelSettings({ ...(b.enabled === undefined ? {} : { enabled: b.enabled }), preview, times, ...reset });
+}
+
+/** Пересобрать план с завтрашнего дня до конца окна в 14 дней (сегодняшние карточки не трогаются). */
+export async function rebuildChannelPlanFromTomorrow(now = new Date()) {
+  const tomorrow = addDays(warsawDay(now), 1);
+  return { from: tomorrow, ...(await rebuildChannelPlan(tomorrow, CHANNEL_PLAN_DAYS - 1)) };
 }
 
 export async function channelLinkCode(now = new Date()) {

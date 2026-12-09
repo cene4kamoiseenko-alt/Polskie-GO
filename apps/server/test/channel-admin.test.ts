@@ -9,6 +9,8 @@ import { adminAuditLogs, channelPosts, userSources } from '../src/db/schema';
 import { addDays, warsawDay } from '../src/bot/daily/state';
 import { handleChannelLink } from '../src/channel/bot';
 import { readChannelSettings } from '../src/channel/state';
+import { CHANNEL_TESTS } from '../src/channel/bank';
+import { TAKEN } from '../src/channel/plan';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram } from './tg-fake';
 
@@ -125,5 +127,42 @@ describe('админка «Канал»', () => {
     expect((await root('PATCH', '/channel/settings', { enabled: true })).status).toBe(200);
     expect(await lastAudit('channel_start')).toBeTruthy();
     expect((await root('PATCH', '/channel/settings', { enabled: false })).status).toBe(200);
+  });
+
+  it('пересборка с завтра: не вышедшие посты — первыми, одобренные и свои остаются, сегодня не меняется', async () => {
+    const today = warsawDay(new Date());
+    const t1 = tomorrow();
+    const t2 = addDays(t1, 1);
+    const t3 = addDays(t1, 2);
+    await root('GET', '/channel');
+    const todayBefore = await db.select().from(channelPosts).where(eq(channelPosts.day, today));
+    // Прошлые дни: два теста A2–B1 не вышли (владелец не нажал), третий не вышел, но позже вышел — его не ставим.
+    const taken = new Set((await db.select({ id: channelPosts.itemId, status: channelPosts.status }).from(channelPosts)).filter((r) => (TAKEN as readonly string[]).includes(r.status)).map((r) => r.id));
+    const [a, b, c] = CHANNEL_TESTS.filter((x) => x.level === 'A2-B1' && !taken.has(x.id)).slice(-3);
+    await db.insert(channelPosts).values([
+      { day: addDays(today, -40), slot: 'test1', itemId: c.id, status: 'missed' },
+      { day: addDays(today, -39), slot: 'test1', itemId: c.id, status: 'published' },
+      { day: addDays(today, -6), slot: 'test1', itemId: a.id, status: 'missed' },
+      { day: addDays(today, -5), slot: 'test1', itemId: b.id, status: 'missed' },
+      { day: addDays(today, -4), slot: 'test1', itemId: a.id, status: 'missed' },
+    ]);
+    const support = await makeAdmin('SUPPORT');
+    expect((await support('POST', '/channel/rebuild')).status).toBe(403);
+    const r = await root('POST', '/channel/rebuild');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ from: t1, returned: 2, empty: 0 });
+    // Завтра test1 одобрен с правкой (тест выше) — остаётся; пропущенный test1 послезавтра заменён первым не вышедшим.
+    expect((await row(t1, 'test1'))!).toMatchObject({ status: 'approved', edit: expect.objectContaining({ question: 'Що означає «kanapa»?' }) });
+    expect((await row(t2, 'post'))!.itemId).toMatch(/^own-/);
+    expect((await row(t2, 'test1'))!).toMatchObject({ itemId: a.id, status: 'planned' });
+    expect((await row(t3, 'test1'))!).toMatchObject({ itemId: b.id, status: 'planned' });
+    expect(await db.select().from(channelPosts).where(eq(channelPosts.day, today))).toEqual(todayBefore);
+    const plan = (await root('GET', '/channel')).body.plan as { itemId: string; status: string }[];
+    expect(plan).toHaveLength(42);
+    expect(plan.some((p) => p.itemId === c.id)).toBe(false);
+    expect(plan.filter((p) => p.status === 'skipped')).toHaveLength(0);
+    const ids = plan.map((p) => p.itemId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect((await lastAudit('channel_rebuild'))?.entityId).toBe(t1);
   });
 });

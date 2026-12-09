@@ -3,7 +3,7 @@
  * запас не кончился; пропущенный, не вышедший и не принятый Telegram возвращаются в запас. Рубрики постов не идут две подряд,
  * картинка не та же, что вчера. Запас кончился — слот остаётся пустым (повторов нет), админка и предпросмотр предупреждают.
  */
-import { and, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { channelPosts } from '../db/schema';
 import { addDays } from '../bot/daily/state';
@@ -30,8 +30,11 @@ export function poolFor(slot: ChannelSlot): ChannelItem[] {
   return CHANNEL_TESTS.filter((t) => t.level === (slot === 'test1' ? 'A2-B1' : 'B2-C1'));
 }
 
-/** Следующий пост для слота: не занятый; у поста — другая рубрика и другая картинка, чем у вчерашнего (если можно). */
-export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, prevPost: ChannelPost | null): ChannelItem | null {
+/**
+ * Следующий пост для слота: не занятый; у поста — другая рубрика и другая картинка, чем у вчерашнего (если можно).
+ * `prefer` — посты, которые ставятся первыми (по возрастанию ранга), например не вышедшие при пересборке плана.
+ */
+export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, prevPost: ChannelPost | null, prefer?: Map<string, number>): ChannelItem | null {
   const free = poolFor(slot).filter((x) => !taken.has(x.id));
   if (!free.length) return null;
   let candidates = free;
@@ -39,6 +42,10 @@ export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, pre
     const both = free.filter((x) => x.kind === 'post' && x.rubric !== prevPost.rubric && x.image !== prevPost.image);
     const rubric = free.filter((x) => x.kind === 'post' && x.rubric !== prevPost.rubric);
     candidates = both.length ? both : rubric.length ? rubric : free;
+  }
+  if (prefer?.size) {
+    const first = candidates.filter((x) => prefer.has(x.id)).sort((a, b) => prefer.get(a.id)! - prefer.get(b.id)!)[0];
+    if (first) return first;
   }
   return candidates.map((x) => ({ x, h: hash(`${day}|${slot}|${x.id}`) })).sort((a, b) => a.h - b.h)[0].x;
 }
@@ -59,7 +66,7 @@ async function takenIds(): Promise<Set<string>> {
 const postById = new Map(CHANNEL_POSTS.map((p) => [p.id, p]));
 
 /** Дописать пустые слоты с `from` на `days` дней. Строки, которые уже есть, не трогает. Возвращает, сколько слотов осталось пустыми. */
-export async function ensureChannelPlan(from: string, days = CHANNEL_PLAN_DAYS): Promise<{ added: number; empty: number }> {
+export async function ensureChannelPlan(from: string, days = CHANNEL_PLAN_DAYS, prefer?: Map<string, number>): Promise<{ added: number; empty: number }> {
   const rows = await planRows(from, days);
   const have = new Set(rows.map((r) => `${r.day}|${r.slot}`));
   const missing: { day: string; slot: ChannelSlot }[] = [];
@@ -73,7 +80,7 @@ export async function ensureChannelPlan(from: string, days = CHANNEL_PLAN_DAYS):
   const add: (typeof channelPosts.$inferInsert)[] = [];
   let empty = 0;
   for (const m of missing) {
-    const item = pickItem(m.slot, m.day, taken, postOfDay.get(addDays(m.day, -1)) ?? null);
+    const item = pickItem(m.slot, m.day, taken, postOfDay.get(addDays(m.day, -1)) ?? null, prefer);
     if (!item) {
       empty++;
       continue;
@@ -85,6 +92,30 @@ export async function ensureChannelPlan(from: string, days = CHANNEL_PLAN_DAYS):
   // D1: до 100 параметров на запрос.
   for (let i = 0; i < add.length; i += 20) await db.insert(channelPosts).values(add.slice(i, i + 20)).onConflictDoNothing();
   return { added: add.length, empty };
+}
+
+/**
+ * Пересобрать план с `from` (просьба владельца 09.12: много постов не вышло, пока он не нажимал кнопки). Ждущие одобрения
+ * (planned) и пропущенные (skipped) строки с этого дня удаляются, слоты заполняются заново; одобренные (правка, свой пост)
+ * и вышедшие остаются на своих местах. Не вышедшие посты (missed) ставятся первыми — от самого давнего.
+ * Дни до `from` (сегодня с уже присланными карточками) не трогаются.
+ */
+export async function rebuildChannelPlan(from: string, days = CHANNEL_PLAN_DAYS): Promise<{ removed: number; added: number; empty: number; returned: number }> {
+  const removed = await db
+    .delete(channelPosts)
+    .where(and(gte(channelPosts.day, from), inArray(channelPosts.status, ['planned', 'skipped'])))
+    .returning({ day: channelPosts.day });
+  const missed = await db
+    .select({ id: channelPosts.itemId, day: sql<string>`min(${channelPosts.day})` })
+    .from(channelPosts)
+    .where(eq(channelPosts.status, 'missed'))
+    .groupBy(channelPosts.itemId);
+  missed.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.id < b.id ? -1 : 1));
+  const prefer = new Map(missed.map((m, i) => [m.id, i]));
+  const res = await ensureChannelPlan(from, days, prefer);
+  const rows = await planRows(from, days);
+  const returned = rows.filter((r) => r.status === 'planned' && prefer.has(r.itemId)).length;
+  return { removed: removed.length, ...res, returned };
 }
 
 /** Сколько дней ещё хватит запаса: по самому бедному слоту (свободные посты, которых нет ни в плане, ни среди вышедших). */

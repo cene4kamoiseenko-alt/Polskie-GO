@@ -319,6 +319,35 @@ function Settings({ o, superadmin, reload }: { o: Overview; superadmin: boolean;
   );
 }
 
+/** Пересобрать план с завтра: ждущие одобрения и пропущенные посты заменяются заново, не вышедшие встают первыми. */
+function Rebuild({ reload }: { reload: () => void }) {
+  const { toast, confirm } = useFeedback();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const ok = await confirm({
+      title: 'Пересобрать план с завтра?',
+      body: 'Посты с завтрашнего дня, которые ждут одобрения или пропущены, заменятся заново. Не вышедшие посты встанут первыми. Одобренные, изменённые и свои посты останутся на своих днях. Сегодняшние посты не изменятся.',
+      confirm: 'Пересобрать',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const r = await api<{ added: number; returned: number; empty: number }>('/channel/rebuild', { method: 'POST' });
+      toast(`План пересобран: ${r.added} постов, из них не вышедших раньше — ${r.returned}${r.empty ? `; пустых слотов — ${r.empty}` : ''}`);
+      reload();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button className="btn-s h-8 py-1 text-xs" disabled={busy} onClick={() => void run()} data-channel-rebuild>
+      Пересобрать с завтра
+    </button>
+  );
+}
+
 export function Channel({ superadmin }: { superadmin: boolean }) {
   const { data: o, error, reload } = useLoad(() => api<Overview>('/channel'), []);
   if (error) return <LoadError error={error} retry={reload} />;
@@ -374,7 +403,7 @@ export function Channel({ superadmin }: { superadmin: boolean }) {
           </Link>
         </div>
       </Card>
-      <Card title="План на 14 дней" subtitle="Так посты выйдут в канале; верный ответ теста отмечен только здесь" data-channel-plan>
+      <Card title="План на 14 дней" subtitle="Так посты выйдут в канале; верный ответ теста отмечен только здесь" actions={superadmin ? <Rebuild reload={reload} /> : undefined} data-channel-plan>
         {days.length === 0 ? (
           <Empty>План пуст: запас кончился.</Empty>
         ) : (

@@ -3,7 +3,7 @@
  * Кожна зміна записується в admin_audit_logs.
  */
 import { emptyIfNoTable, recentErrors } from '../services/error-log';
-import { channelLinkCode, channelOverview, editChannelPost, ownChannelPost, setChannelPostStatus, unlinkChannelOwner, updateChannelSettings } from '../services/channel-admin';
+import { channelLinkCode, channelOverview, editChannelPost, ownChannelPost, rebuildChannelPlanFromTomorrow, setChannelPostStatus, unlinkChannelOwner, updateChannelSettings } from '../services/channel-admin';
 import { CHANNEL_SLOTS, readChannelSettings, TIME_RE } from '../channel/state';
 import { perfSummary } from '../services/perf';
 import { contentReadiness, type ContentReadiness } from '../content/readiness';
@@ -1167,6 +1167,12 @@ a.delete('/channel/link', async (c) => {
   await unlinkChannelOwner();
   await audit(c, 'channel_unlink', 'channel', null, {});
   return c.json({ ok: true });
+});
+a.post('/channel/rebuild', async (c) => {
+  needRole(c, 'SUPERADMIN');
+  const r = await rebuildChannelPlanFromTomorrow();
+  await audit(c, 'channel_rebuild', 'channel', r.from, r);
+  return c.json(r);
 });
 a.patch('/channel/plan/:day/:slot', async (c) => {
   needRole(c, 'SUPERADMIN');
