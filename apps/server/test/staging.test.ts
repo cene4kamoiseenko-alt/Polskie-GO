@@ -101,7 +101,9 @@ describe('конфигурация staging', () => {
   it('npm-команды: каждый wrangler с -c wrangler.staging.jsonc и базой staging, сторож первым; production-команда не тронута', () => {
     expect(checkStagingScripts(pkg)).toEqual([]);
     const prodDb = parseJsonc(prodText).d1_databases[0].database_name;
-    expect(pkg.scripts['deploy:cf']).toBe(`(wrangler d1 time-travel info ${prodDb} --json || true) && wrangler d1 migrations apply ${prodDb} --remote && wrangler deploy && wrangler d1 execute ${prodDb} --remote --file apps/server/seed.sql --yes`);
+    expect(pkg.scripts['deploy:cf']).toBe(
+      `(wrangler d1 time-travel info ${prodDb} --json || true) && wrangler deploy --dry-run --outdir .wrangler/deploy && node scripts/worker-utf8.mjs .wrangler/deploy/worker.js && wrangler d1 migrations apply ${prodDb} --remote && wrangler deploy .wrangler/deploy/worker.js --no-bundle && wrangler d1 execute ${prodDb} --remote --file apps/server/seed.sql --yes`,
+    );
     const broken = (patch: Record<string, string>) => checkStagingScripts({ scripts: { ...pkg.scripts, ...patch } }).join('\n');
     expect(broken({ 'deploy:staging': 'node scripts/staging-guard.mjs && wrangler deploy' })).toContain('без -c wrangler.staging.jsonc');
     expect(broken({ 'deploy:staging': 'node scripts/staging-guard.mjs && wrangler d1 migrations apply polski-go --remote -c wrangler.staging.jsonc' })).toContain('не называет базу');

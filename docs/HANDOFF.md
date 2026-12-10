@@ -158,7 +158,7 @@
 - Ветка: `claude/polski-go-telegram-app-r8helf`. В `main` не пушить. Пуш деплоит (Cloudflare Workers Builds).
 - Текущий HEAD — последний коммит в `git log`. Перед пушем: typecheck, тесты, content-lint.
 - В эту же ветку может писать ещё один участник. Перед пушем `git fetch` и слияние без переписывания истории.
-- Деплой: `npm run deploy:cf` = закладка Time Travel → `d1 migrations apply --remote` → `wrangler deploy` → seed. Миграция упала — код не выкатывается. Версия и последняя миграция — `GET /api/health`. Workers Builds иногда оставляет первый check run в `in_progress` и создаёт второй с итогом — смотреть все check runs коммита.
+- Деплой: `npm run deploy:cf` = закладка Time Travel → сборка `wrangler deploy --dry-run --outdir .wrangler/deploy` → ужатие `scripts/worker-utf8.mjs` (буквы вместо `\uXXXX`: gzip 3177 → 2777 КБ при лимите бесплатного плана 3 МБ; код сверяется через esbuild, расхождение останавливает выкладку до миграций) → `d1 migrations apply --remote` → `wrangler deploy .wrangler/deploy/worker.js --no-bundle` → seed. Предупреждение «`--minify` and `--no-bundle`» ожидаемо: файл уже минифицирован. Миграция упала — код не выкатывается. Версия и последняя миграция — `GET /api/health`. Workers Builds иногда оставляет первый check run в `in_progress` и создаёт второй с итогом — смотреть все check runs коммита.
 - Из этой среды production-адрес, `api.telegram.org` и API Cloudflare закрыты прокси (403): проверять production может только владелец или среда с разрешённой сетью.
 
 ## Карта ТЗ
