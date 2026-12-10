@@ -97,7 +97,7 @@ export async function sendQuizInvites(now: Date, budget: number, out: { complete
       await db.batch([
         db.update(notificationLog).set({ status: 'SENT', method: 'sendMessage', sentAt: now, telegramMessageId: msg?.message_id ?? null, updatedAt: now }).where(eq(notificationLog.id, claimed[0].id)),
         db.update(botQuizPlayers).set({ ignoredPushes: sql`${botQuizPlayers.ignoredPushes} + 1`, updatedAt: now }).where(eq(botQuizPlayers.telegramId, r.telegramId)),
-        markPushed(r.telegramId, now),
+        markPushed(r.telegramId, now, 'invite'),
       ]);
     } catch (e) {
       const status = e instanceof TelegramError && e.code === 403 ? 'BLOCKED' : e instanceof TelegramError && e.ambiguous ? 'UNKNOWN' : 'FAILED';

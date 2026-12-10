@@ -25,6 +25,18 @@ type Insights = {
   selfLevels: { key: string; count: number }[];
   languages: { key: string; count: number }[];
   reminders: { days: { day: string; sent: number; failed: number; blocked: number; skipped: number }[]; enabled: number; telegramUsers: number; quizInvites: number };
+  /** Журнал блокировок бота (bot_blocks, с 10.12): что бот прислал последним перед блокировкой. */
+  blocks?: { total: number; prev: number; afterPush: number; firstDay: number; ignored2: number; inApp: number; byKind: { key: string; count: number }[] };
+};
+
+/** Что бот прислал последним перед блокировкой (bot/cadence.ts → PushKind). */
+const PUSH_KIND: Record<string, string> = {
+  daily: 'вопрос дня',
+  card: 'карточка бота',
+  reminder: 'напоминание о занятии',
+  invite: 'приглашение к быстрому вопросу',
+  campaign: 'рассылка из админки',
+  none: 'бот сам не писал',
 };
 
 /** Понятное название источника: метка /start из рекламы, приглашение, гость. */
@@ -279,6 +291,40 @@ export default function Dashboard({ analytics = true }: { analytics?: boolean })
               </p>
             </div>
           </Card>
+
+          {i.blocks && (
+            <Card
+              title="Почему блокируют бота"
+              subtitle="журнал с 10.12: что бот прислал последним перед блокировкой и как давно"
+              data-blocks-card
+            >
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]">
+                <Bars
+                  items={i.blocks.byKind.map((x) => ({ key: x.key, label: PUSH_KIND[x.key] ?? x.key, value: x.count, color: '#ff5d73' }))}
+                  empty="За период никто не заблокировал бота"
+                />
+                <dl className="grid content-start gap-3 text-sm">
+                  {(
+                    [
+                      ['Заблокировали за период', i.blocks.total, `прошлый период: ${fmt(i.blocks.prev)}`],
+                      ['В первые сутки после сообщения бота', i.blocks.afterPush, 'похоже, раздражает само сообщение'],
+                      ['В первые сутки после «Старт»', i.blocks.firstDay, 'не поняли, зачем бот'],
+                      ['Перед этим молчали на 2+ сообщения', i.blocks.ignored2, 'бот уже пишет им реже'],
+                      ['Открывали приложение', i.blocks.inApp, ''],
+                    ] as [string, number, string][]
+                  ).map(([k, v, hint]) => (
+                    <div key={k} className="border-b border-line pb-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <dt className="text-slate-500">{k}</dt>
+                        <dd className="font-bold text-[#ff9aa8]">{fmt(v)}</dd>
+                      </div>
+                      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 

@@ -8,7 +8,8 @@
  *  • blocked — заблокировал бота (bot_contacts.blocked_at; снимается, когда снова пишет боту);
  *  • no_chat — Telegram отказал «нет чата с ботом», и с тех пор человек боту не писал и не разрешал писать в приложении (bot_write_access);
  *  • paused — 3 вопроса подряд без ответа, и с последней отправки человек не писал боту и не открывал приложение;
- *  • resting — бот уже писал ему меньше 3 дней назад (вопрос, карточка, напоминание, приглашение; `bot/cadence.ts`, владелец 10.12).
+ *  • resting — бот уже писал ему недавно: меньше 3 дней назад, а кто не откликается — меньше недели, 2 недель или месяца
+ *    (вопрос, карточка, напоминание, приглашение, рассылка; лестница тишины `bot/cadence.ts`, владелец 10.12).
  * Напоминания в приложении («уведомления») на вопрос дня не влияют: владелец решил «всем».
  */
 import { sql } from 'drizzle-orm';
@@ -35,8 +36,9 @@ export type DailyPerson = {
   pushEnabled: boolean | null;
   ignored: number;
   lastSentAt: Date | null;
-  /** Последнее сообщение бота без просьбы человека (bot/cadence.ts). */
+  /** Последнее сообщение бота без просьбы человека и сколько их подряд без отклика (bot/cadence.ts). */
   lastPushAt: Date | null;
+  pushIgnored: number;
   noChatAt: Date | null;
   languageLevel: string | null;
   placementLevel: string | null;
@@ -67,7 +69,7 @@ export function dailyEligibility(p: DailyPerson, now: Date | null = new Date()):
   // «Нет чата с ботом» снимается, когда человек написал боту или Telegram сообщил при входе, что писать ему можно.
   if (p.noChatAt && Math.max(ms(p.contactSeenAt), ms(p.writeAllowedAt)) <= ms(p.noChatAt)) return 'no_chat';
   if (p.ignored >= DAILY_IGNORED_MAX && p.lastSentAt && Math.max(ms(p.contactSeenAt), ms(p.appSeenAt)) <= ms(p.lastSentAt)) return 'paused';
-  if (now && pushResting(p.lastPushAt, now)) return 'resting';
+  if (now && pushResting(p.lastPushAt, now, p.pushIgnored, new Date(Math.max(ms(p.contactSeenAt), ms(p.appSeenAt))))) return 'resting';
   return 'ok';
 }
 
@@ -103,6 +105,7 @@ const toPerson = (r: Raw): DailyPerson => ({
   ignored: Number(r.ignored ?? 0),
   lastSentAt: date(r.last_sent_at),
   lastPushAt: date(r.last_push_at),
+  pushIgnored: Number(r.push_ignored ?? 0),
   noChatAt: date(r.no_chat_at),
   languageLevel: (r.language_level as string | null) ?? null,
   placementLevel: (r.placement_level as string | null) ?? null,
@@ -133,7 +136,7 @@ function selectPeople(after: number, limit: number) {
     SELECT ids.telegram_id AS telegram_id, u.id AS user_id, u.is_banned AS banned, u.last_seen_at AS app_seen_at, w.allowed_at AS write_allowed_at, u.first_name AS u_first, u.username AS u_username,
       s.ui_language AS ui_language, s.timezone AS timezone,
       c.language_code AS contact_lang, c.blocked_at AS blocked_at, c.last_seen_at AS contact_seen_at, c.first_seen_at AS contact_first_seen_at, c.first_name AS c_first, c.username AS c_username,
-      q.push_enabled AS push_enabled, d.ignored AS ignored, d.last_sent_at AS last_sent_at, d.last_push_at AS last_push_at, d.no_chat_at AS no_chat_at,
+      q.push_enabled AS push_enabled, d.ignored AS ignored, d.last_sent_at AS last_sent_at, d.last_push_at AS last_push_at, d.push_ignored AS push_ignored, d.no_chat_at AS no_chat_at,
       p.language_level AS language_level, p.study_level AS study_level, p.streak_current AS streak_current, p.last_active_day AS last_active_day,
       pr.placement_level AS placement_level, pr.self_level AS self_level,
       u.created_at AS created_at, p.lessons_completed AS lessons_completed, e.opted_out_at AS card_opted_out_at

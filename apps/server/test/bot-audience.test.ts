@@ -6,7 +6,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db';
-import { botContacts, users } from '../src/db/schema';
+import { botBlocks, botContacts, users } from '../src/db/schema';
+import { markPushed } from '../src/bot/cadence';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram } from './tg-fake';
 
@@ -92,6 +93,33 @@ describe('аудитория бота: запись из webhook', () => {
     const res = await request('POST', '/telegram/webhook', { update_id: ++upd, message: { message_id: 1, chat: { id: stranger.id, type: 'private' }, from: stranger, text: '/start' } }, { 'x-telegram-bot-api-secret-token': 'wrong' });
     expect(res.status).toBe(401);
     expect(await contact(stranger.id)).toBeUndefined();
+  });
+});
+
+describe('журнал блокировок (почему блокируют бота, 10.12)', () => {
+  it('блокировка пишет снимок: что бот прислал последним, сколько без отклика; повтор события — без второй строки; «Обзор» считает', async () => {
+    const f = person();
+    await say(f, '/start');
+    // Две отправки без отклика: вопрос дня, потом карточка (отклик — после «Старт», он раньше обеих).
+    const t0 = Date.now() + 1000;
+    await markPushed(f.id, new Date(t0), 'daily');
+    await markPushed(f.id, new Date(t0 + 1000), 'card');
+    await member(f, 'kicked');
+    await member(f, 'kicked');
+    const rows = await db.select().from(botBlocks).where(eq(botBlocks.telegramId, f.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ lastPushKind: 'card', pushIgnored: 2, inApp: false });
+    expect(rows[0].lastPushAt?.getTime()).toBe(t0 + 1000);
+    // Без сообщений от бота: блок сразу после «Старт».
+    const g = person();
+    await say(g, '/start');
+    await member(g, 'kicked');
+    const r = (await (await admin())('/insights?days=7')).body;
+    expect(r.blocks.total).toBeGreaterThanOrEqual(2);
+    expect(r.blocks.firstDay).toBeGreaterThanOrEqual(2);
+    const kinds = Object.fromEntries((r.blocks.byKind as { key: string; count: number }[]).map((x) => [x.key, x.count]));
+    expect(kinds.card).toBeGreaterThanOrEqual(1);
+    expect(kinds.none).toBeGreaterThanOrEqual(1);
   });
 });
 

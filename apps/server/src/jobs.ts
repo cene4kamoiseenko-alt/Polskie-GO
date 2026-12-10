@@ -97,7 +97,7 @@ async function deliver(t: Target, now: Date, stats: { calls: number }): Promise<
         .update(notificationLog)
         .set({ status: 'SENT', method: sent.method, telegramMessageId: sent.messageId, sentAt: now, leaseUntil: null, nextAttemptAt: null, error: sent.photoError ? `photo: ${sent.photoError}`.slice(0, 200) : null, updatedAt: now })
         .where(and(eq(notificationLog.id, t.logId), eq(notificationLog.status, 'PENDING'))),
-      markPushed(t.telegramId, now),
+      markPushed(t.telegramId, now, 'reminder'),
     ]);
     return true;
   } catch (e) {
@@ -296,6 +296,8 @@ export async function sendCampaignChunk(budget = SEND_BUDGET) {
     try {
       await botApi('sendMessage', { chat_id: u.telegramId, text, reply_markup: campaignMarkup() });
       sent++;
+      // Рассылка — тоже сообщение без просьбы: вопрос дня, карточки и напоминания после неё подождут (bot/cadence.ts).
+      await markPushed(u.telegramId, new Date(), 'campaign').catch(() => undefined);
     } catch {
       /* користувач міг заблокувати бота */
     }

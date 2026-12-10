@@ -132,7 +132,7 @@ export async function sendCard(p: DailyPerson, msg: Exclude<DailyMessage, { kind
   const view = cardView(data, lang, cardSeed(p.telegramId, day));
   try {
     await sendWithPhoto(p.telegramId, view.text, view.keyboard, view.image, stats);
-    await db.batch([db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where), markPushed(p.telegramId, now)]);
+    await db.batch([db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where), markPushed(p.telegramId, now, 'card')]);
     return 'sent';
   } catch (e) {
     const status = failStatus(e);

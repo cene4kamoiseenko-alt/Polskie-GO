@@ -56,7 +56,7 @@ const NOT_SENT: Record<NotSentReason, [string, Tone]> = {
   blocked: ['заблокировал бота', 'red'],
   no_chat: ['нет чата с ботом', 'gold'],
   paused: ['пауза: 3 без ответа', 'gold'],
-  resting: ['отдыхает: раз в 3 дня', 'gray'],
+  resting: ['отдыхает от бота', 'gray'],
   banned: ['заблокирован админом', 'red'],
 };
 const TEMPLATE: Record<string, string> = { lesson: '«пора на урок»', streak: '«не потеряй серию»', return: '«давно не виделись»', quiz: 'быстрый вопрос' };
@@ -264,7 +264,7 @@ function Header({ o, bank, superadmin, reload }: { o: Overview; bank: BankQ[] | 
                 выключена
               </Badge>
             )}
-            <span className="text-sm text-slate-600">каждый день в {o.state.sendAt} по Варшаве; каждому — раз в 3 дня</span>
+            <span className="text-sm text-slate-600">каждый день в {o.state.sendAt} по Варшаве; каждому — раз в 3 дня, молчащим — реже</span>
           </div>
           <p className="text-sm text-slate-700">
             Получат <b className="text-night">{fmt(a.total)}</b> чел. ({LEVELS.map((l) => `${l} ${fmt(a.byLevel[l] ?? 0)}`).join(' · ')}), отправка {est}.

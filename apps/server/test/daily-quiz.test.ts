@@ -18,6 +18,7 @@ import { botQuizRounds, notificationLog } from '../src/db/schema';
 import { pickQuestion } from '../src/bot/quiz/engine';
 import { runScheduled, sendReminders } from '../src/jobs';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
+import { pushGapDays, pushResting } from '../src/bot/cadence';
 
 const ORIGIN = 'https://polski.example';
 
@@ -204,7 +205,7 @@ async function appPlayer(placement: 'A1' | 'A2' | 'B1' | null = null) {
 
 const person = (p: Partial<DailyPerson>): DailyPerson => ({
   telegramId: 1, userId: null, banned: false, uiLanguage: null, contactLang: 'uk', blockedAt: null, contactSeenAt: longAgo, appSeenAt: null, writeAllowedAt: null,
-  pushEnabled: null, ignored: 0, lastSentAt: null, lastPushAt: null, noChatAt: null, contactFirstSeenAt: null, languageLevel: null, placementLevel: null, selfLevel: null, studyLevel: null,
+  pushEnabled: null, ignored: 0, lastSentAt: null, lastPushAt: null, pushIgnored: 0, noChatAt: null, contactFirstSeenAt: null, languageLevel: null, placementLevel: null, selfLevel: null, studyLevel: null,
   streakCurrent: null, lastActiveDay: null, timezone: null, firstName: '', username: null, createdAt: null, lessonsCompleted: 0, cardOptedOutAt: null, ...p,
 });
 
@@ -456,15 +457,15 @@ describe('отправка', () => {
   it('три вопроса подряд без ответа — пауза; после сообщения боту вопрос снова приходит', async () => {
     const silent = await botOnly();
     const calls = fakeTelegram();
-    // Вопрос приходит раз в 3 дня (bot/cadence.ts): 11, 14, 17 — три без ответа, 20-го — пауза.
-    for (const day of ['2027-01-11', '2027-01-12', '2027-01-14', '2027-01-17', '2027-01-20']) {
+    // Раз в 3 дня, а после двух без отклика — раз в неделю (лестница bot/cadence.ts): 11, 14, 21 — три без ответа, 28-го — пауза.
+    for (const day of ['2027-01-11', '2027-01-12', '2027-01-14', '2027-01-17', '2027-01-21', '2027-01-28']) {
       await launch(day);
       await runDay(day);
     }
     expect(toChats(calls, [silent])).toHaveLength(3);
-    await db.update(botContacts).set({ lastSeenAt: at('2027-01-20', '20:00') }).where(eq(botContacts.telegramId, silent));
-    await launch('2027-01-21');
-    await runDay('2027-01-21');
+    await db.update(botContacts).set({ lastSeenAt: at('2027-01-28', '20:00') }).where(eq(botContacts.telegramId, silent));
+    await launch('2027-01-29');
+    await runDay('2027-01-29');
     expect(toChats(calls, [silent])).toHaveLength(4);
     await writeDailyState({ enabled: false });
   });
@@ -702,7 +703,11 @@ describe('бот пишет сам не чаще раза в 3 дня (bot/caden
       await runScheduled(new Date(`${day}T12:00:00Z`)); // 13:00 по Варшаве — час приглашения к /quiz
       if (i < 3) await runDay(day); // 18:00 — вопрос дня
       await sendReminders(new Date(`${day}T18:05:00Z`)); // 19:05 — час напоминания
-      if (toChats(calls, [u.telegramId]).length > before) got.push(day);
+      if (toChats(calls, [u.telegramId]).length > before) {
+        got.push(day);
+        // Человек откликается — открывает приложение вечером: бот остаётся на «раз в 3 дня» (без отклика — реже, тест ниже).
+        await db.update(users).set({ lastSeenAt: new Date(`${day}T20:00:00Z`) }).where(eq(users.id, u.user.id));
+      }
       expect(toChats(calls, [u.telegramId]).length - before, day).toBeLessThanOrEqual(1);
     }
     expect(got).toEqual(['2027-03-01', '2027-03-04', '2027-03-07']);
@@ -710,5 +715,34 @@ describe('бот пишет сам не чаще раза в 3 дня (bot/caden
     const me = people.find((p) => p.telegramId === u.telegramId)!;
     expect(dailyEligibility(me, new Date('2027-03-08T12:00:00Z'))).toBe('resting');
     expect(dailyEligibility(me, new Date('2027-03-10T12:00:00Z'))).toBe('ok');
+  });
+
+  it('лестница тишины: без отклика — раз в 3 дня, неделю, 2 недели, месяц; отклик возвращает к 3 дням', async () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 20].map(pushGapDays)).toEqual([3, 3, 7, 7, 14, 14, 30, 30]);
+    const pushed = new Date('2027-04-01T10:00:00Z');
+    expect(pushResting(pushed, new Date('2027-04-07T10:00:00Z'), 2)).toBe(true);
+    expect(pushResting(pushed, new Date('2027-04-08T10:00:00Z'), 2)).toBe(false);
+    // Открыл приложение после сообщения — снова обычная пауза в 3 дня.
+    expect(pushResting(pushed, new Date('2027-04-04T10:00:00Z'), 5, new Date('2027-04-02T10:00:00Z'))).toBe(false);
+    expect(pushResting(pushed, new Date('2027-04-04T10:00:00Z'), 5)).toBe(true);
+  });
+
+  it('напоминания тому, кто не откликается: 1, 4, 11, 18, 32, 46-й день; открыл приложение — через 3 дня снова', async () => {
+    await writeDailyState({ enabled: false });
+    const u = await login();
+    await db.update(users).set({ lastSeenAt: new Date('2027-05-01T00:00:00Z') }).where(eq(users.id, u.user.id));
+    await db.update(userSettings).set({ notificationsEnabled: true, reminderHour: 19, timezone: 'Europe/Warsaw' }).where(eq(userSettings.userId, u.user.id));
+    const calls = fakeTelegram();
+    const start = Date.parse('2027-05-01T17:05:00Z'); // 19:05 по Варшаве
+    const got: number[] = [];
+    for (let d = 1; d <= 50; d++) {
+      const before = toChats(calls, [u.telegramId]).length;
+      await sendReminders(new Date(start + (d - 1) * 86400_000));
+      if (toChats(calls, [u.telegramId]).length > before) got.push(d);
+      if (d === 47) await db.update(users).set({ lastSeenAt: new Date(start + (d - 1) * 86400_000) }).where(eq(users.id, u.user.id));
+    }
+    expect(got).toEqual([1, 4, 11, 18, 32, 46, 49]);
+    const row = (await db.select().from(dailyQuizPeople).where(eq(dailyQuizPeople.telegramId, u.telegramId)))[0];
+    expect(row).toMatchObject({ pushIgnored: 1, lastPushKind: 'reminder' });
   });
 });

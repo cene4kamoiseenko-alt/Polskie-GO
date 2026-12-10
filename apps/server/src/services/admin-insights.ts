@@ -172,6 +172,40 @@ export async function adminInsights(now: Date, days: number) {
     selfLevels: dist(selfLevels),
     languages: dist(languages),
     reminders: { days: reminderDays, enabled: num(enabled[0]?.n), telegramUsers: num(enabled[0]?.telegram), quizInvites: num(quiz[0]?.n) },
+    blocks: await blockReport(since, prevSince),
+  };
+}
+
+const HOUR_MS = 3600_000;
+
+/**
+ * «Почему блокируют бота» (10.12): журнал bot_blocks за период. Что бот прислал последним перед блокировкой, сколько из
+ * блокировок — в первые сутки после сообщения бота и в первые сутки знакомства с ботом, сколько человек перед этим уже не
+ * откликались на 2 сообщения и больше, сколько из них открывали приложение. Только агрегаты.
+ */
+export async function blockReport(since: number, prevSince: number) {
+  const [totals, kinds] = await Promise.all([
+    db.all<{ total: Num; prev: Num; afterPush: Num; firstDay: Num; ignored2: Num; inApp: Num }>(sql`
+      SELECT
+        SUM(CASE WHEN blocked_at >= ${since} THEN 1 ELSE 0 END) AS total,
+        SUM(CASE WHEN blocked_at < ${since} THEN 1 ELSE 0 END) AS prev,
+        SUM(CASE WHEN blocked_at >= ${since} AND last_push_at IS NOT NULL AND blocked_at - last_push_at <= ${24 * HOUR_MS} THEN 1 ELSE 0 END) AS afterPush,
+        SUM(CASE WHEN blocked_at >= ${since} AND bot_since IS NOT NULL AND blocked_at - bot_since <= ${24 * HOUR_MS} THEN 1 ELSE 0 END) AS firstDay,
+        SUM(CASE WHEN blocked_at >= ${since} AND push_ignored >= 2 THEN 1 ELSE 0 END) AS ignored2,
+        SUM(CASE WHEN blocked_at >= ${since} AND in_app THEN 1 ELSE 0 END) AS inApp
+      FROM bot_blocks WHERE blocked_at >= ${prevSince}`),
+    db.all<{ k: string; n: Num }>(sql`
+      SELECT COALESCE(last_push_kind, 'none') AS k, COUNT(*) AS n FROM bot_blocks WHERE blocked_at >= ${since} GROUP BY 1 ORDER BY 2 DESC`),
+  ]);
+  const t = totals[0];
+  return {
+    total: num(t?.total),
+    prev: num(t?.prev),
+    afterPush: num(t?.afterPush),
+    firstDay: num(t?.firstDay),
+    ignored2: num(t?.ignored2),
+    inApp: num(t?.inApp),
+    byKind: kinds.map((r) => ({ key: r.k, count: num(r.n) })),
   };
 }
 

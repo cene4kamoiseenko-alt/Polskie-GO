@@ -1237,8 +1237,34 @@ export const dailyQuizPeople = sqliteTable('daily_quiz_people', {
    * вопросу (решение владельца 10.12: не чаще раза в 3 дня, `bot/cadence.ts`).
    */
   lastPushAt: ts('last_push_at'),
+  /** Сообщений бота подряд без отклика (включая последнее): лестница тишины `bot/cadence.ts` (10.12). */
+  pushIgnored: integer('push_ignored').notNull().default(0),
+  /** Что пришло последним: daily, card, reminder, invite, campaign (журнал блокировок bot_blocks). */
+  lastPushKind: text('last_push_kind'),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Журнал блокировок бота (10.12, «почему блокируют бота»): событие my_chat_member «kicked» — строка со снимком того, что бот
+ * прислал последним и сколько сообщений подряд человек не откликался. Админка «Обзор» → «Почему блокируют бота».
+ */
+export const botBlocks = sqliteTable(
+  'bot_blocks',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    telegramId: integer('telegram_id').notNull(),
+    blockedAt: ts('blocked_at').notNull(),
+    /** Последнее сообщение бота без просьбы человека; null — бот сам ему ещё не писал. */
+    lastPushKind: text('last_push_kind'),
+    lastPushAt: ts('last_push_at'),
+    pushIgnored: integer('push_ignored').notNull().default(0),
+    /** Открывал ли приложение (есть аккаунт). */
+    inApp: bool('in_app').notNull().default(false),
+    /** Когда впервые написал боту (bot_contacts.first_seen_at): блок через минуту после «Старт» и через месяц — разные истории. */
+    botSince: ts('bot_since'),
+  },
+  (t) => [index('bot_blocks_blocked_at_idx').on(t.blockedAt)],
+);
 
 // ───────────────────────── Вовлечённость: карточки бота (2026-11-24) ─────────────────────────
 // docs/specs/2026-11-24-engagement-design.md: карточка (новичок, возвращение, миссия недели) приходит в слот вопроса дня

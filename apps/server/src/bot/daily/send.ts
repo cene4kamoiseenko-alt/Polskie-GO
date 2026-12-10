@@ -13,7 +13,7 @@
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { addDays, dayDiff, dayKey, effectiveStreak, shuffle, type UiLang } from '@polski-go/shared';
 import { db } from '../../db';
-import { botQuizRounds, dailyQuizPeople, dailyQuizSends, newId } from '../../db/schema';
+import { botQuizRounds, dailyQuizSends, newId } from '../../db/schema';
 import { badRequest } from '../../lib/errors';
 import { TelegramError } from '../../lib/telegram';
 import { loadCardHistory, messageFor, sendCard } from '../engage/send';
@@ -21,6 +21,7 @@ import type { CardHistory } from '../engage/pick';
 import { readEngageState } from '../engage/state';
 import { failStatus, noteDeliveryFailure } from './delivery';
 import { sendWithPhoto } from '../quiz/engine';
+import { markPushed } from '../cadence';
 import { QUESTION_BY_ID } from '../quiz/questions';
 import { isQuizScene, quizSceneFile, type QuizScene } from '../quiz/scenes';
 import { dailyEligibility, personLang, personLevel, scanPeople, type DailyPerson } from './audience';
@@ -96,10 +97,7 @@ async function sendTo(p: DailyPerson, row: PlanRow, day: string, now: Date, stat
     await db.batch([
       db.update(botQuizRounds).set({ messageId: sent.messageId, hasPhoto: sent.photo }).where(eq(botQuizRounds.id, roundId)),
       db.update(dailyQuizSends).set({ status: 'SENT', roundId, sentAt: now, leaseUntil: null }).where(where),
-      db
-        .insert(dailyQuizPeople)
-        .values({ telegramId: p.telegramId, ignored, lastSentAt: now, lastPushAt: now })
-        .onConflictDoUpdate({ target: dailyQuizPeople.telegramId, set: { ignored, lastSentAt: now, lastPushAt: now, updatedAt: now } }),
+      markPushed(p.telegramId, now, 'daily', { ignored, lastSentAt: now }),
     ]);
     return 'sent';
   } catch (e) {

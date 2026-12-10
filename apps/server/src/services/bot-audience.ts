@@ -42,9 +42,23 @@ export async function recordWriteAccess(telegramId: number, now = new Date()) {
     .onConflictDoUpdate({ target: botWriteAccess.telegramId, set: { allowedAt: now }, setWhere: sql`${botWriteAccess.allowedAt} < ${now.getTime() - 6 * 3600_000}` });
 }
 
-/** my_chat_member в личном чате: kicked — бот заблокирован, member — снова доступен. */
+/**
+ * my_chat_member в личном чате: kicked — бот заблокирован, member — снова доступен. Новая блокировка (а не повтор события)
+ * попадает в журнал bot_blocks со снимком: что бот прислал последним, сколько сообщений подряд без отклика, был ли в приложении.
+ */
 export async function recordBotBlocked(from: TgFrom, blocked: boolean, now = new Date()) {
   if (from.is_bot || !Number.isSafeInteger(from.id)) return;
+  const id = from.id;
+  if (blocked) {
+    await db.run(sql`
+      INSERT INTO bot_blocks (telegram_id, blocked_at, last_push_kind, last_push_at, push_ignored, in_app, bot_since)
+      SELECT ${id}, ${now.getTime()}, d.last_push_kind, d.last_push_at, coalesce(d.push_ignored, 0),
+        EXISTS (SELECT 1 FROM users WHERE telegram_id = ${id}),
+        coalesce((SELECT first_seen_at FROM bot_contacts WHERE telegram_id = ${id}), ${now.getTime()})
+      FROM (SELECT 1) one
+      LEFT JOIN daily_quiz_people d ON d.telegram_id = ${id}
+      WHERE NOT EXISTS (SELECT 1 FROM bot_contacts WHERE telegram_id = ${id} AND blocked_at IS NOT NULL)`);
+  }
   await db
     .insert(botContacts)
     .values({

@@ -81,6 +81,8 @@ const ru: LangCopy = {
       '🏆 Зарабатывай XP, собирай достижения и новые костюмы.',
       '☕ Учись говорить в кафе, магазинах и повседневной жизни.',
       '',
+      '🔕 Сам пишу редко — не чаще раза в три дня, и только по делу.',
+      '',
       'Gotowy? No to jedziemy! 🚀',
     ),
     buttons: [
@@ -330,6 +332,8 @@ const uk: LangCopy = {
       '🏆 Заробляй XP, збирай досягнення та нові костюми.',
       '☕ Вчись говорити в кафе, крамницях і повсякденному житті.',
       '',
+      '🔕 Сам пишу рідко — не частіше ніж раз на три дні, і тільки у справі.',
+      '',
       'Gotowy? No to jedziemy! 🚀',
     ),
     buttons: [
@@ -578,6 +582,8 @@ const en: LangCopy = {
       '🎧 Practise your pronunciation and listen to real Polish.',
       '🏆 Earn XP, collect achievements and new outfits.',
       '☕ Learn to speak in cafés, shops and everyday life.',
+      '',
+      '🔕 I rarely write first — once every three days at most, and only when it matters.',
       '',
       'Gotowy? No to jedziemy! 🚀',
     ),
