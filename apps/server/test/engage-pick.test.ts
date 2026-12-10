@@ -1,5 +1,5 @@
 /**
- * Правило «одно сообщение бота в день» (docs/specs/2026-11-24-engagement-design.md, раздел 1): по старшинству
+ * Правило «одно сообщение бота в день отправки» (docs/specs/2026-11-24-engagement-design.md, раздел 1; с 10.12 — раз в 3 дня): по старшинству
  * возвращение → новичок → миссия недели → вопрос дня; карточки не идут тем, кто сегодня был в приложении, кто их выключил,
  * и пока владелец не включил их в админке.
  */
@@ -37,20 +37,29 @@ describe('одно сообщение бота в день', () => {
     expect(pick({ ...away, seenToday: true })).toEqual({ kind: 'quiz' });
   });
 
-  it('возвращение на 7-й и 14-й день без занятий', () => {
+  // С 10.12 бот пишет раз в 3 дня (bot/cadence.ts): карточка — в первый день отправки после отметки, по одной на отметку.
+  it('возвращение: по карточке на отметку 3 и 7 дней без занятий, в первый день отправки после неё', () => {
     expect(pick({ lastActiveDay: '2026-11-28' })).toEqual({ kind: 'comeback' });
     expect(pick({ lastActiveDay: '2026-11-21' })).toEqual({ kind: 'comeback' });
-    expect(pick({ lastActiveDay: '2026-11-27' })).toEqual({ kind: 'quiz' });
-    expect(pick({ lastActiveDay: '2026-11-29' })).toEqual({ kind: 'quiz' });
+    // 7 дней без занятий: за отметку 3 карточка была, за 7 — ещё нет; были обе — вопрос.
+    expect(pick({ lastActiveDay: '2026-11-28', history: [{ kind: 'comeback', day: '2026-12-01', opened: false }] })).toEqual({ kind: 'comeback' });
+    expect(pick({ lastActiveDay: '2026-11-28', history: [{ kind: 'comeback', day: '2026-12-01', opened: false }, { kind: 'comeback', day: '2026-12-04', opened: false }] })).toEqual({ kind: 'quiz' });
+    // 6 дней: отметка 3 уже обслужена, до 7 ещё день — вопрос; 2 дня — рано.
+    expect(pick({ lastActiveDay: '2026-11-29', history: [{ kind: 'comeback', day: '2026-12-02', opened: false }] })).toEqual({ kind: 'quiz' });
+    expect(pick({ lastActiveDay: '2026-12-03' })).toEqual({ kind: 'quiz' });
+    // Карточки прошлой паузы (до последнего занятия) не считаются.
+    expect(pick({ lastActiveDay: '2026-12-02', history: [{ kind: 'comeback', day: '2026-11-20', opened: true }] })).toEqual({ kind: 'comeback' });
   });
 
   // Владелец 2026-11-25: «нужно, чтобы люди, которые не заходят в игру, зашли» — новичку 1-й, 3-й, 7-й день, дальше раз в неделю, всего 3.
-  it('новичок (урок не пройден): 1-й, 3-й, 7-й день, потом раз в неделю; не больше трёх карточек', () => {
+  it('новичок (урок не пройден): отметки 1, 3, 7 дней, потом раз в неделю; не больше трёх карточек', () => {
     const fresh = { lessonsCompleted: 0, lastActiveDay: null };
+    const card = (day: string): CardHistory => ({ kind: 'newcomer', day, opened: false });
     expect(pick({ ...fresh, registeredDay: '2026-12-04' })).toEqual({ kind: 'newcomer' });
-    expect(pick({ ...fresh, registeredDay: '2026-12-02' })).toEqual({ kind: 'newcomer' });
-    expect(pick({ ...fresh, registeredDay: '2026-11-28' })).toEqual({ kind: 'newcomer' });
-    expect(pick({ ...fresh, registeredDay: '2026-12-03' })).toEqual({ kind: 'quiz' });
+    expect(pick({ ...fresh, registeredDay: '2026-12-03', history: [card('2026-12-04')] })).toEqual({ kind: 'quiz' });
+    expect(pick({ ...fresh, registeredDay: '2026-12-02', history: [card('2026-12-03')] })).toEqual({ kind: 'newcomer' });
+    expect(pick({ ...fresh, registeredDay: '2026-11-28', history: [card('2026-11-29'), card('2026-12-02')] })).toEqual({ kind: 'newcomer' });
+    expect(pick({ ...fresh, registeredDay: '2026-11-30', history: [card('2026-12-01'), card('2026-12-04')] })).toEqual({ kind: 'quiz' });
     expect(pick({ ...fresh, registeredDay: '2026-12-05' })).toEqual({ kind: 'quiz' });
     // Зарегистрировался давно и карточек не было — карточка; последняя была 3 дня назад — нет; 7 дней назад — да.
     expect(pick({ ...fresh, registeredDay: '2026-11-01' })).toEqual({ kind: 'newcomer' });
@@ -64,12 +73,13 @@ describe('одно сообщение бота в день', () => {
     expect(pick({ ...fresh, registeredDay: '2026-11-01', history: three })).toEqual({ kind: 'quiz' });
   });
 
-  it('нажал «Старт» в боте, в игру не заходил: 1-й, 3-й, 7-й день после «Старта», потом раз в неделю; не больше трёх', () => {
+  it('нажал «Старт» в боте, в игру не заходил: отметки 1, 3, 7 дней после «Старта», потом раз в неделю; не больше трёх', () => {
     const botOnly = { hasUser: false, lessonsCompleted: 0, lastActiveDay: null, registeredDay: null };
+    const card = (day: string): CardHistory => ({ kind: 'start', day, opened: false });
     expect(pick({ ...botOnly, contactDay: '2026-12-04' })).toEqual({ kind: 'start' });
-    expect(pick({ ...botOnly, contactDay: '2026-12-02' })).toEqual({ kind: 'start' });
-    expect(pick({ ...botOnly, contactDay: '2026-11-28' })).toEqual({ kind: 'start' });
-    expect(pick({ ...botOnly, contactDay: '2026-12-03' })).toEqual({ kind: 'quiz' });
+    expect(pick({ ...botOnly, contactDay: '2026-12-01', history: [card('2026-12-02')] })).toEqual({ kind: 'start' });
+    expect(pick({ ...botOnly, contactDay: '2026-11-28', history: [card('2026-11-29'), card('2026-12-02')] })).toEqual({ kind: 'start' });
+    expect(pick({ ...botOnly, contactDay: '2026-12-03', history: [card('2026-12-04')] })).toEqual({ kind: 'quiz' });
     expect(pick({ ...botOnly, contactDay: '2026-12-05' })).toEqual({ kind: 'quiz' });
     // Нажал давно: карточка раз в неделю, всего три.
     expect(pick({ ...botOnly, contactDay: '2026-10-01' })).toEqual({ kind: 'start' });
@@ -87,9 +97,13 @@ describe('одно сообщение бота в день', () => {
     expect(pick({ ...botOnly, contactDay: null })).toEqual({ kind: 'quiz' });
   });
 
-  it('пропал после уроков: 3-й, 7-й, 14-й, 30-й день, дальше раз в месяц', () => {
+  it('пропал после уроков: отметки 3, 7, 14, 30 дней, дальше раз в месяц', () => {
     for (const d of ['2026-12-02', '2026-11-28', '2026-11-21', '2026-11-05']) expect(pick({ lastActiveDay: d }), d).toEqual({ kind: 'comeback' });
-    for (const d of ['2026-12-03', '2026-11-30', '2026-11-20']) expect(pick({ lastActiveDay: d }), d).toEqual({ kind: 'quiz' });
+    expect(pick({ lastActiveDay: '2026-12-03' })).toEqual({ kind: 'quiz' });
+    // 14 дней без занятий: за 3 и 7 карточки были — третья; были все три — вопрос до отметки 30.
+    const cb = (day: string): CardHistory => ({ kind: 'comeback', day, opened: true });
+    expect(pick({ lastActiveDay: '2026-11-21', history: [cb('2026-11-24'), cb('2026-11-28')] })).toEqual({ kind: 'comeback' });
+    expect(pick({ lastActiveDay: '2026-11-21', history: [cb('2026-11-24'), cb('2026-11-28'), cb('2026-12-04')] })).toEqual({ kind: 'quiz' });
     // Пропал давно: раз в месяц (последняя карточка возвращения — 31 день назад — да, 10 дней назад — нет).
     expect(pick({ lastActiveDay: '2026-09-01', history: [{ kind: 'comeback', day: '2026-11-04', opened: false }] })).toEqual({ kind: 'comeback' });
     expect(pick({ lastActiveDay: '2026-09-01', history: [{ kind: 'comeback', day: '2026-11-25', opened: false }] })).toEqual({ kind: 'quiz' });
@@ -99,16 +113,21 @@ describe('одно сообщение бота в день', () => {
     expect(pick({ lessonsCompleted: 0, registeredDay: '2026-12-04', lastActiveDay: '2026-11-28', mission: mission() })).toEqual({ kind: 'comeback' });
   });
 
-  it('миссия недели — только в субботу и только активным', () => {
+  it('миссия недели — в выходные (пт–вс), не чаще раза в неделю и только активным', () => {
     const active = { lastActiveDay: '2026-12-03', lessonsCompleted: 3 };
     expect(pick({ ...active, mission: mission() })).toEqual({ kind: 'mission', mission: free });
-    expect(pick({ ...active, today: '2026-12-04', weekday: 5, mission: mission() })).toEqual({ kind: 'quiz' });
+    expect(pick({ ...active, today: '2026-12-04', weekday: 5, mission: mission() })).toEqual({ kind: 'mission', mission: free });
+    expect(pick({ ...active, today: '2026-12-06', weekday: 0, lastActiveDay: '2026-12-04', mission: mission() })).toEqual({ kind: 'mission', mission: free });
+    expect(pick({ ...active, today: '2026-12-03', weekday: 4, lastActiveDay: '2026-12-02', mission: mission() })).toEqual({ kind: 'quiz' });
+    // Миссия была в пятницу — в воскресенье уже нет.
+    expect(pick({ ...active, today: '2026-12-06', weekday: 0, lastActiveDay: '2026-12-05', mission: mission(), history: [{ kind: 'mission', day: '2026-12-04', opened: true }] })).toEqual({ kind: 'quiz' });
     expect(pick({ ...active, mission: mission({ daysSinceMissionStart: 10 }) })).toEqual({ kind: 'quiz' });
     expect(pick({ ...active, mission: mission({ daysSinceMissionStart: 15 }) })).toEqual({ kind: 'mission', mission: free });
     expect(pick({ ...active, mission: mission({ freeMission: null }) })).toEqual({ kind: 'quiz' });
     expect(pick({ ...active, mission: null })).toEqual({ kind: 'quiz' });
-    // Не занимался неделю — миссия не приходит (у него своя карточка или вопрос).
-    expect(pick({ lastActiveDay: '2026-11-27', lessonsCompleted: 3, mission: mission() })).toEqual({ kind: 'quiz' });
+    // Не занимался неделю — миссия не приходит: у него своя карточка (возвращение) или вопрос.
+    expect(pick({ lastActiveDay: '2026-11-27', lessonsCompleted: 3, mission: mission() })).toEqual({ kind: 'comeback' });
+    expect(pick({ lastActiveDay: '2026-11-27', lessonsCompleted: 3, mission: mission(), history: [{ kind: 'comeback', day: '2026-11-30', opened: false }, { kind: 'comeback', day: '2026-12-04', opened: false }] })).toEqual({ kind: 'quiz' });
   });
 
   it('карточки «вернуть в игру» (старт, новичок, возвращение) молчат 30 дней после трёх неоткрытых подряд, а не двух', () => {
@@ -135,11 +154,12 @@ describe('одно сообщение бота в день', () => {
     expect(pick({ lastActiveDay: '2026-12-03', lessonsCompleted: 3, mission: mission(), history: ignored })).toEqual({ kind: 'quiz' });
   });
 
-  it('факты о миссиях нужны только в субботу активному игроку', () => {
+  it('факты о миссиях нужны только в выходные (пт–вс) активному игроку', () => {
     const { history: _h, mission: _m, ...rest } = base;
     expect(needsMissionFacts({ ...rest, lastActiveDay: '2026-11-30' })).toBe(true);
     expect(needsMissionFacts({ ...rest, lastActiveDay: '2026-11-28' })).toBe(false);
-    expect(needsMissionFacts({ ...rest, weekday: 5, today: '2026-12-04' })).toBe(false);
+    expect(needsMissionFacts({ ...rest, weekday: 5, today: '2026-12-04' })).toBe(true);
+    expect(needsMissionFacts({ ...rest, weekday: 4, today: '2026-12-03' })).toBe(false);
     expect(needsMissionFacts({ ...rest, hasUser: false })).toBe(false);
     expect(needsMissionFacts({ ...rest, seenToday: true })).toBe(false);
     expect(needsMissionFacts({ ...rest, lessonsCompleted: 0 })).toBe(false);

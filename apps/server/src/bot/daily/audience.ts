@@ -7,13 +7,15 @@
  *  • opted_out — «🔕 Не присылать вопрос дня», /stop или выключатель в приложении (bot_quiz_players.push_enabled = 0);
  *  • blocked — заблокировал бота (bot_contacts.blocked_at; снимается, когда снова пишет боту);
  *  • no_chat — Telegram отказал «нет чата с ботом», и с тех пор человек боту не писал и не разрешал писать в приложении (bot_write_access);
- *  • paused — 3 вопроса подряд без ответа, и с последней отправки человек не писал боту и не открывал приложение.
+ *  • paused — 3 вопроса подряд без ответа, и с последней отправки человек не писал боту и не открывал приложение;
+ *  • resting — бот уже писал ему меньше 3 дней назад (вопрос, карточка, напоминание, приглашение; `bot/cadence.ts`, владелец 10.12).
  * Напоминания в приложении («уведомления») на вопрос дня не влияют: владелец решил «всем».
  */
 import { sql } from 'drizzle-orm';
 import type { UiLang } from '@polski-go/shared';
 import { db } from '../../db';
 import { pickLang } from '../data';
+import { pushResting } from '../cadence';
 import type { DailyLevel } from './state';
 
 export const DAILY_IGNORED_MAX = 3;
@@ -33,6 +35,8 @@ export type DailyPerson = {
   pushEnabled: boolean | null;
   ignored: number;
   lastSentAt: Date | null;
+  /** Последнее сообщение бота без просьбы человека (bot/cadence.ts). */
+  lastPushAt: Date | null;
   noChatAt: Date | null;
   languageLevel: string | null;
   placementLevel: string | null;
@@ -50,18 +54,20 @@ export type DailyPerson = {
   cardOptedOutAt: Date | null;
 };
 
-export type Eligibility = 'ok' | 'banned' | 'opted_out' | 'blocked' | 'paused' | 'no_chat';
-export const EXCLUSIONS = ['banned', 'opted_out', 'blocked', 'no_chat', 'paused'] as const;
+export type Eligibility = 'ok' | 'banned' | 'opted_out' | 'blocked' | 'paused' | 'no_chat' | 'resting';
+export const EXCLUSIONS = ['banned', 'opted_out', 'blocked', 'no_chat', 'paused', 'resting'] as const;
 
 const ms = (d: Date | null) => d?.getTime() ?? 0;
 
-export function dailyEligibility(p: DailyPerson): Eligibility {
+/** `now` — для правила «не чаще раза в 3 дня»: без него отдых не проверяется (вызывающий проверил его сам). */
+export function dailyEligibility(p: DailyPerson, now: Date | null = new Date()): Eligibility {
   if (p.banned) return 'banned';
   if (p.pushEnabled === false) return 'opted_out';
   if (p.blockedAt) return 'blocked';
   // «Нет чата с ботом» снимается, когда человек написал боту или Telegram сообщил при входе, что писать ему можно.
   if (p.noChatAt && Math.max(ms(p.contactSeenAt), ms(p.writeAllowedAt)) <= ms(p.noChatAt)) return 'no_chat';
   if (p.ignored >= DAILY_IGNORED_MAX && p.lastSentAt && Math.max(ms(p.contactSeenAt), ms(p.appSeenAt)) <= ms(p.lastSentAt)) return 'paused';
+  if (now && pushResting(p.lastPushAt, now)) return 'resting';
   return 'ok';
 }
 
@@ -96,6 +102,7 @@ const toPerson = (r: Raw): DailyPerson => ({
   pushEnabled: r.push_enabled === null || r.push_enabled === undefined ? null : Number(r.push_enabled) === 1,
   ignored: Number(r.ignored ?? 0),
   lastSentAt: date(r.last_sent_at),
+  lastPushAt: date(r.last_push_at),
   noChatAt: date(r.no_chat_at),
   languageLevel: (r.language_level as string | null) ?? null,
   placementLevel: (r.placement_level as string | null) ?? null,
@@ -126,7 +133,7 @@ function selectPeople(after: number, limit: number) {
     SELECT ids.telegram_id AS telegram_id, u.id AS user_id, u.is_banned AS banned, u.last_seen_at AS app_seen_at, w.allowed_at AS write_allowed_at, u.first_name AS u_first, u.username AS u_username,
       s.ui_language AS ui_language, s.timezone AS timezone,
       c.language_code AS contact_lang, c.blocked_at AS blocked_at, c.last_seen_at AS contact_seen_at, c.first_seen_at AS contact_first_seen_at, c.first_name AS c_first, c.username AS c_username,
-      q.push_enabled AS push_enabled, d.ignored AS ignored, d.last_sent_at AS last_sent_at, d.no_chat_at AS no_chat_at,
+      q.push_enabled AS push_enabled, d.ignored AS ignored, d.last_sent_at AS last_sent_at, d.last_push_at AS last_push_at, d.no_chat_at AS no_chat_at,
       p.language_level AS language_level, p.study_level AS study_level, p.streak_current AS streak_current, p.last_active_day AS last_active_day,
       pr.placement_level AS placement_level, pr.self_level AS self_level,
       u.created_at AS created_at, p.lessons_completed AS lessons_completed, e.opted_out_at AS card_opted_out_at
@@ -157,14 +164,14 @@ export async function personByTelegramId(telegramId: number): Promise<DailyPerso
 }
 
 /** Охват рассылки для админки: сколько получат (по уровням и языкам) и сколько исключено и почему. */
-export async function dailyAudience() {
+export async function dailyAudience(now = new Date()) {
   const people = await allPeople();
   const byLevel: Record<DailyLevel, number> = { A1: 0, A2: 0, B1: 0, B2: 0 };
   const byLang: Record<string, number> = {};
   const excluded = Object.fromEntries(EXCLUSIONS.map((e) => [e, 0])) as Record<(typeof EXCLUSIONS)[number], number>;
   let total = 0;
   for (const p of people) {
-    const e = dailyEligibility(p);
+    const e = dailyEligibility(p, now);
     if (e !== 'ok') {
       excluded[e]++;
       continue;

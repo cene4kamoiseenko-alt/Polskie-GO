@@ -20,7 +20,7 @@ type QCard = { id: string; level: Level; category: string; categoryName: string;
 type Item = { level: Level; questionId: string; image: string; imageUrl: string; edited: boolean; question: QCard | null; preview: { text: string; buttons: string[] } | null };
 type PlanDay = { day: string; sendAt: string; skipped: boolean; editable: boolean; items: Item[] };
 type HistDay = { day: string; skipped: boolean; levels: (Item & { sent: number; delivered: number; answered: number; correct: number })[] };
-type Exclusion = 'banned' | 'opted_out' | 'blocked' | 'no_chat' | 'paused';
+type Exclusion = 'banned' | 'opted_out' | 'blocked' | 'no_chat' | 'paused' | 'resting';
 type Overview = {
   state: { enabled: boolean; sendAt: string; startDay: string | null };
   run: { day: string; cursor: number; done: boolean } | null;
@@ -47,7 +47,7 @@ const LANGS: [Lang, string][] = [
   ['en', 'English'],
 ];
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2'];
-const EXCLUDED: Record<Exclusion, string> = { blocked: 'заблокировали бота', opted_out: 'выключили вопрос дня', paused: 'пауза (3 без ответа)', no_chat: 'нет чата с ботом', banned: 'заблокированы админом' };
+const EXCLUDED: Record<Exclusion, string> = { blocked: 'заблокировали бота', opted_out: 'выключили вопрос дня', paused: 'пауза (3 без ответа)', resting: 'отдыхают (бот писал < 3 дней назад)', no_chat: 'нет чата с ботом', banned: 'заблокированы админом' };
 /** Почему вопрос в этот день не отправлялся (вкладка «Не получили»). */
 const NOT_SENT: Record<NotSentReason, [string, Tone]> = {
   off: ['рассылка не шла', 'gray'],
@@ -56,6 +56,7 @@ const NOT_SENT: Record<NotSentReason, [string, Tone]> = {
   blocked: ['заблокировал бота', 'red'],
   no_chat: ['нет чата с ботом', 'gold'],
   paused: ['пауза: 3 без ответа', 'gold'],
+  resting: ['отдыхает: раз в 3 дня', 'gray'],
   banned: ['заблокирован админом', 'red'],
 };
 const TEMPLATE: Record<string, string> = { lesson: '«пора на урок»', streak: '«не потеряй серию»', return: '«давно не виделись»', quiz: 'быстрый вопрос' };
@@ -263,7 +264,7 @@ function Header({ o, bank, superadmin, reload }: { o: Overview; bank: BankQ[] | 
                 выключена
               </Badge>
             )}
-            <span className="text-sm text-slate-600">каждый день в {o.state.sendAt} по Варшаве</span>
+            <span className="text-sm text-slate-600">каждый день в {o.state.sendAt} по Варшаве; каждому — раз в 3 дня</span>
           </div>
           <p className="text-sm text-slate-700">
             Получат <b className="text-night">{fmt(a.total)}</b> чел. ({LEVELS.map((l) => `${l} ${fmt(a.byLevel[l] ?? 0)}`).join(' · ')}), отправка {est}.

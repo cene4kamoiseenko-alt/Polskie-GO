@@ -232,7 +232,7 @@ export async function dayReport(day: string, lang: UiLang, filter: DayFilter, af
   const sending = state.enabled && ((await dayIsSending(state, day)) || sentIds.length > 0);
   const sentSet = new Set(sentIds.map((r) => r.t));
   const notSent = people.filter((p) => !sentSet.has(p.telegramId));
-  const notSentBy: Record<NotSentReason, number> = { off: 0, waiting: 0, banned: 0, opted_out: 0, blocked: 0, no_chat: 0, paused: 0 };
+  const notSentBy: Record<NotSentReason, number> = { off: 0, waiting: 0, banned: 0, opted_out: 0, blocked: 0, no_chat: 0, paused: 0, resting: 0 };
   for (const p of notSent) notSentBy[notSentReason(p, sending)]++;
   const summary = { people: people.length, sent: sentSet.size, notSent: notSent.length, notSentBy, sending, enabled: state.enabled, startDay: state.startDay };
 
@@ -319,6 +319,7 @@ const REASON_TEXT: Record<Exclude<Eligibility, 'ok'>, string> = {
   blocked: 'Человек заблокировал бота в Telegram — сообщения не доходят, пока он снова не напишет боту.',
   no_chat: 'Telegram не разрешает боту писать первым: человек открыл игру по ссылке и ни разу не нажал «Start» в чате с ботом (и не давал разрешение в приложении).',
   paused: 'Пауза: три вопроса дня подряд остались без ответа. Снимется сама, как только человек напишет боту или откроет приложение.',
+  resting: 'Отдыхает от бота: сообщение (вопрос дня, карточка, напоминание или приглашение) уже приходило меньше 3 дней назад. Бот пишет сам не чаще раза в 3 дня.',
 };
 const TEMPLATE_TEXT: Record<string, string> = { lesson: '«пора на урок»', streak: '«не потеряй серию»', return: '«давно не виделись»', quiz: 'быстрый вопрос' };
 

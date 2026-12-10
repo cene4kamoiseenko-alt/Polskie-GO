@@ -2,6 +2,7 @@
  * Приглашения к быстрому вопросу от бота (cron). Бережно, чтобы не превратиться в спам:
  *  • только тем, кто сам уже отвечал на вопрос (`bot_quiz_players.answered > 0`), не выключил вопросы кнопкой
  *    и не выключил уведомления в настройках, не заблокировал бота;
+ *  • не чаще раза в 3 дня вместе с вопросом дня, карточками и напоминаниями (`bot/cadence.ts`, владелец 10.12);
  *  • не больше одного в местный день (ключ (user, 'quiz_invite', day) в `notification_log`), в 13:00 местного времени
  *    (или в 17:00, если ежедневное напоминание стоит рядом с полуднем);
  *  • не раньше чем через 3 часа после последнего вопроса и только пока сегодня ещё есть XP за ответы;
@@ -15,6 +16,7 @@ import { botQuizPlayers, notificationLog, userSettings, users } from '../../db/s
 import { botApi, TelegramError } from '../../lib/telegram';
 import { pickLang } from '../data';
 import { notMuted } from '../mute';
+import { markPushed, pushAllowedSql } from '../cadence';
 import { QUIZ_COPY } from './copy';
 import { inviteAllowed } from './engine';
 
@@ -69,6 +71,7 @@ export async function sendQuizInvites(now: Date, budget: number, out: { complete
         lt(botQuizPlayers.ignoredPushes, IGNORED_MAX),
         // Тишина после отказа Telegram (403) снимается, когда игрок написал боту или сохранил настройки (bot/mute.ts).
         notMuted(now),
+        pushAllowedSql(users.telegramId, now),
       ),
     )
     .limit(budget * 3);
@@ -94,6 +97,7 @@ export async function sendQuizInvites(now: Date, budget: number, out: { complete
       await db.batch([
         db.update(notificationLog).set({ status: 'SENT', method: 'sendMessage', sentAt: now, telegramMessageId: msg?.message_id ?? null, updatedAt: now }).where(eq(notificationLog.id, claimed[0].id)),
         db.update(botQuizPlayers).set({ ignoredPushes: sql`${botQuizPlayers.ignoredPushes} + 1`, updatedAt: now }).where(eq(botQuizPlayers.telegramId, r.telegramId)),
+        markPushed(r.telegramId, now),
       ]);
     } catch (e) {
       const status = e instanceof TelegramError && e.code === 403 ? 'BLOCKED' : e instanceof TelegramError && e.ambiguous ? 'UNKNOWN' : 'FAILED';

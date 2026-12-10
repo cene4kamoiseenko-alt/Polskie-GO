@@ -110,7 +110,7 @@ describe('карточки в рассылке вопроса дня', () => {
   });
 
   // Владелец 2026-11-25: «люди, которые вообще не заходили, а нажали просто «Старт», должны зайти в игру».
-  it('нажал «Старт» в боте, в игру не заходил: на следующий день — карточка «Открой игру» вместо вопроса', async () => {
+  it('нажал «Старт» в боте, в игру не заходил: на следующий день — карточка «Открой игру» вместо вопроса, следующая — через 3 дня', async () => {
     const tg = 777_123_001;
     const started = new Date('2026-12-27T10:00:00Z');
     await db.insert(botContacts).values({ telegramId: tg, firstName: 'Bot', languageCode: 'ru', firstSeenAt: started, lastSeenAt: started });
@@ -124,11 +124,14 @@ describe('карточки в рассылке вопроса дня', () => {
     expect(open.web_app?.url).toContain('src=card_start');
     expect(await sendRow('2026-12-28', tg)).toMatchObject({ kind: 'start', status: 'SENT', userId: null });
     expect(await quizRow('2026-12-28', tg)).toBeUndefined();
-    // На второй день после «Старта» — обычный вопрос дня.
+    // Назавтра бот молчит (раз в 3 дня, bot/cadence.ts); на 4-й день после «Старта» — вторая карточка (отметка 3 дня).
     const next = fakeTelegram();
     await launch('2026-12-29');
     await runDailyQuizTick(at('2026-12-29'));
-    expect(toChat(next, tg)[0]?.params.caption).toContain('Pytanie dnia');
+    expect(toChat(next, tg)).toEqual([]);
+    await launch('2026-12-31');
+    await runDailyQuizTick(at('2026-12-31'));
+    expect(await sendRow('2026-12-31', tg)).toMatchObject({ kind: 'start', status: 'SENT' });
   });
 
   it('сегодня был в приложении — вопрос, а не карточка', async () => {

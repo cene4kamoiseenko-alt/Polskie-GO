@@ -98,8 +98,8 @@ async function sendTo(p: DailyPerson, row: PlanRow, day: string, now: Date, stat
       db.update(dailyQuizSends).set({ status: 'SENT', roundId, sentAt: now, leaseUntil: null }).where(where),
       db
         .insert(dailyQuizPeople)
-        .values({ telegramId: p.telegramId, ignored, lastSentAt: now })
-        .onConflictDoUpdate({ target: dailyQuizPeople.telegramId, set: { ignored, lastSentAt: now, updatedAt: now } }),
+        .values({ telegramId: p.telegramId, ignored, lastSentAt: now, lastPushAt: now })
+        .onConflictDoUpdate({ target: dailyQuizPeople.telegramId, set: { ignored, lastSentAt: now, lastPushAt: now, updatedAt: now } }),
     ]);
     return 'sent';
   } catch (e) {
@@ -150,7 +150,8 @@ export async function runDailyQuizTick(now = new Date(), budget = DAILY_PER_RUN)
   let stopped = false;
   for (const p of people) {
     if (stats.calls >= budget) break;
-    if (dailyEligibility(p) === 'ok') {
+    // Правило «не чаще раза в 3 дня» (bot/cadence.ts): отдыхающему сегодня ни вопроса, ни карточки.
+    if (dailyEligibility(p, now) === 'ok') {
       let outcome: Outcome;
       try {
         // Сбой выбора карточки (например, чтение миссий) не останавливает рассылку: человеку уходит вопрос, как без карточек.

@@ -1,10 +1,10 @@
 /**
  * Ответ на вопрос дня: XP (+10, только с аккаунтом, вне дневного лимита наград /quiz), запись ответа для отчёта в админке,
- * счётчики человека (пропуски обнуляются, серия дней с ответом растёт) и данные для итога (процент верных по уровню за день).
+ * счётчики человека (пропуски обнуляются, серия вопросов с ответом подряд растёт) и данные для итога (процент верных по уровню за день).
  */
-import { and, count, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { botQuizPlayers, dailyQuizPeople, dailyQuizSends, engageSends, type botQuizRounds } from '../../db/schema';
+import { botQuizPlayers, dailyQuizPeople, dailyQuizSends, type botQuizRounds } from '../../db/schema';
 import type { BotUser } from '../data';
 import { awardXp } from '../quiz/engine';
 import { addDays, warsawDay } from './state';
@@ -25,8 +25,8 @@ export async function setQuizPush(telegramId: number, enabled: boolean, now = ne
 
 /** XP за неверный ответ на вопрос дня — «за попытку» (2026-11-24): попытка тоже засчитывается активным днём. Верный — QUIZ_XP (10). */
 export const DAILY_TRY_XP = 3;
-/** Сколько подряд дней с карточкой вместо вопроса можно «перешагнуть» в серии ответов (карточки — не чаще 2 подряд). */
-const GAP_MAX = 2;
+/** Серия ответов не тянется через паузу дольше двух недель (человек долго не получал вопросов — начинаем заново). */
+const STREAK_WINDOW_DAYS = 14;
 
 /** Записать ответ на вопрос дня. Возвращает начисленные XP (0 без аккаунта или если XP уже были; неверный ответ — DAILY_TRY_XP). */
 export async function recordDailyAnswer(round: Round, chosen: number, correct: boolean, user: BotUser | null, now: Date): Promise<number> {
@@ -41,19 +41,18 @@ export async function recordDailyAnswer(round: Round, chosen: number, correct: b
   }
   const day = send?.day ?? warsawDay(now);
   const prev = await db.select().from(dailyQuizPeople).where(eq(dailyQuizPeople.telegramId, round.telegramId)).get();
-  // Дни, когда вместо вопроса пришла карточка бота (2026-11-24), серию ответов не обрывают: человек не мог ответить.
+  // Серия — вопросы подряд с ответом (с 10.12 вопрос приходит раз в 3 дня, `bot/cadence.ts`): растёт, если с прошлого ответа
+  // человеку не приходил вопрос, оставшийся без ответа. Дни отдыха и карточки бота вместо вопроса серию не обрывают.
   let streak = 1;
   if (prev?.streakDay === day) streak = prev.streak;
-  else if (prev?.streakDay && prev.streakDay < day && prev.streakDay >= addDays(day, -GAP_MAX - 1)) {
-    const gap: string[] = [];
-    for (let d = addDays(prev.streakDay, 1); d < day; d = addDays(d, 1)) gap.push(d);
-    const cardDays = gap.length
-      ? await db
-          .select({ day: engageSends.day })
-          .from(engageSends)
-          .where(and(eq(engageSends.telegramId, round.telegramId), inArray(engageSends.day, gap), eq(engageSends.status, 'SENT')))
-      : [];
-    if (cardDays.length === gap.length) streak = prev.streak + 1;
+  else if (prev?.streakDay && prev.streakDay < day && prev.streakDay >= addDays(day, -STREAK_WINDOW_DAYS)) {
+    const missed = await db
+      .select({ day: dailyQuizSends.day })
+      .from(dailyQuizSends)
+      .where(and(eq(dailyQuizSends.telegramId, round.telegramId), gt(dailyQuizSends.day, prev.streakDay), lt(dailyQuizSends.day, day), eq(dailyQuizSends.status, 'SENT'), isNull(dailyQuizSends.answeredAt)))
+      .limit(1)
+      .get();
+    if (!missed) streak = prev.streak + 1;
   }
   await db.batch([
     db

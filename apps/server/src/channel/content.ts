@@ -69,12 +69,13 @@ export function contentError(c: ChannelContent): string | null {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Ссылка в бота с меткой канала (канал «Telegram» в «Источниках»). */
+/** Метка канала в ссылках на бота (канал «Telegram» в «Источниках»): `t.me/<бот>?start=tg_channel`. */
 export const CHANNEL_SOURCE = 'tg_channel';
-export const channelBotUrl = () => `https://t.me/${config.botUsername}?start=${CHANNEL_SOURCE}`;
-export const channelKeyboard = () => ({ inline_keyboard: [[{ text: '🦫 Вчити з Бобеком', url: channelBotUrl() }]] });
 
-/** Параметры sendPoll / sendPhoto для канала. */
+/**
+ * Параметры sendPoll / sendPhoto для канала. Без кнопок под публикацией (решение владельца 10.12: кнопка «🦫 Вчити з Бобеком» под
+ * каждым постом выглядела как реклама); ссылку на бота владелец может дать в тексте своего поста.
+ */
 export function publishRequest(c: ChannelContent): { method: 'sendPoll' | 'sendPhoto'; params: Record<string, unknown> } {
   if (c.kind === 'test') {
     const poll = pollOf({ id: c.id, options: c.options });
@@ -88,13 +89,12 @@ export function publishRequest(c: ChannelContent): { method: 'sendPoll' | 'sendP
         correct_option_id: poll.correct,
         explanation: c.explanation,
         is_anonymous: true,
-        reply_markup: channelKeyboard(),
       },
     };
   }
   return {
     method: 'sendPhoto',
-    params: { chat_id: config.channelChat, photo: botImageUrl(quizSceneFile(c.image)), caption: c.html, parse_mode: 'HTML', reply_markup: channelKeyboard() },
+    params: { chat_id: config.channelChat, photo: botImageUrl(quizSceneFile(c.image)), caption: c.html, parse_mode: 'HTML' },
   };
 }
 

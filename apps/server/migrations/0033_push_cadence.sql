@@ -1,0 +1,1 @@
+ALTER TABLE `daily_quiz_people` ADD `last_push_at` integer;

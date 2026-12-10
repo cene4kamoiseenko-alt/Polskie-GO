@@ -13,6 +13,7 @@ import { listMissions } from '../../services/missions';
 import { sendWithPhoto } from '../quiz/engine';
 import { personLang, type DailyPerson } from '../daily/audience';
 import { failStatus, noteDeliveryFailure } from '../daily/delivery';
+import { markPushed } from '../cadence';
 import type { Outcome } from '../daily/send';
 import { warsawDay } from '../daily/state';
 import { needsMissionFacts, pickDailyMessage, pickFreeMission, type CardHistory, type DailyMessage, type MissionFacts, type PickInput } from './pick';
@@ -131,7 +132,7 @@ export async function sendCard(p: DailyPerson, msg: Exclude<DailyMessage, { kind
   const view = cardView(data, lang, cardSeed(p.telegramId, day));
   try {
     await sendWithPhoto(p.telegramId, view.text, view.keyboard, view.image, stats);
-    await db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where);
+    await db.batch([db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where), markPushed(p.telegramId, now)]);
     return 'sent';
   } catch (e) {
     const status = failStatus(e);

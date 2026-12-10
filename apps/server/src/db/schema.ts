@@ -1232,6 +1232,11 @@ export const dailyQuizPeople = sqliteTable('daily_quiz_people', {
   noChatAt: ts('no_chat_at'),
   streak: integer('streak').notNull().default(0),
   streakDay: text('streak_day'),
+  /**
+   * Последнее сообщение бота, о котором человек не просил: вопрос дня, карточка, напоминание о занятии, приглашение к быстрому
+   * вопросу (решение владельца 10.12: не чаще раза в 3 дня, `bot/cadence.ts`).
+   */
+  lastPushAt: ts('last_push_at'),
   updatedAt: updatedAt(),
 });
 

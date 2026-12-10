@@ -87,7 +87,7 @@ describe('ответ на вопрос дня', () => {
     expect(await recordDailyAnswer(rb, QUIZ_QUESTIONS[0].answer, true, botUser(b.user.id), new Date())).toBe(10);
   });
 
-  it('день, когда вместо вопроса пришла карточка бота, не обрывает серию ответов (находка проверки)', async () => {
+  it('день с карточкой бота или без вопроса не обрывает серию ответов; вопрос без ответа — обрывает', async () => {
     const u = await login();
     const today = dayKey(new Date(), 'Europe/Warsaw');
     const yesterday = addDays(today, -1);
@@ -97,9 +97,14 @@ describe('ответ на вопрос дня', () => {
     const r = await dailyRound(u.telegramId, u.user.id);
     await recordDailyAnswer(r, QUIZ_QUESTIONS[0].answer, true, botUser(u.user.id), new Date());
     expect((await db.select().from(dailyQuizPeople).where(eq(dailyQuizPeople.telegramId, u.telegramId)).get())!.streak).toBe(6);
-    // Без карточки пропуск дня обрывает серию, как раньше.
+    // С 10.12 серия — вопросы подряд с ответом (вопрос раз в 3 дня): дни без вопроса её не обрывают, вопрос без ответа — обрывает.
+    const w = await login();
+    await db.insert(dailyQuizPeople).values({ telegramId: w.telegramId, streak: 5, streakDay: addDays(today, -3) });
+    await recordDailyAnswer(await dailyRound(w.telegramId, w.user.id), QUIZ_QUESTIONS[0].answer, true, botUser(w.user.id), new Date());
+    expect((await db.select().from(dailyQuizPeople).where(eq(dailyQuizPeople.telegramId, w.telegramId)).get())!.streak).toBe(6);
     const v = await login();
-    await db.insert(dailyQuizPeople).values({ telegramId: v.telegramId, streak: 5, streakDay: addDays(today, -2) });
+    await db.insert(dailyQuizPeople).values({ telegramId: v.telegramId, streak: 5, streakDay: addDays(today, -6) });
+    await db.insert(dailyQuizSends).values({ day: addDays(today, -3), telegramId: v.telegramId, userId: v.user.id, level: 'A1', lang: 'ru', questionId: QUIZ_QUESTIONS[1].id, status: 'SENT', sentAt: new Date() });
     await recordDailyAnswer(await dailyRound(v.telegramId, v.user.id), QUIZ_QUESTIONS[0].answer, true, botUser(v.user.id), new Date());
     expect((await db.select().from(dailyQuizPeople).where(eq(dailyQuizPeople.telegramId, v.telegramId)).get())!.streak).toBe(1);
   });

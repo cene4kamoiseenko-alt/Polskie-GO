@@ -1,6 +1,7 @@
 /**
  * Фонові задачі (Cron Trigger кожні 15 хв):
- *  • навчальні нагадування — картинка + текст + кнопка Mini App, у годину, яку обрав користувач, не частіше разу на день;
+ *  • навчальні нагадування — картинка + текст + кнопка Mini App, у годину, яку обрав користувач; не частіше разу на 3 дні разом
+ *    з питанням дня, картками й запрошеннями (`bot/cadence.ts`, рішення власника 10.12);
  *  • розсилки з адмінки — частинами, щоб не перевищити ліміт підзапитів Worker;
  *  • запрошення до швидкого питання (`bot/quiz/invites.ts`) — не частіше разу на день і лише тим, хто вже відповідав;
  *  • самоперевірка бота (`bot/maintain.ts`): webhook, callback_query, меню команд — раз на годину;
@@ -34,6 +35,7 @@ import { COPY, type Card, type ReminderKind } from './bot/copy';
 import { pickLang } from './bot/data';
 import { maintainBot } from './bot/maintain';
 import { notMuted } from './bot/mute';
+import { markPushed, pushAllowedSql } from './bot/cadence';
 import { sendQuizInvites } from './bot/quiz/invites';
 import { sendCard } from './bot/send';
 import { ensurePlan } from './bot/daily/plan';
@@ -90,10 +92,13 @@ type Target = { logId: string; telegramId: number; lang: string; kind: ReminderK
 async function deliver(t: Target, now: Date, stats: { calls: number }): Promise<boolean> {
   try {
     const sent = await sendCard({ chatId: t.telegramId, stats }, reminderCard(t.lang, t.kind, t.streak), reminderImage(t.kind));
-    await db
-      .update(notificationLog)
-      .set({ status: 'SENT', method: sent.method, telegramMessageId: sent.messageId, sentAt: now, leaseUntil: null, nextAttemptAt: null, error: sent.photoError ? `photo: ${sent.photoError}`.slice(0, 200) : null, updatedAt: now })
-      .where(and(eq(notificationLog.id, t.logId), eq(notificationLog.status, 'PENDING')));
+    await db.batch([
+      db
+        .update(notificationLog)
+        .set({ status: 'SENT', method: sent.method, telegramMessageId: sent.messageId, sentAt: now, leaseUntil: null, nextAttemptAt: null, error: sent.photoError ? `photo: ${sent.photoError}`.slice(0, 200) : null, updatedAt: now })
+        .where(and(eq(notificationLog.id, t.logId), eq(notificationLog.status, 'PENDING'))),
+      markPushed(t.telegramId, now),
+    ]);
     return true;
   } catch (e) {
     await recordFailure(t, e, now);
@@ -238,6 +243,8 @@ export async function sendReminders(now = new Date(), budget = SEND_BUDGET, stat
           eq(userSettings.notificationsEnabled, true),
           // Після відмови Telegram (403) мовчимо до 30 днів, але не довше, ніж гравець не писав боту й не зберігав налаштування (bot/mute.ts).
           notMuted(now),
+          // Не чаще раза в 3 дня вместе с вопросом дня, карточками и приглашениями (bot/cadence.ts).
+          pushAllowedSql(users.telegramId, now),
           or(...byZone),
         ),
       )

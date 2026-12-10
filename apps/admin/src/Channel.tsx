@@ -384,7 +384,7 @@ export function Channel({ superadmin }: { superadmin: boolean }) {
           </span>
         </div>
       </Card>
-      <Card title="Переходы из канала" subtitle="Кто впервые пришёл по кнопке «🦫 Вчити з Бобеком» под постами" data-channel-visits>
+      <Card title="Переходы из канала" subtitle="Кто впервые пришёл по ссылке на бота с меткой канала (tg_channel)" data-channel-visits>
         <div className="flex flex-wrap gap-4 text-sm">
           <span>
             За 7 дней: <b>{o.visits.week}</b>

@@ -174,7 +174,7 @@ describe('тик', () => {
     for (const slot of ['test1', 'post', 'test2'] as const) expect((await row(DAY, slot))!.status).toBe('missed');
   });
 
-  it('одобренный тест выходит викториной в своё время, ровно один раз; кнопка «Вчити з Бобеком» ведёт в бота с меткой канала', async () => {
+  it('одобренный тест выходит викториной в своё время, ровно один раз; без кнопок под публикацией', async () => {
     await launch(DAY);
     const calls = fakeTelegram();
     await runChannelTick(slotAt(DAY, '08:30'));
@@ -191,7 +191,7 @@ describe('тик', () => {
     expect(polls[0].method).toBe('sendPoll');
     expect(polls[0].params).toMatchObject({ type: 'quiz', is_anonymous: true, correct_option_id: pollOf(item as never).correct });
     expect(polls[0].params.options.length).toBeLessThanOrEqual(4);
-    expect(polls[0].params.reply_markup.inline_keyboard[0][0].url).toBe('https://t.me/Polski_Go_Bot?start=tg_channel');
+    expect(polls[0].params.reply_markup).toBeUndefined();
     expect(r.status).toBe('published');
     expect(r.channelMessageId).toBeGreaterThan(0);
   });
@@ -214,6 +214,7 @@ describe('тик', () => {
     await runChannelTick(slotAt(DAY, '08:30'));
     expect(await press('n', DAY, 'post')).toBe('channel_published');
     expect(toChannel(calls).map((c) => c.method)).toEqual(['sendPhoto']);
+    expect(toChannel(calls)[0].params.reply_markup).toBeUndefined();
     expect(await press('s', DAY, 'test2')).toBe('channel_skipped');
     expect((await row(DAY, 'test2'))!.status).toBe('skipped');
     const before = (await row(DAY, 'test1'))!;

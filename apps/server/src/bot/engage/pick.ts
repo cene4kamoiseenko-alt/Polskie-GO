@@ -1,11 +1,13 @@
 /**
  * Какое сообщение бот присылает человеку сегодня (docs/specs/2026-11-24-engagement-design.md, раздел 1).
  * Цель (владелец 2026-11-25): «чтобы люди, которые не заходят в игру или вообще не заходили, а нажали просто «Старт», зашли в игру».
- * Одно в день, по старшинству:
- *  · «Старт» — нажал «Старт» в боте, в игру не заходил (нет аккаунта): 1-й, 3-й, 7-й день после «Старта», потом раз в неделю, всего 3;
- *  · возвращение — занимался и пропал: 3-й, 7-й, 14-й, 30-й день без занятий, дальше раз в месяц;
- *  · новичок — зашёл в игру, урок не прошёл: 1-й, 3-й, 7-й день после регистрации, потом раз в неделю, всего 3;
- *  · миссия недели — суббота, активный игрок, миссий не открывал 14 дней;
+ * Одно сообщение в день отправки, по старшинству. С 10.12 бот пишет человеку не чаще раза в 3 дня (`bot/cadence.ts`), поэтому
+ * расписание — «отметки»: карточка уходит в первый день отправки после отметки, если за эту отметку её ещё не присылали:
+ *  · «Старт» — нажал «Старт» в боте, в игру не заходил (нет аккаунта): отметки 1, 3, 7 дней после «Старта», потом раз в неделю, всего 3;
+ *  · возвращение — занимался и пропал: отметки 3, 7, 14, 30 дней без занятий, дальше раз в месяц;
+ *  · новичок — зашёл в игру, урок не прошёл: отметки 1, 3, 7 дней после регистрации, потом раз в неделю, всего 3;
+ *  · миссия недели — выходные (пятница–воскресенье: за 3 дня хотя бы один такой день), не чаще раза в неделю, активный игрок,
+ *    миссий не открывал 14 дней;
  *  · иначе вопрос дня.
  * Карточки не приходят, пока владелец не включил их в админке, тому, кто их выключил, и тому, кто сегодня уже был в приложении.
  * Три карточки «вернуть в игру» одного вида подряд без нажатия (миссия — две) — этот вид молчит 30 дней.
@@ -47,7 +49,8 @@ export const START_DAYS = [1, 3, 7];
 export const START_MAX = 3;
 /** После первой недели — карточка «Старт» и новичка не чаще раза в столько дней. */
 export const WEEKLY = 7;
-export const MISSION_WEEKDAY = 6;
+/** Пятница, суббота, воскресенье: при отправке раз в 3 дня хотя бы один из них — день отправки. */
+export const MISSION_WEEKDAYS = [5, 6, 0];
 export const MISSION_QUIET_DAYS = 14;
 /** «Активный на этой неделе» для миссии недели: занимался в последние 7 дней (сегодня и 6 дней до). */
 const ACTIVE_WINDOW_DAYS = 6;
@@ -65,14 +68,19 @@ const daysSinceLast = (history: CardHistory[], kind: EngageKind, today: string) 
   return last ? dayDiff(last.day, today) : null;
 };
 
+/** Сколько отметок расписания уже наступило к дню `since`. */
+const reached = (days: number[], since: number) => days.filter((d) => d <= since).length;
+
 /**
- * Карточка «по расписанию первой недели, потом раз в неделю, всего max»: `since` — дней с начала (регистрация или «Старт»).
- * В первую неделю — в дни `days`; позже — если прошлой карточки этого вида не было или она была 7+ дней назад.
+ * Карточка «по отметкам первой недели, потом раз в неделю, всего max»: `since` — дней с начала (регистрация или «Старт»).
+ * В первую неделю — если карточек этого вида меньше, чем наступило отметок; позже — если прошлой карточки этого вида не было
+ * или она была 7+ дней назад.
  */
 function dueWeekly(history: CardHistory[], kind: EngageKind, today: string, since: number | null, days: number[], max: number): boolean {
   if (since === null || since < 1) return false;
-  if (ofKind(history, kind).length >= max || kindPaused(history, kind, today)) return false;
-  if (since <= WEEKLY) return days.includes(since);
+  const sent = ofKind(history, kind).length;
+  if (sent >= max || kindPaused(history, kind, today)) return false;
+  if (since <= WEEKLY) return sent < reached(days, since);
   const last = daysSinceLast(history, kind, today);
   return last === null || last >= WEEKLY;
 }
@@ -94,7 +102,7 @@ const activeThisWeek = (i: Pick<PickInput, 'lastActiveDay' | 'today'>) => !!i.la
 
 /** Нужно ли загружать факты о миссиях (лишние запросы к базе — только в субботу и только активным игрокам). */
 export function needsMissionFacts(i: Omit<PickInput, 'history' | 'mission'>): boolean {
-  return cardsAllowed(i) && i.weekday === MISSION_WEEKDAY && i.lessonsCompleted > 0 && activeThisWeek(i);
+  return cardsAllowed(i) && MISSION_WEEKDAYS.includes(i.weekday) && i.lessonsCompleted > 0 && activeThisWeek(i);
 }
 
 export function pickDailyMessage(i: PickInput): DailyMessage {
@@ -106,9 +114,12 @@ export function pickDailyMessage(i: PickInput): DailyMessage {
   }
   if (!cardsAllowed(i)) return QUIZ;
   const away = i.lastActiveDay ? dayDiff(i.lastActiveDay, i.today) : null;
-  if (away !== null && !kindPaused(i.history, 'comeback', i.today)) {
+  if (away !== null && away >= COMEBACK_DAYS[0] && !kindPaused(i.history, 'comeback', i.today)) {
     const last = daysSinceLast(i.history, 'comeback', i.today);
-    if (COMEBACK_DAYS.includes(away) || (away > COMEBACK_DAYS[COMEBACK_DAYS.length - 1] && (last === null || last >= COMEBACK_EVERY))) return { kind: 'comeback' };
+    // Карточки возвращения за эту паузу (после последнего занятия) — по одной на отметку 3, 7, 14, 30 дней; дальше раз в месяц.
+    const thisPause = ofKind(i.history, 'comeback').filter((h) => h.day > i.lastActiveDay!).length;
+    const due = away <= COMEBACK_DAYS[COMEBACK_DAYS.length - 1] ? thisPause < reached(COMEBACK_DAYS, away) : last === null || last >= COMEBACK_EVERY;
+    if (due) return { kind: 'comeback' };
   }
 
   const sinceSignup = i.registeredDay ? dayDiff(i.registeredDay, i.today) : null;
@@ -119,7 +130,8 @@ export function pickDailyMessage(i: PickInput): DailyMessage {
     m?.freeMission &&
     needsMissionFacts(i) &&
     (m.daysSinceMissionStart === null || m.daysSinceMissionStart > MISSION_QUIET_DAYS) &&
-    !kindPaused(i.history, 'mission', i.today)
+    !kindPaused(i.history, 'mission', i.today) &&
+    (daysSinceLast(i.history, 'mission', i.today) ?? WEEKLY) >= WEEKLY
   ) {
     return { kind: 'mission', mission: m.freeMission };
   }
