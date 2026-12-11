@@ -85,7 +85,7 @@ export const QUERIES = [
   ['Ошибки доставки сообщений бота', `SELECT src AS "откуда", e AS "ошибка", count(*) AS "раз" FROM (
       SELECT 'вопрос дня' AS src, substr(error, 1, 110) AS e FROM daily_quiz_sends WHERE error IS NOT NULL
       UNION ALL SELECT 'карточка', substr(error, 1, 110) FROM engage_sends WHERE error IS NOT NULL
-      UNION ALL SELECT n.kind, substr(n.error, 1, 110) FROM notification_log n WHERE n.error IS NOT NULL)
+      UNION ALL SELECT n.kind, substr(n.error, 1, 110) FROM notification_log n WHERE n.error IS NOT NULL AND n.status <> 'SKIPPED')
     GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`],
   ['Журнал ошибок за 14 дней', `SELECT kind AS "вид", substr(message, 1, 140) AS "ошибка", coalesce(substr(path, 1, 50), '') AS "где", sum(count) AS "раз",
       min(day) AS "впервые", max(day) AS "последний раз", count(DISTINCT release) AS "версий"
@@ -100,7 +100,7 @@ export const QUERIES = [
   ['Отказались от карточек и вопросов дня', `SELECT
       (SELECT count(*) FROM engage_people WHERE opted_out_at IS NOT NULL) AS "выключили карточки",
       (SELECT count(*) FROM bot_quiz_players WHERE push_enabled = 0) AS "выключили быстрые вопросы",
-      (SELECT count(*) FROM user_settings WHERE notifications_enabled = 0) AS "выключили напоминания",
+      (SELECT count(*) FROM user_settings WHERE notifications_enabled = 0) AS "напоминания выключены (не выбрали час или выключили)",
       (SELECT count(*) FROM daily_quiz_people WHERE ignored >= 3) AS "вопрос дня на паузе (3 пропуска)"`],
   ['Приложение: игроки по неделям регистрации', `SELECT ${WEEK('u.created_at')} AS "неделя", count(*) AS "новых",
       sum(d >= 1) AS "занимались", sum(d >= 2) AS "вернулись (2+ дня)", sum(d >= 7) AS "7+ дней"
