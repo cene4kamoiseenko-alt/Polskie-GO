@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db';
-import { botContacts, botWriteAccess, notificationLog, playerProgress, userSettings } from '../src/db/schema';
+import { botContacts, botWriteAccess, dailyQuizPeople, notificationLog, playerProgress, userSettings, users } from '../src/db/schema';
 import { NOTIFY_MAX_ATTEMPTS, pickReminderKind, reminderCard, runScheduled, sendReminders } from '../src/jobs';
 import { BOT_TOKEN, disposeEnv, getEnv, login, request } from './helpers';
 import { resetRateLimits } from '../src/hono';
@@ -60,8 +60,12 @@ describe('три сценария: фото, текст и кнопка по р�
     expect(p.method).toBe('sendPhoto');
     expect(p.params.photo).toBe(versioned(ORIGIN, 'commands/reminder-lesson.jpg'));
     expect(p.params.caption).toMatch(/^🇵🇱 Cześć! Бобек уже приготовил для тебя новый урок! 🦫📚\nНайдёшь пять минут для польского\?/);
-    expect(p.params.caption).toContain('/stop — отключить напоминания и вопрос дня');
+    // Выключатель одним нажатием под напоминанием вместо подсказки «/stop» текстом (11.12).
+    expect(p.params.caption).not.toContain('/stop');
     expect(button(p)).toEqual({ text: '📚 Продолжить урок', web_app: { url: `${ORIGIN}/?bot_screen=learn` } });
+    expect(p.params.reply_markup.inline_keyboard[1]).toEqual([{ text: '🔕 Отключить уведомления', callback_data: 'nt:off' }]);
+    // Первое сообщение — со звуком.
+    expect(p.params.disable_notification).toBeUndefined();
 
     const s = to(calls, streak.telegramId)[0];
     expect(s.params.photo).toBe(versioned(ORIGIN, 'commands/reminder-streak.jpg'));
@@ -396,5 +400,43 @@ describe('повторы и параллельные запуски', () => {
     await runScheduled(new Date());
     const rows = (await env.DB.prepare('SELECT update_id FROM telegram_updates WHERE update_id IN (1, 2)').all()).results.map((r) => r.update_id);
     expect(rows).toEqual([2]);
+  });
+});
+
+describe('лестница тишины и тихая доставка (11.12)', () => {
+  const DAY = 86_400_000;
+  /** Прошлое сообщение бота за 4 дня до cron; вход в приложение — задолго до него (токен живёт днями). */
+  async function pushed(u: Awaited<ReturnType<typeof mk>>, now: Date, ignored: number) {
+    await db.update(users).set({ lastSeenAt: new Date(now.getTime() - 30 * DAY) }).where(eq(users.id, u.user.id));
+    await db.insert(dailyQuizPeople).values({ telegramId: u.telegramId, lastPushAt: new Date(now.getTime() - 4 * DAY), pushIgnored: ignored });
+  }
+
+  it('занимался в приложении после сообщения — отклик: напоминание через обычные 3 дня и со звуком', async () => {
+    const day = '2026-11-24';
+    const now = at(day);
+    const studied = await mk({ last: '2026-11-21' });
+    const silent = await mk({ last: '2026-11-19' });
+    await pushed(studied, now, 2);
+    await pushed(silent, now, 2);
+    const calls = fakeTelegram();
+    await sendReminders(now);
+    // Два сообщения без отклика — следующее не раньше чем через 7 дней; занятие после сообщения сбрасывает лестницу.
+    expect(to(calls, silent.telegramId)).toHaveLength(0);
+    const s = to(calls, studied.telegramId);
+    expect(s).toHaveLength(1);
+    expect(s[0].params.disable_notification).toBeUndefined();
+  });
+
+  it('прошлое сообщение без отклика — следующее приходит без звука, но с кнопкой выключения', async () => {
+    const day = '2026-11-25';
+    const now = at(day);
+    const u = await mk({ last: '2026-11-19' });
+    await pushed(u, now, 1);
+    const calls = fakeTelegram();
+    await sendReminders(now);
+    const s = to(calls, u.telegramId);
+    expect(s).toHaveLength(1);
+    expect(s[0].params.disable_notification).toBe(true);
+    expect(s[0].params.reply_markup.inline_keyboard.at(-1)).toEqual([{ text: '🔕 Отключить уведомления', callback_data: 'nt:off' }]);
   });
 });

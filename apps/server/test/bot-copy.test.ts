@@ -7,11 +7,12 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { BOT_SCREENS, UI_LANGS, type UiLang } from '@polski-go/shared';
 import { COMMANDS, COMMAND_IMAGES, COMMAND_LANDING, COMMAND_MENU, MENU, REMINDER_IMAGES, RU_COMMAND_IMAGES, RU_START_BACK_IMAGE, commandImage, reminderImage, startBackImage } from '../src/bot/catalog';
-import { COPY, daysWord, headlineOf, type Vars } from '../src/bot/copy';
+import { COPY, NOTIFY_OFF, QUICK_QUESTION, daysWord, headlineOf, type Vars } from '../src/bot/copy';
 import { escapeHtml, safeName } from '../src/bot/html';
 import { pickLang } from '../src/bot/data';
 import { parseCommand } from '../src/bot/handler';
-import { CAPTION_LIMIT, splitCaption } from '../src/bot/send';
+import { CAPTION_LIMIT, buildKeyboard, splitCaption } from '../src/bot/send';
+import { reminderCard } from '../src/jobs';
 import { buildCalls, DESCRIPTION, LOCALIZED, normalizeUrl } from '../scripts/setup-bot.mjs';
 import { normalizeWebAppUrl } from '../src/env';
 
@@ -35,8 +36,10 @@ describe('копирайт бота', () => {
         for (const b of card.buttons) {
           expect(b.label.length).toBeGreaterThan(3);
           expect(b.label.length).toBeLessThanOrEqual(40);
-          // Ссылка — только на наш канал (кнопка в /start, 2026-11-23); остальное — экраны белого списка.
+          // Ссылка — только на наш канал (кнопка в /start, 2026-11-23); действие в чате — только быстрый вопрос в приветствии
+          // (11.12); остальное — экраны белого списка.
           if ('url' in b) expect(b.url, `${lang}/${command}`).toBe('https://t.me/polskigoo');
+          else if ('data' in b) expect([command, b.data]).toEqual(['start', QUICK_QUESTION]);
           else expect(Object.keys(BOT_SCREENS)).toContain(b.screen);
         }
         // Приветствие (новичку и вернувшемуся) заканчивается кнопкой канала.
@@ -107,7 +110,7 @@ describe('копирайт бота', () => {
     }
   });
 
-  it('напоминания: три сценария, три языка, склонение «дней», подсказка /stop', () => {
+  it('напоминания: три сценария, три языка, склонение «дней», кнопка «🔕 Отключить уведомления»', () => {
     expect([1, 2, 5, 11, 21, 22, 25].map((n) => daysWord('ru', n))).toEqual(['день', 'дня', 'дней', 'дней', 'день', 'дня', 'дней']);
     expect([1, 2, 5, 11, 21].map((n) => daysWord('uk', n))).toEqual(['день', 'дні', 'днів', 'днів', 'день']);
     expect([1, 2].map((n) => daysWord('en', n))).toEqual(['day', 'days']);
@@ -119,10 +122,31 @@ describe('копирайт бота', () => {
       expect(r.streak(7).buttons[0]).toMatchObject({ screen: 'learn' });
       expect(r.return().buttons[0]).toMatchObject({ screen: 'home' });
       expect(r.streak(7).text).toContain('7');
-      expect(COPY[lang].stopHint).toContain('/stop');
+      // Выключатель одним нажатием вместо подсказки «/stop» текстом (11.12).
+      const card = reminderCard(lang, 'lesson', 0);
+      expect(card.text).not.toContain('/stop');
+      expect(card.buttons).toEqual([{ label: expect.any(String), screen: 'learn' }, { label: COPY[lang].notify.off, data: NOTIFY_OFF }]);
+      expect(COPY[lang].notify.off).toMatch(/^🔕 /);
+      expect(COPY[lang].notify.on).toMatch(/^🔔 /);
+      // Подсказка во всплывающем окне Telegram — до 200 знаков.
+      for (const t of Object.values(COPY[lang].notify)) expect(t.length).toBeLessThanOrEqual(200);
     }
     expect(COPY.ru.reminder.lesson().text).toContain('Бобек уже приготовил для тебя новый урок');
     expect(COPY.ru.reminder.return().text).toContain('Dawno się nie widzieliśmy');
+  });
+
+  it('предпросмотр рассылки в админке показывает тот же выключатель, что получит игрок', () => {
+    const admin = readFileSync(new URL('../../admin/src/Campaigns.tsx', import.meta.url), 'utf8');
+    for (const lang of UI_LANGS) expect(admin, lang).toContain(`${lang}: '${COPY[lang].notify.off}'`);
+  });
+
+  it('кнопка-действие (быстрый вопрос, выключатель) — callback в личке, в группе её нет', () => {
+    const buttons = COPY.ru.start({ name: 'Ola' }).buttons;
+    const priv = buildKeyboard(buttons).inline_keyboard.flat();
+    expect(priv[1]).toEqual({ text: '🧠 Проверь себя: 1 вопрос', callback_data: QUICK_QUESTION });
+    const group = buildKeyboard(buttons, { chatType: 'supergroup' }).inline_keyboard.flat();
+    expect(group).toHaveLength(buttons.length - 1);
+    expect(group.some((b) => 'callback_data' in b)).toBe(false);
   });
 
   it('длинный текст делится на короткую подпись и остаток', () => {

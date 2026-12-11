@@ -14,7 +14,7 @@ import { headlineOf, type Button, type Card } from './copy';
 
 export const CAPTION_LIMIT = 1024;
 
-export type InlineButton = { text: string; web_app: { url: string } } | { text: string; url: string };
+export type InlineButton = { text: string; web_app: { url: string } } | { text: string; url: string } | { text: string; callback_data: string };
 export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 
 export type SendOptions = {
@@ -25,6 +25,8 @@ export type SendOptions = {
   startapp?: string;
   /** Счётчик вызовов Bot API (для бюджета подзапросов Worker). */
   stats?: { calls: number };
+  /** Без звука и вибрации (`disable_notification`): человек не откликнулся на прошлое сообщение бота (bot/cadence.ts `pushQuiet`). */
+  silent?: boolean;
 };
 
 export type Sent = { method: 'sendPhoto' | 'sendMessage'; messageId: number | null; photoError: string | null };
@@ -32,10 +34,19 @@ export type Sent = { method: 'sendPhoto' | 'sendMessage'; messageId: number | nu
 export function buildKeyboard(buttons: Button[], opts: Pick<SendOptions, 'chatType' | 'startapp'> = {}): InlineKeyboard {
   const priv = !opts.chatType || opts.chatType === 'private';
   return {
-    inline_keyboard: buttons.map((b) => [
-      // Прямая ссылка (наш канал) — одинаково в личке и в группе; экран Mini App — web_app в личке, ссылка t.me в группе.
-      'url' in b ? { text: b.label, url: b.url } : priv ? { text: b.label, web_app: { url: screenUrl(b.screen, opts.startapp) } } : { text: b.label, url: groupLink(b.screen) },
-    ]),
+    inline_keyboard: buttons
+      // Действие в чате (быстрый вопрос, выключатель уведомлений) — только в личке: в группе оно касалось бы чужого человека.
+      .filter((b) => priv || !('data' in b))
+      .map((b) => [
+        // Прямая ссылка (наш канал) — одинаково в личке и в группе; экран Mini App — web_app в личке, ссылка t.me в группе.
+        'data' in b
+          ? { text: b.label, callback_data: b.data }
+          : 'url' in b
+            ? { text: b.label, url: b.url }
+            : priv
+              ? { text: b.label, web_app: { url: screenUrl(b.screen, opts.startapp) } }
+              : { text: b.label, url: groupLink(b.screen) },
+      ]),
   };
 }
 
@@ -72,6 +83,7 @@ export function isPhotoProblem(e: unknown): boolean {
 export async function sendCard(opts: SendOptions, card: Card, imageFile: string | null): Promise<Sent> {
   const reply_markup = buildKeyboard(card.buttons, opts);
   const stats = opts.stats ?? { calls: 0 };
+  const quiet = opts.silent ? { disable_notification: true } : {};
   const photo = imageFile ? botImageUrl(imageFile) : null;
   let photoError: string | null = null;
 
@@ -80,10 +92,10 @@ export async function sendCard(opts: SendOptions, card: Card, imageFile: string 
     try {
       const { caption, rest } = splitCaption(card.text);
       stats.calls++;
-      const msg = await botApi<{ message_id: number }>('sendPhoto', { chat_id: opts.chatId, photo, caption, parse_mode: 'HTML', ...(rest ? {} : { reply_markup }) });
+      const msg = await botApi<{ message_id: number }>('sendPhoto', { chat_id: opts.chatId, photo, caption, parse_mode: 'HTML', ...quiet, ...(rest ? {} : { reply_markup }) });
       if (!rest) return { method: 'sendPhoto', messageId: msg?.message_id ?? null, photoError };
       stats.calls++;
-      const more = await botApi<{ message_id: number }>('sendMessage', { chat_id: opts.chatId, text: rest, parse_mode: 'HTML', reply_markup });
+      const more = await botApi<{ message_id: number }>('sendMessage', { chat_id: opts.chatId, text: rest, parse_mode: 'HTML', disable_notification: true, reply_markup });
       return { method: 'sendPhoto', messageId: more?.message_id ?? msg?.message_id ?? null, photoError };
     } catch (e) {
       if (!isPhotoProblem(e)) throw e;
@@ -94,6 +106,6 @@ export async function sendCard(opts: SendOptions, card: Card, imageFile: string 
   }
 
   stats.calls++;
-  const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: opts.chatId, text: card.text, parse_mode: 'HTML', reply_markup });
+  const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: opts.chatId, text: card.text, parse_mode: 'HTML', ...quiet, reply_markup });
   return { method: 'sendMessage', messageId: msg?.message_id ?? null, photoError };
 }

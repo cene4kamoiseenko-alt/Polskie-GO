@@ -44,7 +44,7 @@ async function say(f: From, text: string, chat?: { id?: number; type?: string },
 }
 const CHANNEL_URL = 'https://t.me/polskigoo';
 const buttons = (call: TgCall) => (call.params.reply_markup.inline_keyboard as { text: string; web_app?: { url: string }; url?: string }[][]).flat();
-const urls = (call: TgCall) => buttons(call).map((b) => b.web_app?.url ?? b.url);
+const urls = (call: TgCall) => buttons(call).flatMap((b) => b.web_app?.url ?? b.url ?? []);
 const screenUrl = (screen: string) => (screen === 'home' ? BASE : `${ORIGIN}/app/?v=1&bot_screen=${screen}`);
 
 /** Зарегистрированный пользователь; onboarded — прошёл знакомство. */
@@ -81,13 +81,15 @@ describe('девять команд: фото, подпись и настоящ�
     }
   });
 
-  it('тексты из ТЗ: /start новичку — приветствие с именем, три кнопки и кнопка канала', async () => {
+  it('тексты из ТЗ: /start новичку — приветствие с именем, быстрый вопрос в чате, три кнопки и кнопка канала', async () => {
     const f = from(8_100_001, 'ru', 'Оля');
     const { calls } = await say(f, '/start');
     expect(calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage']);
     expect(calls[0].params.caption).toMatch(/^🇵🇱 Cześć, Оля! 👋\n\nЯ Бобек! 🦫 Твой друг и проводник по Польше\./);
     expect(calls[0].params.caption).toContain('Gotowy? No to jedziemy! 🚀');
-    expect(buttons(calls[0]).map((b) => b.text)).toEqual(['🚀 Начать путешествие', '📚 Мои уроки', '🗺 Карта Польши', '📣 Наш канал Polski Go']);
+    expect(buttons(calls[0]).map((b) => b.text)).toEqual(['🚀 Начать путешествие', '🧠 Проверь себя: 1 вопрос', '📚 Мои уроки', '🗺 Карта Польши', '📣 Наш канал Polski Go']);
+    // Второй кнопкой — вопрос прямо в чате (11.12): новичку есть что сделать, не открывая приложение.
+    expect(buttons(calls[0])[1]).toEqual({ text: '🧠 Проверь себя: 1 вопрос', callback_data: 'qz:start' });
     expect(urls(calls[0])).toEqual([BASE, screenUrl('learn'), screenUrl('map'), CHANNEL_URL]);
     // Новичок без записи в базе: бот ничего не создаёт.
     expect(await db.query.users.findFirst({ where: eq(users.telegramId, f.id) })).toBeUndefined();

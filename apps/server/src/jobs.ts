@@ -31,11 +31,11 @@ import { config } from './env';
 import { pruneUsage } from './services/quota';
 import { pruneLoginFailures } from './services/admin-guard';
 import { reminderImage } from './bot/catalog';
-import { COPY, type Card, type ReminderKind } from './bot/copy';
+import { COPY, NOTIFY_OFF, type Card, type ReminderKind } from './bot/copy';
 import { pickLang } from './bot/data';
 import { maintainBot } from './bot/maintain';
 import { notMuted } from './bot/mute';
-import { markPushed, pushAllowedSql } from './bot/cadence';
+import { markPushed, pushAllowedSql, pushQuietSql } from './bot/cadence';
 import { sendQuizInvites } from './bot/quiz/invites';
 import { sendCard } from './bot/send';
 import { ensurePlan } from './bot/daily/plan';
@@ -66,11 +66,14 @@ export function pickReminderKind(streak: number, lastActiveDay: string | null, t
   return streak >= STREAK_MIN ? 'streak' : 'lesson';
 }
 
-/** Картка нагадування: текст сценарію, кнопка Mini App і підказка, як вимкнути нагадування. */
+/**
+ * Картка нагадування: текст сценарію, кнопка Mini App і «🔕 Відключити сповіщення» одним натисканням (11.12; раніше — лише
+ * підказка «/stop» текстом, і найпростішим виходом було заблокувати бота).
+ */
 export function reminderCard(lang: string, kind: ReminderKind, streak: number): Card {
   const copy = COPY[pickLang(lang, null)];
   const card = kind === 'streak' ? copy.reminder.streak(streak) : kind === 'return' ? copy.reminder.return() : copy.reminder.lesson();
-  return { ...card, text: `${card.text}\n\n${copy.stopHint}` };
+  return { ...card, buttons: [...card.buttons, { label: copy.notify.off, data: NOTIFY_OFF }] };
 }
 
 /** Місцева година й ключ дня в поясі користувача; невідомий пояс — null (такого користувача пропускаємо). */
@@ -86,12 +89,12 @@ function localClock(now: Date, timeZone: string): { hour: number; day: string } 
 /** D1 приймає до 100 параметрів на запит; на один пояс їх 5. */
 const TZ_PER_QUERY = 16;
 
-type Target = { logId: string; telegramId: number; lang: string; kind: ReminderKind; streak: number; attempt: number; hour: number | null };
+type Target = { logId: string; telegramId: number; lang: string; kind: ReminderKind; streak: number; attempt: number; hour: number | null; /** Без звука: прошлое сообщение бота без отклика. */ quiet: boolean };
 
 /** Надіслати й записати результат у журнал. true — Telegram прийняв повідомлення. */
 async function deliver(t: Target, now: Date, stats: { calls: number }): Promise<boolean> {
   try {
-    const sent = await sendCard({ chatId: t.telegramId, stats }, reminderCard(t.lang, t.kind, t.streak), reminderImage(t.kind));
+    const sent = await sendCard({ chatId: t.telegramId, stats, silent: t.quiet }, reminderCard(t.lang, t.kind, t.streak), reminderImage(t.kind));
     await db.batch([
       db
         .update(notificationLog)
@@ -149,6 +152,7 @@ async function retryFailed(now: Date, budget: number, stats: { calls: number }):
       enabled: userSettings.notificationsEnabled,
       hour: userSettings.reminderHour,
       p: playerProgress,
+      quiet: sql<number>`${pushQuietSql(users.telegramId)}`,
     })
     .from(notificationLog)
     .innerJoin(users, eq(users.id, notificationLog.userId))
@@ -182,7 +186,7 @@ async function retryFailed(now: Date, budget: number, stats: { calls: number }):
     if (!claimed.length || skip) continue;
     const kind = REMINDER_KINDS.find((k) => k === r.log.template) ?? 'lesson';
     const streak = effectiveStreak(r.p?.streakCurrent ?? 0, r.p?.lastActiveDay ?? null, today, { premium: false, shieldDay: null, freezes: r.p?.streakFreezes ?? 0 });
-    if (await deliver({ logId: r.log.id, telegramId: r.telegramId, lang: r.lang, kind, streak, attempt: r.log.attempts + 1, hour: r.hour }, now, stats)) sent++;
+    if (await deliver({ logId: r.log.id, telegramId: r.telegramId, lang: r.lang, kind, streak, attempt: r.log.attempts + 1, hour: r.hour, quiet: !!Number(r.quiet) }, now, stats)) sent++;
   }
   return sent;
 }
@@ -231,7 +235,15 @@ export async function sendReminders(now = new Date(), budget = SEND_BUDGET, stat
       );
     });
     const candidates = await db
-      .select({ id: users.id, telegramId: users.telegramId, tz: userSettings.timezone, lang: userSettings.uiLanguage, hour: userSettings.reminderHour, p: playerProgress })
+      .select({
+        id: users.id,
+        telegramId: users.telegramId,
+        tz: userSettings.timezone,
+        lang: userSettings.uiLanguage,
+        hour: userSettings.reminderHour,
+        p: playerProgress,
+        quiet: sql<number>`${pushQuietSql(users.telegramId)}`,
+      })
       .from(users)
       .innerJoin(userSettings, eq(userSettings.userId, users.id))
       .leftJoin(playerProgress, eq(playerProgress.userId, users.id))
@@ -271,7 +283,7 @@ export async function sendReminders(now = new Date(), budget = SEND_BUDGET, stat
           continue;
         }
       }
-      if (await deliver({ logId: claimed[0].id, telegramId: u.telegramId, lang: u.lang, kind, streak, attempt: 1, hour: u.hour }, now, stats)) sent++;
+      if (await deliver({ logId: claimed[0].id, telegramId: u.telegramId, lang: u.lang, kind, streak, attempt: 1, hour: u.hour, quiet: !!Number(u.quiet) }, now, stats)) sent++;
     }
   }
   stats.complete = complete && stats.calls < budget;
@@ -284,7 +296,7 @@ export async function sendCampaignChunk(budget = SEND_BUDGET) {
   const c = await db.query.notificationCampaigns.findFirst({ where: eq(notificationCampaigns.status, 'SENDING'), orderBy: asc(notificationCampaigns.createdAt) });
   if (!c) return 0;
   const batch = await db
-    .select({ id: users.id, telegramId: users.telegramId, lang: userSettings.uiLanguage })
+    .select({ id: users.id, telegramId: users.telegramId, lang: userSettings.uiLanguage, quiet: sql<number>`${pushQuietSql(users.telegramId)}` })
     .from(users)
     .innerJoin(userSettings, eq(userSettings.userId, users.id))
     .where(campaignRecipients(c.cursor))
@@ -294,7 +306,7 @@ export async function sendCampaignChunk(budget = SEND_BUDGET) {
   for (const u of batch) {
     const text = campaignText(c.message, u.lang);
     try {
-      await botApi('sendMessage', { chat_id: u.telegramId, text, reply_markup: campaignMarkup() });
+      await botApi('sendMessage', { chat_id: u.telegramId, text, reply_markup: campaignMarkup(u.lang), ...(Number(u.quiet) ? { disable_notification: true } : {}) });
       sent++;
       // Рассылка — тоже сообщение без просьбы: вопрос дня, карточки и напоминания после неё подождут (bot/cadence.ts).
       await markPushed(u.telegramId, new Date(), 'campaign').catch(() => undefined);

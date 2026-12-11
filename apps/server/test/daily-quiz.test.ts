@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../src/db';
 import { botContacts, botQuizPlayers, dailyQuizPeople, dailyQuizPlan, dailyQuizQuestions, dailyQuizSends, playerProgress, userProfiles, userSettings, users } from '../src/db/schema';
-import { allPeople, dailyAudience, dailyEligibility, personByTelegramId, personLevel, quizLevel, type DailyPerson } from '../src/bot/daily/audience';
+import { allPeople, dailyAudience, dailyEligibility, dailyQuiet, personByTelegramId, personLevel, quizLevel, type DailyPerson } from '../src/bot/daily/audience';
 import { DAILY_CRON, runDailyQuizTick } from '../src/bot/daily/send';
 import worker from '../src/worker';
 import { readDailyRun } from '../src/bot/daily/state';
@@ -225,6 +225,23 @@ describe('кто получает', () => {
     expect(dailyEligibility(person({ ignored: 2, lastSentAt: t }))).toBe('ok');
     expect(dailyEligibility(person({ ignored: 3, lastSentAt: t, appSeenAt: new Date(t.getTime() + 1) }))).toBe('ok');
     expect(dailyEligibility(person({ ignored: 3, lastSentAt: t, contactSeenAt: new Date(t.getTime() + 1) }))).toBe('ok');
+  });
+
+  it('занятие в приложении — тоже отклик (11.12): без него пауза и «отдых», с ним — нет; без отклика — без звука', () => {
+    const t = new Date('2027-01-01T17:00:00Z');
+    const now = new Date('2027-01-05T17:00:00Z');
+    // Вход в приложение давний (токен живёт днями), но в день вопроса и позже человек занимался в приложении.
+    expect(dailyEligibility(person({ ignored: 3, lastSentAt: t, lastActiveDay: '2027-01-01' }), now)).toBe('ok');
+    expect(dailyEligibility(person({ ignored: 3, lastSentAt: t, lastActiveDay: '2026-12-31' }), now)).toBe('paused');
+    // Два сообщения без отклика — следующее через 7 дней; занятие после сообщения — обычные 3 дня (прошло 4).
+    expect(dailyEligibility(person({ lastPushAt: t, pushIgnored: 2 }), now)).toBe('resting');
+    expect(dailyEligibility(person({ lastPushAt: t, pushIgnored: 2, lastActiveDay: '2027-01-02' }), now)).toBe('ok');
+    // Без звука — только если прошлое сообщение осталось без отклика.
+    expect(dailyQuiet(person({}))).toBe(false);
+    expect(dailyQuiet(person({ lastPushAt: t, pushIgnored: 1 }))).toBe(true);
+    expect(dailyQuiet(person({ lastPushAt: t, pushIgnored: 1, lastActiveDay: '2027-01-01' }))).toBe(false);
+    expect(dailyQuiet(person({ lastPushAt: t, pushIgnored: 1, contactSeenAt: new Date(t.getTime() + 1) }))).toBe(false);
+    expect(dailyQuiet(person({ lastPushAt: t, pushIgnored: 1, appSeenAt: new Date(t.getTime() + 1) }))).toBe(false);
   });
 
   it('уровень: подтверждённый экзаменом, иначе тест или самооценка; без уровня — A1; B2 и выше — B2 (1.0, этап 3)', () => {

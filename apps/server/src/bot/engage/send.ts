@@ -11,7 +11,7 @@ import { activeLessonProgress } from '../../services/active-lesson';
 import { comebackOffer } from '../../services/comeback';
 import { listMissions } from '../../services/missions';
 import { sendWithPhoto } from '../quiz/engine';
-import { personLang, type DailyPerson } from '../daily/audience';
+import { dailyQuiet, personLang, type DailyPerson } from '../daily/audience';
 import { failStatus, noteDeliveryFailure } from '../daily/delivery';
 import { markPushed } from '../cadence';
 import type { Outcome } from '../daily/send';
@@ -131,7 +131,7 @@ export async function sendCard(p: DailyPerson, msg: Exclude<DailyMessage, { kind
   const where = and(eq(engageSends.day, day), eq(engageSends.telegramId, p.telegramId));
   const view = cardView(data, lang, cardSeed(p.telegramId, day));
   try {
-    await sendWithPhoto(p.telegramId, view.text, view.keyboard, view.image, stats);
+    await sendWithPhoto(p.telegramId, view.text, view.keyboard, view.image, stats, { silent: dailyQuiet(p) });
     await db.batch([db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where), markPushed(p.telegramId, now, 'card')]);
     return 'sent';
   } catch (e) {

@@ -286,12 +286,21 @@ export function resultView(round: Round, question: QuizQuestion, opts: { hasUser
 const pushToggle = (copy: QuizCopy, enabled: boolean) => (enabled ? { text: copy.pushOff, callback_data: 'qz:push:0' } : { text: copy.pushOn, callback_data: 'qz:push:1' });
 
 /** Фото с подписью; если Telegram отверг саму картинку — тот же текст сообщением. */
-export async function sendWithPhoto(chatId: number, text: string, keyboard: InlineKeyboard, image: string | null, stats?: { calls: number }): Promise<{ messageId: number | null; photo: boolean }> {
+export async function sendWithPhoto(
+  chatId: number,
+  text: string,
+  keyboard: InlineKeyboard,
+  image: string | null,
+  stats?: { calls: number },
+  /** silent — без звука и вибрации (прошлое сообщение бота без отклика, bot/cadence.ts `pushQuiet`). */
+  opts: { silent?: boolean } = {},
+): Promise<{ messageId: number | null; photo: boolean }> {
   const photo = image ? botImageUrl(image) : '';
+  const quiet = opts.silent ? { disable_notification: true } : {};
   if (photo.startsWith('https://')) {
     try {
       if (stats) stats.calls++;
-      const msg = await botApi<{ message_id: number }>('sendPhoto', { chat_id: chatId, photo, caption: text, parse_mode: 'HTML', reply_markup: keyboard });
+      const msg = await botApi<{ message_id: number }>('sendPhoto', { chat_id: chatId, photo, caption: text, parse_mode: 'HTML', ...quiet, reply_markup: keyboard });
       return { messageId: msg?.message_id ?? null, photo: true };
     } catch (e) {
       if (!isPhotoProblem(e)) throw e;
@@ -299,7 +308,7 @@ export async function sendWithPhoto(chatId: number, text: string, keyboard: Inli
     }
   }
   if (stats) stats.calls++;
-  const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', reply_markup: keyboard });
+  const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', ...quiet, reply_markup: keyboard });
   return { messageId: msg?.message_id ?? null, photo: false };
 }
 
@@ -391,7 +400,7 @@ async function resultFor(round: Round, question: QuizQuestion, user: BotUser | n
   return view;
 }
 
-/** Нажатия inline-кнопок квиза: ответ `qa:<вопрос>:<позиция>`, `qz:go`, `qz:next`, `qz:push:0|1`. */
+/** Нажатия inline-кнопок квиза: ответ `qa:<вопрос>:<позиция>`, `qz:go`, `qz:start` (приветствие), `qz:next`, `qz:push:0|1`. */
 export async function handleQuizCallback(cb: CallbackQuery, user: BotUser | null, lang: UiLang, now = new Date()): Promise<string> {
   const data = cb.data ?? '';
   const copy = QUIZ_COPY[lang];
@@ -404,8 +413,10 @@ export async function handleQuizCallback(cb: CallbackQuery, user: BotUser | null
   const answer = /^qa:([0-9a-f]{32}):(\d)$/.exec(data);
   if (answer) return answerRound(cb, answer[1], Number(answer[2]), user, now);
 
-  if (data === 'qz:go' || data === 'qz:next') {
-    const res = await startQuiz({ telegramId: cb.from.id, chatId: chat.id, lang, user, source: data === 'qz:go' ? 'push' : 'next' }, now);
+  if (data === 'qz:go' || data === 'qz:next' || data === 'qz:start') {
+    // «🧠 Проверь себя» из приветствия — как /quiz: человек сам попросил вопрос (в отчётах — источник command).
+    const source = data === 'qz:go' ? 'push' : data === 'qz:next' ? 'next' : 'command';
+    const res = await startQuiz({ telegramId: cb.from.id, chatId: chat.id, lang, user, source }, now);
     await toast(cb, res.status === 'cap' ? copy.cap(QUIZ_DAILY_CAP) : undefined);
     return res.status;
   }

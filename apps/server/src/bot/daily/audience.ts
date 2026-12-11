@@ -16,7 +16,7 @@ import { sql } from 'drizzle-orm';
 import type { UiLang } from '@polski-go/shared';
 import { db } from '../../db';
 import { pickLang } from '../data';
-import { pushResting } from '../cadence';
+import { lastResponseAt, pushQuiet, pushResting } from '../cadence';
 import type { DailyLevel } from './state';
 
 export const DAILY_IGNORED_MAX = 3;
@@ -61,6 +61,16 @@ export const EXCLUSIONS = ['banned', 'opted_out', 'blocked', 'no_chat', 'paused'
 
 const ms = (d: Date | null) => d?.getTime() ?? 0;
 
+/** Сообщение без звука: прошлое сообщение бота (любого вида) осталось без отклика — бот не дёргает телефон, но и не молчит. */
+export function dailyQuiet(p: DailyPerson): boolean {
+  return pushQuiet(p, lastResponseAt(p));
+}
+
+/** Был ли отклик после прошлого вопроса дня: бот, вход в приложение или занятие в приложении в день вопроса и позже. */
+export function answeredSinceLastQuiz(p: DailyPerson): boolean {
+  return !!p.lastSentAt && ms(lastResponseAt(p, p.lastSentAt)) > ms(p.lastSentAt);
+}
+
 /** `now` — для правила «не чаще раза в 3 дня»: без него отдых не проверяется (вызывающий проверил его сам). */
 export function dailyEligibility(p: DailyPerson, now: Date | null = new Date()): Eligibility {
   if (p.banned) return 'banned';
@@ -68,8 +78,8 @@ export function dailyEligibility(p: DailyPerson, now: Date | null = new Date()):
   if (p.blockedAt) return 'blocked';
   // «Нет чата с ботом» снимается, когда человек написал боту или Telegram сообщил при входе, что писать ему можно.
   if (p.noChatAt && Math.max(ms(p.contactSeenAt), ms(p.writeAllowedAt)) <= ms(p.noChatAt)) return 'no_chat';
-  if (p.ignored >= DAILY_IGNORED_MAX && p.lastSentAt && Math.max(ms(p.contactSeenAt), ms(p.appSeenAt)) <= ms(p.lastSentAt)) return 'paused';
-  if (now && pushResting(p.lastPushAt, now, p.pushIgnored, new Date(Math.max(ms(p.contactSeenAt), ms(p.appSeenAt))))) return 'resting';
+  if (p.ignored >= DAILY_IGNORED_MAX && p.lastSentAt && ms(lastResponseAt(p, p.lastSentAt)) <= ms(p.lastSentAt)) return 'paused';
+  if (now && pushResting(p.lastPushAt, now, p.pushIgnored, lastResponseAt(p))) return 'resting';
   return 'ok';
 }
 

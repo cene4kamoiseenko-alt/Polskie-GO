@@ -16,7 +16,7 @@ import { botQuizPlayers, notificationLog, userSettings, users } from '../../db/s
 import { botApi, TelegramError } from '../../lib/telegram';
 import { pickLang } from '../data';
 import { notMuted } from '../mute';
-import { markPushed, pushAllowedSql } from '../cadence';
+import { markPushed, pushAllowedSql, pushQuietSql } from '../cadence';
 import { QUIZ_COPY } from './copy';
 import { inviteAllowed } from './engine';
 
@@ -57,7 +57,15 @@ export async function sendQuizInvites(now: Date, budget: number, out: { complete
   }
 
   const rows = await db
-    .select({ id: users.id, telegramId: users.telegramId, tz: userSettings.timezone, lang: userSettings.uiLanguage, reminderHour: userSettings.reminderHour, player: botQuizPlayers })
+    .select({
+      id: users.id,
+      telegramId: users.telegramId,
+      tz: userSettings.timezone,
+      lang: userSettings.uiLanguage,
+      reminderHour: userSettings.reminderHour,
+      player: botQuizPlayers,
+      quiet: sql<number>`${pushQuietSql(users.telegramId)}`,
+    })
     .from(users)
     .innerJoin(userSettings, eq(userSettings.userId, users.id))
     .innerJoin(botQuizPlayers, eq(botQuizPlayers.telegramId, users.telegramId))
@@ -93,7 +101,7 @@ export async function sendQuizInvites(now: Date, budget: number, out: { complete
     calls++;
     try {
       const view = inviteView(pickLang(r.lang, null));
-      const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: r.telegramId, ...view });
+      const msg = await botApi<{ message_id: number }>('sendMessage', { chat_id: r.telegramId, ...view, ...(Number(r.quiet) ? { disable_notification: true } : {}) });
       await db.batch([
         db.update(notificationLog).set({ status: 'SENT', method: 'sendMessage', sentAt: now, telegramMessageId: msg?.message_id ?? null, updatedAt: now }).where(eq(notificationLog.id, claimed[0].id)),
         db.update(botQuizPlayers).set({ ignoredPushes: sql`${botQuizPlayers.ignoredPushes} + 1`, updatedAt: now }).where(eq(botQuizPlayers.telegramId, r.telegramId)),

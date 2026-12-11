@@ -50,12 +50,45 @@ export function pushResting(lastPushAt: Date | null, now: Date, ignored = 0, act
   return lastPushAt.getTime() >= pushQuietSince(now, pushGapDays(responded ? 0 : ignored)).getTime();
 }
 
-/** SQL: был ли отклик после последнего сообщения (`row` — строка daily_quiz_people с колонками telegram_id и last_push_at). */
+/**
+ * SQL: был ли отклик после последнего сообщения (`row` — строка daily_quiz_people с колонками telegram_id и last_push_at):
+ * написал или нажал кнопку в боте, вошёл в приложение или занимался в приложении в день сообщения и позже (11.12: вход
+ * обновляется не при каждом открытии — приложение держит токен днями, поэтому занятия считаются отдельно, иначе каждый день
+ * занимающийся игрок выглядел бы «молчащим» и получал бы сообщения реже).
+ */
 const respondedSql = (row: string) =>
   sql.raw(
     `(EXISTS (SELECT 1 FROM bot_contacts bc WHERE bc.telegram_id = ${row}.telegram_id AND bc.last_seen_at > ${row}.last_push_at)` +
-      ` OR EXISTS (SELECT 1 FROM users ux WHERE ux.telegram_id = ${row}.telegram_id AND ux.last_seen_at > ${row}.last_push_at))`,
+      ` OR EXISTS (SELECT 1 FROM users ux WHERE ux.telegram_id = ${row}.telegram_id AND ux.last_seen_at > ${row}.last_push_at)` +
+      ` OR EXISTS (SELECT 1 FROM users ux JOIN player_progress pp ON pp.user_id = ux.id WHERE ux.telegram_id = ${row}.telegram_id` +
+      ` AND pp.last_active_day >= date(${row}.last_push_at / 1000, 'unixepoch')))`,
   );
+
+/**
+ * Последний отклик человека для `pushResting`: бот, вход в приложение или день занятий (как в `respondedSql`).
+ * `ref` — сообщение, отклик на которое ищем (по умолчанию последнее сообщение бота).
+ */
+export function lastResponseAt(
+  p: { contactSeenAt: Date | null; appSeenAt: Date | null; lastActiveDay: string | null; lastPushAt: Date | null },
+  ref: Date | null = p.lastPushAt,
+): Date | null {
+  const seen = Math.max(p.contactSeenAt?.getTime() ?? 0, p.appSeenAt?.getTime() ?? 0);
+  const studied = !!ref && !!p.lastActiveDay && p.lastActiveDay >= ref.toISOString().slice(0, 10);
+  const at = studied ? Math.max(seen, ref!.getTime() + 1) : seen;
+  return at ? new Date(at) : null;
+}
+
+/**
+ * Тихое сообщение (без звука и вибрации, `disable_notification`): прошлое сообщение бота осталось без отклика. Сообщение
+ * приходит как обычно, но не дёргает телефон человека, которому сейчас не до польского, — меньше поводов заблокировать бота.
+ */
+export function pushQuiet(p: { pushIgnored: number; lastPushAt: Date | null }, respondedAt: Date | null): boolean {
+  return !!p.lastPushAt && p.pushIgnored >= 1 && !(respondedAt && respondedAt.getTime() > p.lastPushAt.getTime());
+}
+
+/** SQL-вариант `pushQuiet` для выборок напоминаний и приглашений (1 — тихо). */
+export const pushQuietSql = (telegramIdColumn: unknown): SQL =>
+  sql`EXISTS (SELECT 1 FROM daily_quiz_people dqp WHERE dqp.telegram_id = ${telegramIdColumn} AND dqp.last_push_at IS NOT NULL AND dqp.push_ignored >= 1 AND NOT ${respondedSql('dqp')})`;
 
 /**
  * Отметить сообщение (для db.batch или await): время, вид и счёт «без отклика» — 1, если это первое сообщение или человек

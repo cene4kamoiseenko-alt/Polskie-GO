@@ -611,7 +611,7 @@ a.post('/users/:id/message', rateLimit(30, 10 * 60_000, 'admin-user-message'), a
   if (!user) throw notFound();
   if (user.telegramId <= 0) throw badRequest('no_telegram');
   if (!getBindings().TELEGRAM_BOT_TOKEN) throw badRequest('bot_not_configured');
-  await sendBotText(user.telegramId, text, false);
+  await sendBotText(user.telegramId, text, null);
   await audit(c, 'message', 'user', id, { chars: text.length });
   return c.json({ ok: true });
 });
@@ -1056,7 +1056,7 @@ a.post('/campaigns/:id/test', rateLimit(20, 10 * 60_000, 'admin-campaign-test'),
   if (!getBindings().TELEGRAM_BOT_TOKEN) throw badRequest('bot_not_configured');
   const player = await findTelegramPlayer(who);
   const used = lang ?? player.lang ?? 'uk';
-  await sendBotText(player.telegramId, campaignText(camp.message, used));
+  await sendBotText(player.telegramId, campaignText(camp.message, used), used);
   await audit(c, 'test', 'campaign', id, { userId: player.id, lang: used });
   return c.json({ ok: true, to: { id: player.id, firstName: player.firstName, username: player.username }, lang: used });
 });

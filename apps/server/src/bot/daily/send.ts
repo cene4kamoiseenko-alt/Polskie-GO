@@ -24,7 +24,7 @@ import { sendWithPhoto } from '../quiz/engine';
 import { markPushed } from '../cadence';
 import { QUESTION_BY_ID } from '../quiz/questions';
 import { isQuizScene, quizSceneFile, type QuizScene } from '../quiz/scenes';
-import { dailyEligibility, personLang, personLevel, scanPeople, type DailyPerson } from './audience';
+import { answeredSinceLastQuiz, dailyEligibility, dailyQuiet, personLang, personLevel, scanPeople, type DailyPerson } from './audience';
 import { ensurePlan, planDay, type PlanRow } from './plan';
 import { DAILY_LEVELS, isSendingDay, readDailyRun, readDailyState, sendWindow, warsawDay, writeDailyRun, type DailyLevel } from './state';
 import { dailyQuestionView, type DailyExtra } from './views';
@@ -90,10 +90,9 @@ async function sendTo(p: DailyPerson, row: PlanRow, day: string, now: Date, stat
   try {
     await db.insert(botQuizRounds).values({ id: roundId, telegramId: p.telegramId, chatId: p.telegramId, questionId: q.id, optionOrder: order, lang, source: 'daily', status: 'OPEN', sentAt: now });
     const view = dailyQuestionView(q, order, lang, roundId, extraFor(p, now));
-    const sent = await sendWithPhoto(p.telegramId, view.text, view.keyboard, quizSceneFile(image), stats);
-    // Активность с прошлой отправки (писал боту, открывал приложение) обнуляет счёт пропусков: этот вопрос — первый без ответа.
-    const active = Math.max(p.contactSeenAt?.getTime() ?? 0, p.appSeenAt?.getTime() ?? 0) > (p.lastSentAt?.getTime() ?? 0);
-    const ignored = !p.lastSentAt || active ? 1 : p.ignored + 1;
+    const sent = await sendWithPhoto(p.telegramId, view.text, view.keyboard, quizSceneFile(image), stats, { silent: dailyQuiet(p) });
+    // Активность с прошлой отправки (писал боту, открывал приложение, занимался в нём) обнуляет счёт пропусков: этот вопрос — первый без ответа.
+    const ignored = !p.lastSentAt || answeredSinceLastQuiz(p) ? 1 : p.ignored + 1;
     await db.batch([
       db.update(botQuizRounds).set({ messageId: sent.messageId, hasPhoto: sent.photo }).where(eq(botQuizRounds.id, roundId)),
       db.update(dailyQuizSends).set({ status: 'SENT', roundId, sentAt: now, leaseUntil: null }).where(where),

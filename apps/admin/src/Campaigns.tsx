@@ -1,7 +1,7 @@
 /**
  * «Рассылки» (обновление 2026-11-13). Раньше — общая таблица и «отправить» без проверки. Теперь:
  *  • сколько человек получат сообщение и на каком языке — до отправки;
- *  • предпросмотр как в Telegram: тот же текст и та же кнопка «🚀 POLSKI GO»;
+ *  • предпросмотр как в Telegram: тот же текст и те же кнопки «🚀 POLSKI GO» и «🔕 Отключить уведомления» (11.12);
  *  • пробное сообщение себе (или любому игроку по Telegram ID / @username) — ровно то, что получат все;
  *  • ход отправки с полосой, остановка идущей рассылки; отправленная рассылка не меняется и не удаляется (сервер это проверяет).
  */
@@ -40,8 +40,11 @@ function saveTestRecipient(v: string) {
   }
 }
 
-/** Пузырь сообщения бота: текст как есть (без разметки — бот шлёт обычный текст) и кнопка под ним. */
-function Preview({ text }: { text: string }) {
+/** Выключатель под рассылкой на языке получателя (как на сервере: bot/copy.ts `notify.off`). */
+const NOTIFY_OFF: Record<string, string> = { uk: '🔕 Вимкнути сповіщення', ru: '🔕 Отключить уведомления', en: '🔕 Turn off notifications' };
+
+/** Пузырь сообщения бота: текст как есть (без разметки — бот шлёт обычный текст) и кнопки под ним. */
+function Preview({ text, lang = 'ru' }: { text: string; lang?: string }) {
   return (
     <div className="rounded-2xl bg-[#d7e6f2] p-4" data-campaign-preview>
       <div className="max-w-sm">
@@ -49,6 +52,7 @@ function Preview({ text }: { text: string }) {
           {text || <span className="text-[#6b7280]">Текст сообщения появится здесь</span>}
         </div>
         <div className="mt-1 rounded-xl bg-white/70 py-2 text-center text-[13px] font-semibold text-[#1f5f9e] shadow-sm">🚀 POLSKI GO</div>
+        <div className="mt-1 rounded-xl bg-white/70 py-2 text-center text-[13px] font-semibold text-[#1f5f9e] shadow-sm">{NOTIFY_OFF[lang] ?? NOTIFY_OFF.uk}</div>
       </div>
     </div>
   );
@@ -142,7 +146,7 @@ function Editor({ initial, audience, onClose }: { initial: Campaign | null; audi
         </div>
         <div>
           <div className="mb-2 text-sm font-semibold text-slate-700">Так увидит игрок</div>
-          <Preview text={f.message[lang] || (lang !== 'uk' ? f.message.uk : '')} />
+          <Preview text={f.message[lang] || (lang !== 'uk' ? f.message.uk : '')} lang={lang} />
           <p className="mt-2 text-xs text-slate-500">Кнопка открывает приложение. Получат: <AudienceLine a={audience} /></p>
         </div>
       </form>

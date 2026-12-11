@@ -5,7 +5,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db';
-import { adminAuditLogs, notificationCampaigns, paymentEvents, playerReports, supportRequests, userSettings, users } from '../src/db/schema';
+import { adminAuditLogs, botContacts, dailyQuizPeople, notificationCampaigns, paymentEvents, playerProgress, playerReports, supportRequests, userSettings, users } from '../src/db/schema';
 import { sendCampaignChunk } from '../src/jobs';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram, tgError } from './tg-fake';
@@ -179,12 +179,15 @@ describe('рассылки', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].params).toMatchObject({ chat_id: me.telegramId, text: 'Новые уроки!' });
     expect(calls[0].params.reply_markup.inline_keyboard[0][0].web_app).toBeTruthy();
+    // Под рассылкой — выключатель одним нажатием на языке рассылки (11.12): раньше выйти можно было только блокировкой бота.
+    expect(calls[0].params.reply_markup.inline_keyboard[1]).toEqual([{ text: '🔕 Отключить уведомления', callback_data: 'nt:off' }]);
     expect((await root('POST', `/campaigns/${id}/test`, { who: '@nobody_here_123' })).body.error).toBe('player_not_found');
     // @username без учёта регистра и язык по выбору
     await db.update(users).set({ username: 'Olena_Test' }).where(eq(users.id, me.user.id));
     const byName = await root('POST', `/campaigns/${id}/test`, { who: '@olena_test', lang: 'uk' });
     expect(byName.body).toMatchObject({ ok: true, lang: 'uk' });
     expect(calls.at(-1)!.params.text).toBe('Нові уроки!');
+    expect(calls.at(-1)!.params.reply_markup.inline_keyboard[1][0].text).toBe('🔕 Вимкнути сповіщення');
     expect((await root('GET', '/campaigns')).body.items.find((x: { id: string }) => x.id === id).status).toBe('DRAFT');
 
     expect((await root('POST', `/campaigns/${id}/send`, {})).status).toBe(200);
@@ -199,6 +202,35 @@ describe('рассылки', () => {
     const n = calls.length;
     await sendCampaignChunk(10);
     expect(calls.slice(n).some((c) => c.params.text === 'Новые уроки!')).toBe(false);
+  });
+
+  it('кто заблокировал бота — не в охвате; кто не ответил на прошлое сообщение — получает без звука', async () => {
+    const DAY = 86_400_000;
+    const [open, quiet, blocked] = [await login(), await login(), await login()];
+    const before = (await root('GET', '/campaigns')).body.audience.total;
+    for (const u of [open, quiet, blocked]) await db.update(userSettings).set({ notificationsEnabled: true, uiLanguage: 'ru' }).where(eq(userSettings.userId, u.user.id));
+    // Бот заблокирован (my_chat_member: kicked): сообщение всё равно не дойдёт.
+    await db.insert(botContacts).values({ telegramId: blocked.telegramId, firstSeenAt: new Date(Date.now() - 9 * DAY), lastSeenAt: new Date(Date.now() - 9 * DAY), blockedAt: new Date(Date.now() - DAY) });
+    // Прошлое сообщение бота (5 дней назад) без отклика: ни бота, ни входа, ни занятий после него.
+    await db.update(users).set({ lastSeenAt: new Date(Date.now() - 10 * DAY) }).where(eq(users.id, quiet.user.id));
+    await db.update(playerProgress).set({ lastActiveDay: null }).where(eq(playerProgress.userId, quiet.user.id));
+    await db.insert(dailyQuizPeople).values({ telegramId: quiet.telegramId, lastPushAt: new Date(Date.now() - 5 * DAY), pushIgnored: 1 });
+    expect((await root('GET', '/campaigns')).body.audience.total - before).toBe(2);
+
+    const created = await root('POST', '/resources/campaigns', { title: 'Тихо', kind: 'event', message: { uk: 'Тиха розсилка', ru: 'Тихая рассылка' } });
+    const id = created.body.id as string;
+    const calls = fakeTelegram();
+    expect((await root('POST', `/campaigns/${id}/send`, {})).status).toBe(200);
+    for (let i = 0; i < 20; i++) {
+      const row = (await db.select().from(notificationCampaigns).where(eq(notificationCampaigns.id, id)))[0];
+      if (row.status !== 'SENDING') break;
+      await sendCampaignChunk(1000);
+    }
+    const ours = (tg: number) => calls.find((c) => c.params.chat_id === tg && c.params.text === 'Тихая рассылка');
+    expect(ours(blocked.telegramId)).toBeUndefined();
+    expect(ours(open.telegramId)!.params.disable_notification).toBeUndefined();
+    expect(ours(open.telegramId)!.params.reply_markup.inline_keyboard[1][0].callback_data).toBe('nt:off');
+    expect(ours(quiet.telegramId)!.params.disable_notification).toBe(true);
   });
 
   it('остановка во время порции не превращается в «отправлена»', async () => {

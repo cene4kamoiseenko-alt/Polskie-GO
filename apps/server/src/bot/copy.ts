@@ -21,10 +21,21 @@ export type Vars = {
   /** Реально назначенные на сегодня активные задания. */
   quests?: QuestRef[] | null;
 };
-/** Кнопка экрана Mini App или прямая ссылка (только наш канал @polskigoo в приветствии, 2026-11-23). */
-export type Button = { label: string; screen: BotScreen } | { label: string; url: string };
+/**
+ * Кнопка экрана Mini App, прямая ссылка (только наш канал @polskigoo в приветствии, 2026-11-23) или действие прямо в чате
+ * (`data` — callback_data: быстрый вопрос, выключатель уведомлений; только в личном чате).
+ */
+export type Button = { label: string; screen: BotScreen } | { label: string; url: string } | { label: string; data: string };
 /** Последняя кнопка приветствия: наш Telegram-канал (подписка открывает секретную миссию в приложении). */
 const channel = (label: string): Button => ({ label, url: SOCIAL_LINKS.telegram });
+/**
+ * Кнопка «🧠 Проверь себя» в приветствии (11.12): новичку есть что сделать прямо в чате, а не только «открой приложение».
+ * Приветствие было единственным сообщением, после которого человек решал, оставить ли бота, и в нём не было ничего, кроме ссылок.
+ */
+export const QUICK_QUESTION = 'qz:start';
+/** Выключатель уведомлений под напоминанием и рассылкой. */
+export const NOTIFY_OFF = 'nt:off';
+export const NOTIFY_ON = 'nt:on';
 export type Card = { text: string; buttons: Button[] };
 export type CardKind = 'start' | 'startBack' | 'lesson' | 'map' | 'words' | 'quests' | 'profile' | 'settings' | 'help' | 'stop';
 export type ReminderKind = 'lesson' | 'streak' | 'return';
@@ -35,7 +46,11 @@ type LangCopy = {
   stopFailed: string;
   profileUnavailable: Card;
   reminder: { lesson: () => Card; streak: (days: number) => Card; return: () => Card };
-  stopHint: string;
+  /**
+   * «🔕 Отключить уведомления» под напоминанием и рассылкой (`nt:off` / `nt:on`, 11.12): раньше у напоминания была лишь
+   * подсказка «/stop» текстом, у рассылки — ничего, и выключить их одним нажатием можно было только блокировкой бота.
+   */
+  notify: { off: string; on: string; offDone: string; onDone: string; failed: string };
   /** Оплата Premium у Stars: підтвердження, повернення, /paysupport і /terms (вимоги Telegram до оплат у ботах). */
   premium: { activated: string; refunded: string; paySupport: string; supportReceived: string; supportFailed: string; terms: string };
 };
@@ -87,6 +102,7 @@ const ru: LangCopy = {
     ),
     buttons: [
       { label: '🚀 Начать путешествие', screen: 'home' },
+      { label: '🧠 Проверь себя: 1 вопрос', data: QUICK_QUESTION },
       { label: '📚 Мои уроки', screen: 'learn' },
       { label: '🗺 Карта Польши', screen: 'map' },
       channel('📣 Наш канал Polski Go'),
@@ -292,7 +308,13 @@ const ru: LangCopy = {
       buttons: [{ label: '🚀 Вернуться в игру', screen: 'home' }],
     }),
   },
-  stopHint: '🔕 /stop — отключить напоминания и вопрос дня',
+  notify: {
+    off: '🔕 Отключить уведомления',
+    on: '🔔 Включить уведомления',
+    offDone: 'Готово: напоминания и рассылки больше не придут. Вернуть — кнопкой «🔔» или в настройках приложения.',
+    onDone: 'Уведомления снова включены',
+    failed: 'Не получилось — попробуй ещё раз чуть позже',
+  },
   premium: {
     activated: '👑 Premium активирован! Dziękujemy! 🦫\nЧто входит и условия — /terms. Вопросы по оплате — /paysupport.',
     refunded: '↩️ Звёзды за Premium возвращены, Premium по этому платежу отключён.',
@@ -338,6 +360,7 @@ const uk: LangCopy = {
     ),
     buttons: [
       { label: '🚀 Розпочати подорож', screen: 'home' },
+      { label: '🧠 Перевір себе: 1 питання', data: QUICK_QUESTION },
       { label: '📚 Мої уроки', screen: 'learn' },
       { label: '🗺 Карта Польщі', screen: 'map' },
       channel('📣 Наш канал Polski Go'),
@@ -543,7 +566,13 @@ const uk: LangCopy = {
       buttons: [{ label: '🚀 Повернутися до гри', screen: 'home' }],
     }),
   },
-  stopHint: '🔕 /stop — вимкнути нагадування й питання дня',
+  notify: {
+    off: '🔕 Вимкнути сповіщення',
+    on: '🔔 Увімкнути сповіщення',
+    offDone: 'Готово: нагадування й розсилки більше не надходитимуть. Повернути — кнопкою «🔔» або в налаштуваннях застосунку.',
+    onDone: 'Сповіщення знову увімкнено',
+    failed: 'Не вийшло — спробуй ще раз трохи згодом',
+  },
   premium: {
     activated: '👑 Premium активовано! Dziękujemy! 🦫\nЩо входить і умови — /terms. Питання щодо оплати — /paysupport.',
     refunded: '↩️ Зірки за Premium повернуто, Premium за цим платежем вимкнено.',
@@ -589,6 +618,7 @@ const en: LangCopy = {
     ),
     buttons: [
       { label: '🚀 Start the journey', screen: 'home' },
+      { label: '🧠 Try one question', data: QUICK_QUESTION },
       { label: '📚 My lessons', screen: 'learn' },
       { label: '🗺 Map of Poland', screen: 'map' },
       channel('📣 Our Polski Go channel'),
@@ -794,7 +824,13 @@ const en: LangCopy = {
       buttons: [{ label: '🚀 Back to the game', screen: 'home' }],
     }),
   },
-  stopHint: '🔕 /stop — turn off reminders and the daily question',
+  notify: {
+    off: '🔕 Turn off notifications',
+    on: '🔔 Turn notifications on',
+    offDone: 'Done: no more reminders or announcements. To bring them back, tap «🔔» or use the app settings.',
+    onDone: 'Notifications are back on',
+    failed: 'That didn’t work — please try again a bit later',
+  },
   premium: {
     activated: '👑 Premium is on! Dziękujemy! 🦫\nWhat’s included and the terms: /terms. Payment questions: /paysupport.',
     refunded: '↩️ Your Stars for Premium were refunded; Premium from that payment is off.',
