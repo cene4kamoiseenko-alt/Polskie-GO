@@ -106,12 +106,20 @@ function planMetric(metric: Metric, userId: string, p: Progress, adjust: Record<
       return counted(db.select({ n: count() }).from(userCities).where(and(eq(userCities.userId, userId), isNotNull(userCities.bossPassedAt))));
     case 'PURCHASES':
       return counted(db.select({ n: count() }).from(userInventory).where(and(eq(userInventory.userId, userId), eq(userInventory.source, 'shop'))));
+    // Значок «Друзья» — только друзья из Telegram (решение владельца 11.12, аудит безопасности 2026-12): гость создаётся одним
+    // запросом без телефона (отрицательный telegram_id), и 25 гостей по своей ссылке давали все уровни значка и 1 600 Złotki.
     case 'FRIENDS':
       return counted(
         db
           .select({ n: count() })
           .from(friendships)
-          .where(and(eq(friendships.status, 'ACCEPTED'), or(eq(friendships.requesterId, userId), eq(friendships.addresseeId, userId)))),
+          .where(
+            and(
+              eq(friendships.status, 'ACCEPTED'),
+              or(eq(friendships.requesterId, userId), eq(friendships.addresseeId, userId)),
+              sql`EXISTS (SELECT 1 FROM users o WHERE o.telegram_id > 0 AND o.id = CASE WHEN ${friendships.requesterId} = ${userId} THEN ${friendships.addresseeId} ELSE ${friendships.requesterId} END)`,
+            ),
+          ),
       );
     case 'STORY_QUESTS':
       return counted(storyQuests(userId));

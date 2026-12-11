@@ -171,10 +171,16 @@ export async function respondFriend(userId: string, friendshipId: string, accept
     return { status: 'REMOVED' };
   }
   if (f.addresseeId !== userId) throw badRequest('not_addressee');
-  const progress = await db.select().from(playerProgress).where(inArray(playerProgress.userId, [userId, f.requesterId]));
+  const [progress, people] = await db.batch([
+    db.select().from(playerProgress).where(inArray(playerProgress.userId, [userId, f.requesterId])),
+    db.select({ id: users.id, telegramId: users.telegramId }).from(users).where(inArray(users.id, [userId, f.requesterId])),
+  ]);
+  const fromTelegram = new Set(people.filter((u) => u.telegramId > 0).map((u) => u.id));
   const stmts = [db.update(friendships).set({ status: 'ACCEPTED' }).where(eq(friendships.id, f.id))];
   for (const p of progress) {
-    const adj: Record<string, number> = f.status === 'ACCEPTED' ? {} : { FRIENDS: 1 };
+    // Значку «Друзья» засчитывается только друг из Telegram (см. метрику FRIENDS в achievements.ts).
+    const other = p.userId === f.requesterId ? f.addresseeId : f.requesterId;
+    const adj: Record<string, number> = f.status === 'ACCEPTED' || !fromTelegram.has(other) ? {} : { FRIENDS: 1 };
     stmts.push(...((await evaluateAchievements(p.userId, p, adj)).stmts as never[]));
   }
   await atomic(stmts);

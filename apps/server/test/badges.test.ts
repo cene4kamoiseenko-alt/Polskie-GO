@@ -9,7 +9,7 @@ import { atomic, db } from '../src/db';
 import { achievements, playerProgress, userAchievements, userBadges, walletTransactions } from '../src/db/schema';
 import { BADGE_ZLOTKI, BADGES } from '../src/content/badges';
 import { evaluateAchievements } from '../src/services/achievements';
-import { disposeEnv, login } from './helpers';
+import { disposeEnv, login, request } from './helpers';
 
 afterAll(disposeEnv);
 
@@ -134,5 +134,43 @@ describe('значки: экран и витрина', () => {
     const ok = await call('PUT', '/api/profile/showcase', { badges: ['bez-bledow'] });
     expect([ok.status, ok.body.showcase]).toEqual([200, ['bez-bledow']]);
     expect((await call('GET', '/api/badges')).body.showcase).toEqual(['bez-bledow']);
+  });
+});
+
+describe('значок «Друзья»: только друзья из Telegram (решение владельца 11.12)', () => {
+  let ip = 1;
+  const guestByRef = async (code: string) => {
+    const r = await request('POST', '/api/auth/guest', { platform: 'twa', language: 'ru', startParam: `ref_${code}` }, { 'cf-connecting-ip': `10.7.${Math.floor(ip / 250)}.${ip++ % 250}` });
+    expect(r.status).toBe(200);
+  };
+
+  it('гости по своей ссылке не дают уровни; друг из Telegram — даёт', async () => {
+    const a = await login();
+    const code = (await a.call('GET', '/api/friends')).body.referralCode;
+    for (let i = 0; i < 3; i++) await guestByRef(code);
+    const accepted = (await a.call('GET', '/api/friends')).body.friends.filter((f: { status: string }) => f.status === 'ACCEPTED');
+    // Гости по ссылке становятся друзьями, как раньше, — меняется только счёт значка.
+    expect(accepted).toHaveLength(3);
+    await evaluate(a.user.id);
+    expect(await row(a.user.id, 'przyjaciele')).toBeUndefined();
+
+    const b = await login();
+    expect((await b.call('POST', '/api/friends', { code })).body.status).toBe('PENDING');
+    const incoming = (await a.call('GET', '/api/friends')).body.friends.find((f: { incoming: boolean }) => f.incoming);
+    expect((await a.call('POST', `/api/friends/${incoming.id}/respond`, { accept: true })).body.status).toBe('ACCEPTED');
+    expect(await row(a.user.id, 'przyjaciele')).toMatchObject({ level: 1 });
+    expect(await row(b.user.id, 'przyjaciele')).toMatchObject({ level: 1 });
+    expect(await badgeTx(a.user.id)).toEqual(['badge:przyjaciele:1=50']);
+  });
+
+  it('принять в друзья гостя — значок не растёт', async () => {
+    const a = await login();
+    const g = await request('POST', '/api/auth/guest', { platform: 'twa', language: 'ru' }, { 'cf-connecting-ip': `10.8.0.${ip++ % 250}` });
+    const guestCall = (method: 'GET' | 'POST', url: string, body?: unknown) => request(method, url, body, { authorization: `Bearer ${g.body.token}` });
+    const code = (await guestCall('GET', '/api/friends')).body.referralCode;
+    expect((await a.call('POST', '/api/friends', { code })).body.status).toBe('PENDING');
+    const incoming = (await guestCall('GET', '/api/friends')).body.friends.find((f: { incoming: boolean }) => f.incoming);
+    expect((await guestCall('POST', `/api/friends/${incoming.id}/respond`, { accept: true })).body.status).toBe('ACCEPTED');
+    expect(await row(a.user.id, 'przyjaciele')).toBeUndefined();
   });
 });
