@@ -1,0 +1,25 @@
+# Отчёт по боту на боевой базе (scripts/bot-report.mjs): блокировки, рассылки, ответы, ошибки доставки, журнал ошибок.
+# Только чтение и только сводные числа (без имён и Telegram id). Итог — в Summary запуска и в журнале шага.
+# Запуск: Actions → «Bot report» → Run workflow. Секреты — environment «production-backup».
+name: Bot report
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    environment: production-backup
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Отчёт
+        run: node scripts/bot-report.mjs

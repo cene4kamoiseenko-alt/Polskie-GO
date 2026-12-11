@@ -1,0 +1,85 @@
+# Удаление старой базы `polski-go` (регион OC), оставшейся после переезда в Европу 28.11 (docs/OPERATIONS_RU.md).
+# Решение владельца 11.12: «удаляй, если ничего не потеряли во время переноса».
+#
+# Запуск: Actions → «D1 delete old base» → Run workflow.
+#   mode = check  — только проверка (scripts/d1-old-check.mjs), ничего не меняется;
+#   mode = delete — проверка → зашифрованная копия старой базы (артефакт на 90 дней) → удаление. В поле confirm — слово УДАЛИТЬ.
+# Удаление невозможно, если: проверка нашла записи после переезда или потерянные записи; имя или id совпадают с боевой базой
+# из wrangler.jsonc; копия не сохранилась. Секреты — environment «production-backup» (как у ночной копии).
+name: D1 delete old base
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check — только проверка; delete — проверка, копия и удаление'
+        type: choice
+        options: [check, delete]
+        default: check
+      confirm:
+        description: 'Для удаления напишите УДАЛИТЬ'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-old-delete
+  cancel-in-progress: false
+
+jobs:
+  old-base:
+    runs-on: ubuntu-latest
+    environment: production-backup
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      OLD_DB: polski-go
+      WRANGLER: npx --yes wrangler@4.152.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Сторож
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.mode }}" = "delete" ] && [ "${{ inputs.confirm }}" != "УДАЛИТЬ" ]; then
+            echo "::error::Для удаления в поле confirm нужно слово УДАЛИТЬ"; exit 1
+          fi
+          read -r PROD_NAME PROD_ID < <(node -e "import('./scripts/staging-guard.mjs').then(({ parseJsonc }) => { const c = parseJsonc(require('fs').readFileSync('wrangler.jsonc', 'utf8')).d1_databases[0]; console.log(c.database_name, c.database_id); })")
+          echo "Боевая база: $PROD_NAME ($PROD_ID)"
+          if [ "$PROD_NAME" = "$OLD_DB" ]; then echo "::error::$OLD_DB — это боевая база из wrangler.jsonc"; exit 1; fi
+          OLD_ID=$($WRANGLER d1 list --json | node -e "const l = JSON.parse(require('fs').readFileSync(0, 'utf8')); const d = l.find((x) => x.name === process.env.OLD_DB); console.log(d ? d.uuid : '')")
+          if [ -z "$OLD_ID" ]; then echo "::error::Базы $OLD_DB в аккаунте нет (уже удалена?)"; exit 1; fi
+          if [ "$OLD_ID" = "$PROD_ID" ]; then echo "::error::id старой базы совпадает с боевой"; exit 1; fi
+          echo "Старая база: $OLD_DB ($OLD_ID)"
+          $WRANGLER d1 info "$OLD_DB"
+      - name: Проверка — ничего не потеряно
+        run: node scripts/d1-old-check.mjs
+      - name: Копия старой базы (зашифрованная)
+        if: inputs.mode == 'delete'
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_PASSPHRASE"
+          $WRANGLER d1 export "$OLD_DB" --remote --output old-polski-go.sql
+          test -s old-polski-go.sql
+          echo "Строк INSERT: $(grep -c '^INSERT' old-polski-go.sql)"
+          gzip -9 old-polski-go.sql
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" \
+            --output old-polski-go.sql.gz.gpg old-polski-go.sql.gz
+          rm old-polski-go.sql.gz
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'delete'
+        with:
+          name: d1-old-polski-go-before-delete
+          path: old-polski-go.sql.gz.gpg
+          retention-days: 90
+          if-no-files-found: error
+      - name: Удаление старой базы
+        if: inputs.mode == 'delete'
+        run: |
+          set -euo pipefail
+          $WRANGLER d1 delete "$OLD_DB" --skip-confirmation
+          echo "Старая база $OLD_DB удалена; копия — артефакт d1-old-polski-go-before-delete (90 дней)" >> "$GITHUB_STEP_SUMMARY"
