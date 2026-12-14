@@ -12,6 +12,7 @@ import { runDailyQuizTick } from '../src/bot/daily/send';
 import { addDays, warsawDay, writeDailyRun, writeDailyState } from '../src/bot/daily/state';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram, tgError } from './tg-fake';
+import { writeEngageState } from '../src/bot/engage/state';
 
 const ORIGIN = 'https://polski.example';
 afterAll(disposeEnv);
@@ -34,6 +35,8 @@ beforeAll(async () => {
   env.WEB_APP_URL = `${ORIGIN}/app/`;
   rootToken = (await signIn('admin@test.dev', 'admin-password-123')).token;
   root = as(rootToken);
+  // Разовое приглашение в канал (включено по умолчанию) проверяется отдельно — test/channel-invite.test.ts.
+  await writeEngageState({ channel: false });
 });
 
 const today = () => warsawDay(new Date());

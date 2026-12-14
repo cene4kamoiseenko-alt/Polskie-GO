@@ -1221,9 +1221,15 @@ a.get('/engage', async (c) => {
 });
 a.patch('/engage/state', async (c) => {
   needRole(c, 'SUPERADMIN');
-  const { enabled } = z.object({ enabled: z.boolean() }).parse(await body(c));
+  // channel — разовое приглашение в канал с уроками (2026-12-14): свой переключатель, от остальных карточек не зависит.
+  const b = z
+    .object({ enabled: z.boolean().optional(), channel: z.boolean().optional() })
+    .refine((x) => x.enabled !== undefined || x.channel !== undefined)
+    .parse(await body(c));
+  const patch = Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) as { enabled?: boolean; channel?: boolean };
   const before = await readEngageState();
-  const state = await writeEngageState({ enabled });
+  const state = await writeEngageState(patch);
+  const { enabled } = state;
   await audit(c, enabled && !before.enabled ? 'engage_start' : !enabled && before.enabled ? 'engage_stop' : 'engage_settings', 'engage', null, { before, after: state });
   return c.json({ state });
 });

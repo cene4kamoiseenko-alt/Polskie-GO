@@ -9,12 +9,12 @@ import { Funnel } from './charts';
 import { useFeedback } from './feedback';
 import { Badge, Card, DataTable, Empty, LoadError, PageHeader, Segmented, Skeleton, fmt, useLoad, type Col } from './ui';
 
-type Kind = 'start' | 'newcomer' | 'comeback' | 'mission';
+type Kind = 'start' | 'newcomer' | 'comeback' | 'mission' | 'channel';
 type Lang = 'ru' | 'uk' | 'en';
 type KindStats = { sent: number; delivered: number; opened: number; studiedSameDay: number; optedOut48h: number; blocked48h: number };
 type Preview = { text: string; buttons: string[]; imageUrl: string; variants: { text: string; imageUrl: string }[] };
 type Overview = {
-  state: { enabled: boolean };
+  state: { enabled: boolean; channel: boolean };
   days: number;
   kinds: Record<Kind, KindStats>;
   bridge: { answered: number; warmupStarted: number; warmupFinished: number };
@@ -28,6 +28,8 @@ const KINDS: { kind: Kind; title: string; when: string }[] = [
   { kind: 'comeback', title: 'Возвращение', when: 'после 3, 7, 14 и 30 дней без занятий (в ближайший день отправки), дальше раз в месяц; с 7-го дня — подарок 50 злотков' },
   { kind: 'newcomer', title: 'Новичок', when: 'зашёл в игру, урок не прошёл: после 1, 3 и 7 дней (в ближайший день отправки), потом раз в неделю — всего не больше 3' },
   { kind: 'mission', title: 'Миссия недели', when: 'в выходные (пт–вс), не чаще раза в неделю — активным игрокам, которые 14 дней не открывали миссий' },
+  // 2026-12-14, владелец: «чтобы бот каждому отправил одно сообщение с предложением подписаться на канал, если уроки не интересны».
+  { kind: 'channel', title: 'Канал с уроками (разово)', when: 'один раз каждому, кто с нами 3+ дня и ещё не в канале (бот проверяет подписку перед отправкой), в ближайший день отправки; и тем, кому вопросы на паузе. Свой переключатель' },
 ];
 const TYPE_NAMES: Record<string, string> = {
   WORD_TRANSLATION: 'перевод слова', PICTURE_WORD: 'слово по картинке', LISTENING: 'аудирование', MATCH_PAIRS: 'пары', FILL_GAP: 'вставка слова',
@@ -59,7 +61,7 @@ export function EngageCards({ superadmin }: { superadmin: boolean }) {
   const [days, setDays] = useState(30);
   const [lang, setLang] = useState<Lang>('ru');
   /** Какой вариант карточки открыт (листается ‹ ›; «Прислать себе» шлёт его же). */
-  const [pick, setPick] = useState<Record<Kind, number>>({ start: 0, newcomer: 0, comeback: 0, mission: 0 });
+  const [pick, setPick] = useState<Record<Kind, number>>({ start: 0, newcomer: 0, comeback: 0, mission: 0, channel: 0 });
   const flip = (kind: Kind, n: number, step: number) => setPick((p) => ({ ...p, [kind]: (p[kind] + step + n) % n }));
   const { data: o, error, loading, reload } = useLoad(() => api<Overview>(`/engage?days=${days}`), [days]);
   const { confirm, run, ask, toast } = useFeedback();
@@ -71,6 +73,14 @@ export function EngageCards({ superadmin }: { superadmin: boolean }) {
         : { title: 'Выключить карточки бота?', body: 'Со следующей минуты всем снова приходит только вопрос дня.', confirm: 'Выключить', danger: true },
     );
     if (ok && (await run(() => api('/engage/state', { method: 'PATCH', body: { enabled } }), enabled ? 'Карточки включены' : 'Карточки выключены'))) reload();
+  };
+  const setChannel = async (channel: boolean) => {
+    const ok = await confirm(
+      channel
+        ? { title: 'Включить приглашение в канал?', body: 'Каждый, кто с нами 3+ дня и ещё не в канале, один раз получит приглашение вместо вопроса дня (в свой день отправки).', confirm: 'Включить' }
+        : { title: 'Выключить приглашение в канал?', body: 'Кому приглашение ещё не ушло — не получат его, пока не включите снова.', confirm: 'Выключить', danger: true },
+    );
+    if (ok && (await run(() => api('/engage/state', { method: 'PATCH', body: { channel } }), channel ? 'Приглашение в канал включено' : 'Приглашение в канал выключено'))) reload();
   };
   const sendMe = async (kind: Kind, variant: number) => {
     let who = readTest();
@@ -119,6 +129,25 @@ export function EngageCards({ superadmin }: { superadmin: boolean }) {
             {superadmin ? (
               <button className={o.state.enabled ? 'btn-d' : 'btn-p'} data-engage-toggle onClick={() => void setEnabled(!o.state.enabled)}>
                 {o.state.enabled ? 'Выключить' : 'Включить'}
+              </button>
+            ) : (
+              <span className="text-sm text-slate-400">Включает главный администратор</span>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Card title={o ? `Приглашение в канал: ${o.state.channel ? 'включено' : 'выключено'}` : 'Приглашение в канал'} subtitle="Разовое сообщение «канал с уроками польского + секретная миссия за подписку». Не зависит от карточек выше">
+        {!o ? (
+          <Skeleton className="h-10" />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone={o.state.channel ? 'green' : 'gray'} data-engage-channel-state={o.state.channel ? 'on' : 'off'}>
+              {o.state.channel ? 'Включено' : 'Выключено'}
+            </Badge>
+            {superadmin ? (
+              <button className={o.state.channel ? 'btn-d' : 'btn-p'} data-engage-channel-toggle onClick={() => void setChannel(!o.state.channel)}>
+                {o.state.channel ? 'Выключить' : 'Включить'}
               </button>
             ) : (
               <span className="text-sm text-slate-400">Включает главный администратор</span>

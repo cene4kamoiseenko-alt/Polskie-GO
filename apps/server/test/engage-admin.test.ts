@@ -62,7 +62,7 @@ describe('карточки бота в админке', () => {
     const support = await makeAdmin('SUPPORT');
     const r = await support('GET', '/engage?days=90');
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body.state).toEqual({ enabled: false });
+    expect(r.body.state).toEqual({ enabled: false, channel: true });
     expect(r.body.kinds.comeback).toMatchObject({ sent: 2, delivered: 2, opened: 1, studiedSameDay: 1, optedOut48h: 0, blocked48h: 1 });
     expect(r.body.kinds.newcomer).toMatchObject({ sent: 0 });
     expect(r.body.bridge).toMatchObject({ answered: expect.any(Number), warmupStarted: expect.any(Number), warmupFinished: expect.any(Number) });
@@ -106,7 +106,7 @@ describe('карточки бота в админке', () => {
     const boss = await makeAdmin('SUPERADMIN');
     const r = await boss('PATCH', '/engage/state', { enabled: true });
     expect(r.status).toBe(200);
-    expect(r.body.state).toEqual({ enabled: true });
+    expect(r.body.state).toEqual({ enabled: true, channel: true });
     const log = await db.select().from(adminAuditLogs).where(eq(adminAuditLogs.action, 'engage_start')).orderBy(desc(adminAuditLogs.createdAt)).limit(1);
     expect(log).toHaveLength(1);
     await boss('PATCH', '/engage/state', { enabled: false });

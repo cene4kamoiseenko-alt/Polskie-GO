@@ -17,7 +17,8 @@ import { botQuizRounds, dailyQuizSends, newId } from '../../db/schema';
 import { badRequest } from '../../lib/errors';
 import { TelegramError } from '../../lib/telegram';
 import { loadCardHistory, messageFor, sendCard } from '../engage/send';
-import type { CardHistory } from '../engage/pick';
+import { channelInviteDue, channelMembership, markChannelMember } from '../engage/channel';
+import type { CardHistory, DailyMessage } from '../engage/pick';
 import { readEngageState } from '../engage/state';
 import { failStatus, noteDeliveryFailure } from './delivery';
 import { sendWithPhoto } from '../quiz/engine';
@@ -59,6 +60,7 @@ function extraFor(p: DailyPerson, now: Date): DailyExtra {
 
 export type Outcome = 'sent' | 'dup' | 'failed' | 'rate_limited';
 const QUIZ = { kind: 'quiz' } as const;
+const CHANNEL = { kind: 'channel' } as const;
 /** Сколько дней истории карточек нужно правилу (две последние карточки вида за 30 дней, новичку — за всё время в пределах 60). */
 // История карточек для правила: «не больше трёх» карточек «Старт» и новичка и пауза — за полгода (2026-11-25).
 const HISTORY_DAYS = 180;
@@ -148,17 +150,33 @@ export async function runDailyQuizTick(now = new Date(), budget = DAILY_PER_RUN)
   for (const p of people) {
     if (stats.calls >= budget) break;
     // Правило «не чаще раза в 3 дня» (bot/cadence.ts): отдыхающему сегодня ни вопроса, ни карточки.
-    if (dailyEligibility(p, now) === 'ok') {
-      let outcome: Outcome;
+    const daily = dailyEligibility(p, now);
+    // Разовое приглашение в канал (engage/channel.ts) — и тем, кому вопросы дня на паузе.
+    const invite = engage.channel && channelInviteDue(p, now);
+    if (daily === 'ok' || invite) {
+      let outcome: Outcome | null = null;
       try {
+        let msg: DailyMessage | null = null;
+        if (invite) {
+          const member = await channelMembership(p.telegramId, stats);
+          if (member === 'rate_limited') {
+            stopped = true;
+            break;
+          }
+          // Уже в канале: отметка и миссия открыта, а сегодня — то, что положено без приглашения.
+          if (member === 'member') await markChannelMember(p, now);
+          else msg = CHANNEL;
+        }
         // Сбой выбора карточки (например, чтение миссий) не останавливает рассылку: человеку уходит вопрос, как без карточек.
-        const msg = engage.enabled
-          ? await messageFor(p, now, history.get(p.telegramId) ?? []).catch((e) => {
-              console.warn('engage: card pick failed, sending quiz', p.telegramId, (e as Error).message);
-              return QUIZ;
-            })
-          : QUIZ;
-        outcome = msg.kind === 'quiz' ? await sendTo(p, plan[personLevel(p) as DailyLevel]!, today, now, stats) : await sendCard(p, msg, today, now, stats);
+        if (!msg && daily === 'ok') {
+          msg = engage.enabled
+            ? await messageFor(p, now, history.get(p.telegramId) ?? []).catch((e) => {
+                console.warn('engage: card pick failed, sending quiz', p.telegramId, (e as Error).message);
+                return QUIZ;
+              })
+            : QUIZ;
+        }
+        if (msg) outcome = msg.kind === 'quiz' ? await sendTo(p, plan[personLevel(p) as DailyLevel]!, today, now, stats) : await sendCard(p, msg, today, now, stats);
       } catch (e) {
         // Сбой базы или лимит запросов Worker на самом захвате: человека не пропускаем, курсор остаётся перед ним.
         console.error('daily quiz: tick stopped', p.telegramId, (e as Error).message);

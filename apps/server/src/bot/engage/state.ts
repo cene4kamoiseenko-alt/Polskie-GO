@@ -1,17 +1,20 @@
 /**
  * Карточки бота: включены ли (app_state, ключ `engage`). По умолчанию выключены — владелец включает их в админке после просмотра
  * (docs/specs/2026-11-24-engagement-design.md, раздел 8).
+ * `channel` — разовое приглашение в канал с уроками (2026-12-14, docs/CHANNEL_MISSION_RU.md): владелец попросил его сам, поэтому
+ * включено по умолчанию и не зависит от остальных карточек; выключается в админке.
  */
 import { eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { appState } from '../../db/schema';
 
 const KEY = 'engage';
-export type EngageState = { enabled: boolean };
+export type EngageState = { enabled: boolean; channel: boolean };
 
 export async function readEngageState(): Promise<EngageState> {
   const row = await db.select({ value: appState.value }).from(appState).where(eq(appState.key, KEY)).get();
-  return { enabled: (row?.value as Partial<EngageState> | undefined)?.enabled === true };
+  const v = row?.value as Partial<EngageState> | undefined;
+  return { enabled: v?.enabled === true, channel: v?.channel !== false };
 }
 
 export async function writeEngageState(patch: Partial<EngageState>): Promise<EngageState> {

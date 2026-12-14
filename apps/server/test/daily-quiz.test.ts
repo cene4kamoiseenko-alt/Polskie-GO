@@ -19,6 +19,7 @@ import { pickQuestion } from '../src/bot/quiz/engine';
 import { runScheduled, sendReminders } from '../src/jobs';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
 import { pushGapDays, pushResting } from '../src/bot/cadence';
+import { writeEngageState } from '../src/bot/engage/state';
 
 const ORIGIN = 'https://polski.example';
 
@@ -26,6 +27,8 @@ beforeAll(async () => {
   const { env } = await getEnv();
   env.WEB_APP_URL = `${ORIGIN}/app/`;
   env.TELEGRAM_BOT_USERNAME = 'Polski_Go_Bot';
+  // Разовое приглашение в канал (включено по умолчанию) проверяется отдельно — test/channel-invite.test.ts.
+  await writeEngageState({ channel: false });
 });
 afterAll(disposeEnv);
 afterEach(() => vi.unstubAllGlobals());
@@ -206,7 +209,7 @@ async function appPlayer(placement: 'A1' | 'A2' | 'B1' | null = null) {
 const person = (p: Partial<DailyPerson>): DailyPerson => ({
   telegramId: 1, userId: null, banned: false, uiLanguage: null, contactLang: 'uk', blockedAt: null, contactSeenAt: longAgo, appSeenAt: null, writeAllowedAt: null,
   pushEnabled: null, ignored: 0, lastSentAt: null, lastPushAt: null, pushIgnored: 0, noChatAt: null, contactFirstSeenAt: null, languageLevel: null, placementLevel: null, selfLevel: null, studyLevel: null,
-  streakCurrent: null, lastActiveDay: null, timezone: null, firstName: '', username: null, createdAt: null, lessonsCompleted: 0, cardOptedOutAt: null, ...p,
+  streakCurrent: null, lastActiveDay: null, timezone: null, firstName: '', username: null, createdAt: null, lessonsCompleted: 0, cardOptedOutAt: null, channelInvitedAt: null, channelJoinedAt: null, ...p,
 });
 
 describe('кто получает', () => {

@@ -14,6 +14,7 @@ import { sendWithPhoto } from '../quiz/engine';
 import { dailyQuiet, personLang, type DailyPerson } from '../daily/audience';
 import { failStatus, noteDeliveryFailure } from '../daily/delivery';
 import { markPushed } from '../cadence';
+import { channelDone } from './channel';
 import type { Outcome } from '../daily/send';
 import { warsawDay } from '../daily/state';
 import { needsMissionFacts, pickDailyMessage, pickFreeMission, type CardHistory, type DailyMessage, type MissionFacts, type PickInput } from './pick';
@@ -90,6 +91,7 @@ export async function messageFor(p: DailyPerson, now: Date, history: CardHistory
 
 async function cardData(p: DailyPerson, msg: Exclude<DailyMessage, { kind: 'quiz' }>, now: Date): Promise<{ data: CardData; variant: string | null }> {
   if (msg.kind === 'start') return { data: { kind: 'start' }, variant: null };
+  if (msg.kind === 'channel') return { data: { kind: 'channel' }, variant: null };
   if (msg.kind === 'mission') {
     const m = msg.mission;
     return { data: { kind: 'mission', slug: m.slug, title: m.title, minutes: m.minutes, category: m.category }, variant: m.slug };
@@ -132,7 +134,10 @@ export async function sendCard(p: DailyPerson, msg: Exclude<DailyMessage, { kind
   const view = cardView(data, lang, cardSeed(p.telegramId, day));
   try {
     await sendWithPhoto(p.telegramId, view.text, view.keyboard, view.image, stats, { silent: dailyQuiet(p) });
-    await db.batch([db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where), markPushed(p.telegramId, now, 'card')]);
+    const sent = db.update(engageSends).set({ status: 'SENT', sentAt: now, leaseUntil: null }).where(where);
+    // Приглашение в канал — разовое: после отправки больше не приходит.
+    if (msg.kind === 'channel') await db.batch([sent, markPushed(p.telegramId, now, 'card'), channelDone(p.telegramId, now)]);
+    else await db.batch([sent, markPushed(p.telegramId, now, 'card')]);
     return 'sent';
   } catch (e) {
     const status = failStatus(e);
@@ -142,6 +147,8 @@ export async function sendCard(p: DailyPerson, msg: Exclude<DailyMessage, { kind
     }
     console.warn('engage card: not delivered', p.telegramId, status, (e as Error).message);
     await db.update(engageSends).set({ status, error: String((e as Error).message ?? e).slice(0, 200), leaseUntil: null }).where(where).catch(() => {});
+    // Приглашение в канал — одна попытка: не дошло (или неизвестно, дошло ли) — повторно не шлём.
+    if (msg.kind === 'channel') await channelDone(p.telegramId, now).catch(() => {});
     await noteDeliveryFailure(p, status, now);
     return 'failed';
   }

@@ -54,6 +54,9 @@ export type DailyPerson = {
   createdAt: Date | null;
   lessonsCompleted: number;
   cardOptedOutAt: Date | null;
+  /** Приглашение в канал (2026-12-14): уже не нужно (engage_people.channel_at) и подтверждённая подписка (users.channel_joined_at). */
+  channelInvitedAt: Date | null;
+  channelJoinedAt: Date | null;
 };
 
 export type Eligibility = 'ok' | 'banned' | 'opted_out' | 'blocked' | 'paused' | 'no_chat' | 'resting';
@@ -129,6 +132,8 @@ const toPerson = (r: Raw): DailyPerson => ({
   createdAt: date(r.created_at),
   lessonsCompleted: Number(r.lessons_completed ?? 0),
   cardOptedOutAt: date(r.card_opted_out_at),
+  channelInvitedAt: date(r.channel_invited_at),
+  channelJoinedAt: date(r.channel_joined_at),
 });
 
 /**
@@ -149,7 +154,8 @@ function selectPeople(after: number, limit: number) {
       q.push_enabled AS push_enabled, d.ignored AS ignored, d.last_sent_at AS last_sent_at, d.last_push_at AS last_push_at, d.push_ignored AS push_ignored, d.no_chat_at AS no_chat_at,
       p.language_level AS language_level, p.study_level AS study_level, p.streak_current AS streak_current, p.last_active_day AS last_active_day,
       pr.placement_level AS placement_level, pr.self_level AS self_level,
-      u.created_at AS created_at, p.lessons_completed AS lessons_completed, e.opted_out_at AS card_opted_out_at
+      u.created_at AS created_at, p.lessons_completed AS lessons_completed, e.opted_out_at AS card_opted_out_at,
+      e.channel_at AS channel_invited_at, u.channel_joined_at AS channel_joined_at
     FROM ids
     LEFT JOIN users u ON u.telegram_id = ids.telegram_id
     LEFT JOIN user_settings s ON s.user_id = u.id

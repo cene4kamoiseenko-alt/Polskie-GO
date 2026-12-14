@@ -116,15 +116,19 @@ describe('очередь озвучки читает только свою по�
     await writeDailyState({ enabled: true, sendAt: '12:00', startDay: '2026-12-04' });
     fakeTelegram();
     try {
-      await writeEngageState({ enabled: false });
+      await writeEngageState({ enabled: false, channel: false });
       const off = await measure(() => runDailyQuizTick(new Date('2026-12-04T11:01:00Z')));
       await writeEngageState({ enabled: true });
       const on = await measure(() => runDailyQuizTick(new Date('2026-12-05T11:01:00Z')));
       expect(on.total, JSON.stringify(on.top)).toBeLessThan(off.total + 4 * 100);
+      // Разовое приглашение в канал (2026-12-14): две колонки в той же выборке людей, захват и отметка — тоже не больше 4 строк на человека.
+      await writeEngageState({ enabled: false, channel: true });
+      const invite = await measure(() => runDailyQuizTick(new Date('2026-12-08T11:01:00Z')));
+      expect(invite.total, JSON.stringify(invite.top)).toBeLessThan(off.total + 4 * 100);
     } finally {
       vi.unstubAllGlobals();
       await writeDailyState({ enabled: false });
-      await writeEngageState({ enabled: false });
+      await writeEngageState({ enabled: false, channel: false });
     }
   });
 });

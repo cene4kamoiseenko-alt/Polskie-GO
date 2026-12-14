@@ -1,0 +1,1 @@
+ALTER TABLE `engage_people` ADD `channel_at` integer;

@@ -1,15 +1,19 @@
 /**
  * Реклама наших соцсетей (2026-11-23, docs/specs/2026-11-23-channel-mission-design.md):
- * - ChannelHomeCard — карточка на главной «Секретная миссия в нашем канале», пока подписка не подтверждена; можно скрыть
- *   (на этом устройстве). Гостю вне Telegram не показываем: проверить подписку он не сможет.
+ * - ChannelInvite — при входе на главную само открывает панель «Канал с уроками польского» (2026-12-14, docs/CHANNEL_MISSION_RU.md):
+ *   не новичку в первый день, не поверх других окон, не чаще раза в 3 дня и не больше 3 раз на устройстве.
+ * - ChannelHomeCard — карточка на главной «Канал с уроками польского», пока подписка не подтверждена; можно скрыть
+ *   (на этом устройстве; тогда и само окно больше не всплывает). Гостю вне Telegram не показываем: проверить подписку он не сможет.
  * - SocialLinks — блок «Мы в соцсетях» в профиле: Telegram-канал (пока миссия закрыта — ведёт в панель подписки) и Instagram.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SOCIAL_LINKS } from '@polski-go/shared';
 import { useT } from '../i18n';
+import type { Me } from '../lib/types';
 import { useMe } from '../lib/queries';
 import { haptic, openLink } from '../lib/telegram';
+import { ChannelSheet } from './ChannelSheet';
 import { Icon } from './Icon';
 import tgCard from '../assets/social/tg-card.webp';
 import igCard from '../assets/social/ig-card.webp';
@@ -26,6 +30,68 @@ import arrow from '../assets/social/arrow.webp';
 
 const HIDDEN_KEY = 'pg.channelCard.closed';
 const CHANNEL_SHEET = '/life?channel=1';
+
+const INVITE_KEY = 'pg.channelInvite';
+export const INVITE_EVERY_MS = 3 * 86_400_000;
+export const INVITE_MAX = 3;
+const INVITE_DELAY_MS = 1200;
+/** За один запуск приложения окно всплывает не больше раза, даже если хранилище недоступно. */
+let invitedThisRun = false;
+
+type InviteLog = { n: number; at: number };
+
+function readInvite(): InviteLog {
+  try {
+    const v = JSON.parse(localStorage.getItem(INVITE_KEY) ?? 'null') as Partial<InviteLog> | null;
+    return { n: Number(v?.n) || 0, at: Number(v?.at) || 0 };
+  } catch {
+    return { n: 0, at: 0 };
+  }
+}
+
+function cardHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Можно ли сейчас самим открыть приглашение в канал. Только тому, кто уже освоился: прошёл урок или пришёл не сегодня
+ * (новичку в первый день хватает знакомства). Не поверх «С возвращением», награды лиги и тура по вкладкам.
+ */
+export function inviteDue(me: Me, log: InviteLog, now: number, hidden: boolean): boolean {
+  if (me.guest || me.channelJoined || me.comeback || me.leagueAward || hidden) return false;
+  const lessons = me.progress.lessonsCompleted ?? 0;
+  if (me.tourDone === false && lessons >= 1) return false;
+  const created = Date.parse(me.createdAt);
+  const settled = lessons >= 1 || (Number.isFinite(created) && new Date(created).toDateString() !== new Date(now).toDateString());
+  if (!settled) return false;
+  return log.n < INVITE_MAX && now - log.at >= INVITE_EVERY_MS;
+}
+
+/** Приглашение в канал при входе на главную: через ~1 с после загрузки открывается анимированная панель подписки. */
+export function ChannelInvite({ blocked }: { blocked: boolean }) {
+  const me = useMe().data;
+  const [open, setOpen] = useState(false);
+  const due = !!me && !blocked && !invitedThisRun && inviteDue(me, readInvite(), Date.now(), cardHidden());
+  useEffect(() => {
+    if (!due) return;
+    const timer = window.setTimeout(() => {
+      invitedThisRun = true;
+      const log = readInvite();
+      try {
+        localStorage.setItem(INVITE_KEY, JSON.stringify({ n: log.n + 1, at: Date.now() }));
+      } catch {
+        /* без хранилища — не чаще раза за запуск */
+      }
+      setOpen(true);
+    }, INVITE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [due]);
+  return <ChannelSheet open={open} onClose={() => setOpen(false)} />;
+}
 
 export function ChannelHomeCard() {
   const { t } = useT();

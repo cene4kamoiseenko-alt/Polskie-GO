@@ -21,6 +21,8 @@ export const BOT_SCREENS = {
   continue: '/continue',
   warmup: '/practice/WARMUP',
   life: '/life',
+  // Приглашение в канал с уроками (2026-12-14): панель подписки на экране миссий, после подписки — секретная миссия.
+  channel: '/life?channel=1',
 } as const;
 
 export type BotScreen = keyof typeof BOT_SCREENS;

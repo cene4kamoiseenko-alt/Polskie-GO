@@ -230,7 +230,7 @@ export async function sendQuizBlocked(t: QuizTarget, result: Exclude<StartResult
   await botApi('sendMessage', { chat_id: t.chatId, text: copy.cap(QUIZ_DAILY_CAP), reply_markup: buildKeyboard(buttons, { chatType: 'private' }) });
 }
 
-export type InlineKeyboard = { inline_keyboard: ({ text: string; callback_data: string } | { text: string; web_app: { url: string } })[][] };
+export type InlineKeyboard = { inline_keyboard: ({ text: string; callback_data: string } | { text: string; web_app: { url: string } } | { text: string; url: string })[][] };
 
 /** Текст вопроса и кнопки вариантов. Длинные варианты — в тексте, кнопки — только буквы. */
 export function questionView(question: QuizQuestion, order: number[], lang: UiLang, roundId: string): { text: string; keyboard: InlineKeyboard } {

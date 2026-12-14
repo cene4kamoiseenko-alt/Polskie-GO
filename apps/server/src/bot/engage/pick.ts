@@ -38,7 +38,8 @@ export type PickInput = {
   history: CardHistory[];
   mission: MissionFacts | null;
 };
-export type DailyMessage = { kind: 'quiz' } | { kind: 'start' } | { kind: 'newcomer' } | { kind: 'comeback' } | { kind: 'mission'; mission: FreeMission };
+/** `channel` правило не выбирает: разовое приглашение в канал решает рассылка (engage/channel.ts) до правила. */
+export type DailyMessage = { kind: 'quiz' } | { kind: 'start' } | { kind: 'newcomer' } | { kind: 'comeback' } | { kind: 'mission'; mission: FreeMission } | { kind: 'channel' };
 
 export const COMEBACK_DAYS = [3, 7, 14, 30];
 /** Пропал больше 30 дней назад: карточка возвращения раз в столько дней. */
@@ -56,7 +57,7 @@ export const MISSION_QUIET_DAYS = 14;
 const ACTIVE_WINDOW_DAYS = 6;
 export const KIND_PAUSE_DAYS = 30;
 /** Сколько неоткрытых карточек вида подряд включают паузу: «вернуть в игру» — три, миссия недели — две. */
-const PAUSE_AFTER: Record<EngageKind, number> = { start: 3, newcomer: 3, comeback: 3, mission: 2 };
+const PAUSE_AFTER: Record<EngageKind, number> = { start: 3, newcomer: 3, comeback: 3, mission: 2, channel: 1 };
 
 const QUIZ: DailyMessage = { kind: 'quiz' };
 

@@ -1271,7 +1271,8 @@ export const botBlocks = sqliteTable(
 // вместо него — одно сообщение в день.
 
 // 'start' (2026-11-25) — нажал «Старт» в боте, в игру не заходил. Колонка kind — текст без ограничения в базе: миграция не нужна.
-export const ENGAGE_KINDS = ['newcomer', 'comeback', 'mission', 'start'] as const;
+/** channel — разовое приглашение в канал с уроками (2026-12-14, docs/CHANNEL_MISSION_RU.md). */
+export const ENGAGE_KINDS = ['newcomer', 'comeback', 'mission', 'start', 'channel'] as const;
 export type EngageKind = (typeof ENGAGE_KINDS)[number];
 
 /** Отправка карточки: одна на человека в день (захват строки, как у вопроса дня); opened_at — нажали кнопку карточки. */
@@ -1302,6 +1303,8 @@ export const engageSends = sqliteTable(
 export const engagePeople = sqliteTable('engage_people', {
   telegramId: integer('telegram_id').primaryKey(),
   optedOutAt: ts('opted_out_at'),
+  /** Приглашение в канал больше не нужно: карточка ушла (или попытка закончилась ошибкой) либо человек уже в канале. Разово. */
+  channelAt: ts('channel_at'),
   updatedAt: updatedAt(),
 });
 

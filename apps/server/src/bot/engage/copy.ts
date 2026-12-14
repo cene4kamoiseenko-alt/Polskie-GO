@@ -25,6 +25,10 @@ export type EngageCopy = {
   comebackBtnPlain: string;
   mission: (title: string, minutes: number, v: number) => string;
   missionBtn: string;
+  /** Разовое приглашение в канал с уроками (2026-12-14): уроки сейчас не в тему — канал с короткими уроками и тестами, за подписку — миссия. */
+  channel: (v: number) => string;
+  channelBtn: string;
+  channelMissionBtn: string;
   off: string;
   on: string;
   offDone: string;
@@ -117,6 +121,20 @@ const RU: EngageCopy = {
     );
   },
   missionBtn: '🎭 Сыграть миссию',
+  channel: (v) =>
+    [
+      variantOf(
+        [
+          '🦫 Нет времени на уроки? Есть вариант полегче — наш канал Polski Go: короткие уроки и тесты прямо в ленте Telegram.\n🗝️ За подписку в приложении откроется секретная миссия «Тайна Твардовского» — квест-комната в Кракове.',
+          '🦫 Если уроки сейчас не в тему — пусть польский приходит сам. В канале Polski Go короткие уроки, разборы слов и тесты.\n🗝️ Подпишись — и в приложении откроется секретная миссия «Тайна Твардовского».',
+          '🦫 Польский без усилий: подпишись на канал Polski Go — короткие уроки и тесты в ленте, когда удобно.\n🗝️ Подписчикам — секретная миссия «Тайна Твардовского»: квест-комната в Кракове, загадки по-польски.',
+        ],
+        v,
+      ),
+      'Уже подписан — жми «Открыть миссию». Про канал пишу один раз 🙂',
+    ].join('\n\n'),
+  channelBtn: '📣 Подписаться на канал',
+  channelMissionBtn: '🗝️ Открыть миссию',
   off: '🔕 Не присылать такие сообщения',
   on: '🔔 Присылать снова',
   offDone: 'Больше не пришлю такие сообщения',
@@ -184,6 +202,20 @@ const UK: EngageCopy = {
     );
   },
   missionBtn: '🎭 Зіграти місію',
+  channel: (v) =>
+    [
+      variantOf(
+        [
+          '🦫 Немає часу на уроки? Є варіант легший — наш канал Polski Go: короткі уроки й тести просто в стрічці Telegram.\n🗝️ За підписку в застосунку відкриється секретна місія «Таємниця Твардовського» — квест-кімната в Кракові.',
+          '🦫 Якщо уроки зараз не до того — нехай польська приходить сама. У каналі Polski Go короткі уроки, розбори слів і тести.\n🗝️ Підпишись — і в застосунку відкриється секретна місія «Таємниця Твардовського».',
+          '🦫 Польська без зусиль: підпишись на канал Polski Go — короткі уроки й тести в стрічці, коли зручно.\n🗝️ Підписникам — секретна місія «Таємниця Твардовського»: квест-кімната в Кракові, загадки польською.',
+        ],
+        v,
+      ),
+      'Вже підписаний — тисни «Відкрити місію». Про канал пишу лише раз 🙂',
+    ].join('\n\n'),
+  channelBtn: '📣 Підписатися на канал',
+  channelMissionBtn: '🗝️ Відкрити місію',
   off: '🔕 Не надсилати такі повідомлення',
   on: '🔔 Надсилати знову',
   offDone: 'Більше не надсилатиму такі повідомлення',
@@ -251,6 +283,20 @@ const EN: EngageCopy = {
     );
   },
   missionBtn: '🎭 Play the mission',
+  channel: (v) =>
+    [
+      variantOf(
+        [
+          "🦫 No time for lessons? There's a lighter option — our Polski Go channel: short lessons and quizzes right in your Telegram feed.\n🗝️ Join it and the secret mission “Twardowski’s Secret” unlocks in the app — an escape room in Kraków.",
+          "🦫 If lessons aren't for you right now, let Polish come to you. The Polski Go channel has short lessons, word breakdowns and quizzes.\n🗝️ Join it and the secret mission “Twardowski’s Secret” unlocks in the app.",
+          '🦫 Polish without the effort: join the Polski Go channel — short lessons and quizzes in your feed, whenever suits you.\n🗝️ Members get a secret mission, “Twardowski’s Secret”: an escape room in Kraków full of Polish riddles.',
+        ],
+        v,
+      ),
+      "Already a member? Tap “Open the mission”. I'll only mention the channel once 🙂",
+    ].join('\n\n'),
+  channelBtn: '📣 Join the channel',
+  channelMissionBtn: '🗝️ Open the mission',
   off: "🔕 Don't send messages like this",
   on: '🔔 Send them again',
   offDone: "I won't send messages like this anymore",

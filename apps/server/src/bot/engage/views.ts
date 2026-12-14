@@ -4,7 +4,7 @@
  * Вариант текста и картинки выбирают человек и день (`cardSeed`): в один день у разных людей разные карточки, у одного человека
  * следующая карточка не повторяет прошлую (владелец 2026-11-24: «картинки всегда одинаковые, хотя у нас запас картинок есть»).
  */
-import type { UiLang } from '@polski-go/shared';
+import { SOCIAL_LINKS, type UiLang } from '@polski-go/shared';
 import { escapeHtml as h } from '../html';
 import { screenUrlWith } from '../send';
 import type { InlineKeyboard } from '../quiz/engine';
@@ -15,7 +15,8 @@ export type CardData =
   | { kind: 'start' }
   | { kind: 'newcomer'; left: number | null }
   | { kind: 'comeback'; streakBest: number; words: number; city: string | null; /** Подарок за возвращение, если положен; null — без обещания подарка. */ gift: number | null }
-  | { kind: 'mission'; slug: string; title: string; minutes: number; category: string };
+  | { kind: 'mission'; slug: string; title: string; minutes: number; category: string }
+  | { kind: 'channel' };
 
 const ch = (...names: string[]) => names.map((n) => `channel/${n}.jpg`);
 /** Новичку — Бобек-учитель, весёлый: учёба, правила, слова, слушание. Без «экзаменов» (egzamin-*): там Бобек волнуется, новичка это пугает. */
@@ -33,10 +34,12 @@ const MISSION_IMAGES: Record<string, string[]> = {
   home: ch('mieszkanie', 'kuchnia', 'paczka', 'pralnia', 'sasiad'),
   work: ch('praca-biuro-3', 'praca-biuro-1', 'rozmowa-1', 'budowa-1', 'urzad-1', 'praca-biuro-2', 'rozmowa-2', 'budowa-2', 'urzad-2'),
 };
+/** Приглашение в канал: Бобек-сыщик (секретная миссия, Краков на фоне) и Бобек-учитель (уроки в канале). */
+const CHANNEL_IMAGES = ch('detektyw-1', 'lekcja', 'detektyw-2');
 const MISSION_DEFAULT = ch('lotnisko', 'muzeum', 'finanse', 'uniwersytet-1', 'straz-pozarna', 'akwarium', 'uniwersytet-2', 'biblioteka', 'kino', 'fryzjer', 'dentysta', 'likar-1', 'likar-2');
 
 /** Все картинки карточек (проверка, что файлы на месте). */
-export const CARD_IMAGES = [...new Set([...START_IMAGES, ...NEWCOMER_IMAGES, ...COMEBACK_IMAGES, ...Object.values(MISSION_IMAGES).flat(), ...MISSION_DEFAULT])];
+export const CARD_IMAGES = [...new Set([...START_IMAGES, ...NEWCOMER_IMAGES, ...COMEBACK_IMAGES, ...CHANNEL_IMAGES, ...Object.values(MISSION_IMAGES).flat(), ...MISSION_DEFAULT])];
 
 /** Сколько вариантов текста у карточки этого вида. */
 export function cardVariants(_kind: EngageKind): number {
@@ -48,6 +51,7 @@ function imagesOf(d: CardData): string[] {
   if (d.kind === 'start') return START_IMAGES;
   if (d.kind === 'newcomer') return NEWCOMER_IMAGES;
   if (d.kind === 'comeback') return COMEBACK_IMAGES;
+  if (d.kind === 'channel') return CHANNEL_IMAGES;
   return MISSION_IMAGES[d.category] ?? MISSION_DEFAULT;
 }
 
@@ -99,6 +103,20 @@ export function cardView(d: CardData, lang: UiLang, pick = 0): { text: string; k
       image: variantOf(imagesOf(d), pick),
       keyboard: {
         inline_keyboard: [[{ text: d.gift ? copy.comebackBtn : copy.comebackBtnPlain, web_app: { url: screenUrlWith('home', { src: 'card_comeback' }) } }], [cardToggle(lang, true)]],
+      },
+    };
+  }
+  if (d.kind === 'channel') {
+    // Ссылка на канал — обычная url-кнопка (Telegram откроет канал); миссия — панель подписки в приложении: там проверка и вход.
+    return {
+      text: h(copy.channel(pick)),
+      image: variantOf(imagesOf(d), pick),
+      keyboard: {
+        inline_keyboard: [
+          [{ text: copy.channelBtn, url: SOCIAL_LINKS.telegram }],
+          [{ text: copy.channelMissionBtn, web_app: { url: screenUrlWith('channel', { src: 'card_channel' }) } }],
+          [cardToggle(lang, true)],
+        ],
       },
     };
   }

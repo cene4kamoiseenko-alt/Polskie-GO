@@ -31,7 +31,8 @@ const toChat = (calls: TgCall[], id: number) => calls.filter((c) => c.params.cha
 
 async function launch(day: string, cards = true) {
   await writeDailyState({ enabled: true, sendAt: '12:00', startDay: day });
-  await writeEngageState({ enabled: cards });
+  // Разовое приглашение в канал проверяется отдельно — test/channel-invite.test.ts.
+  await writeEngageState({ enabled: cards, channel: false });
 }
 
 /** Игрок приложения: давно зарегистрирован, давно не открывал приложение, урок пройден, последнее занятие — lastActiveDay. */
