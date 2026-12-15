@@ -245,6 +245,23 @@ describe('тик', () => {
     expect((await row(DAY, 'test1'))!).toMatchObject({ itemId: approved.itemId, status: 'published', previewMessageId: approved.previewMessageId });
   });
 
+  it('«🔁 Інший» подряд перебирает весь запас слота: без кругов из 2–3 постов, прежний вернётся только после полного круга', async () => {
+    await launch(DAY);
+    const others = (await planRows(DAY, 14)).filter((r) => r.slot === 'test1' && r.day !== DAY).map((r) => r.itemId);
+    const free = CHANNEL_TESTS.filter((t) => t.level === 'A2-B1' && !others.includes(t.id)).length;
+    const first = (await row(DAY, 'test1'))!.itemId;
+    const seen = [first];
+    for (let i = 0; i < free; i++) {
+      const next = await replaceItem((await row(DAY, 'test1'))!);
+      if (typeof next === 'string') throw new Error(`замена ${i + 1}: ${next}`);
+      seen.push(next.itemId);
+    }
+    // Каждый тест слота показан один раз, другие дни плана не задеты, после полного круга — снова первый.
+    expect(new Set(seen.slice(0, free)).size).toBe(free);
+    expect(seen.slice(0, free).some((id) => others.includes(id))).toBe(false);
+    expect(seen[free]).toBe(first);
+  });
+
   it('Telegram не принял (бот не админ канала) — failed, подсказка владельцу и в настройках, повторно не публикуется', async () => {
     await launch(DAY);
     const calls = fakeTelegram((c) => (c.params.chat_id === CHANNEL ? tgError(403, 'Forbidden: bot is not a member of the channel chat') : undefined));

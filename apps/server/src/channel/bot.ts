@@ -115,7 +115,8 @@ export async function handleChannelCallback(cb: CallbackQuery, now = new Date())
 }
 
 /**
- * Заменить пост слота следующим свободным из запаса (без правки, снова «на одобрении»). 'empty' — запас кончился; 'taken' —
+ * Заменить пост слота следующим свободным из запаса (без правки, снова «на одобрении»). Замены подряд идут по кругу через весь
+ * свободный запас слота, прежние посты возвращаются только после полного круга. 'empty' — запас кончился; 'taken' —
  * строку уже забрали (cron начал публикацию, пост пропущен): замена меняет строку, только если в ней всё ещё тот же пост,
  * ждущий решения.
  */
@@ -126,7 +127,7 @@ export async function replaceItem(row: ChannelRow): Promise<ChannelRow | 'empty'
     ? await db.select({ itemId: channelPosts.itemId }).from(channelPosts).where(and(eq(channelPosts.slot, 'post'), eq(channelPosts.day, addDays(row.day, -1)))).get()
     : undefined;
   const prevPost = prev ? (CHANNEL_POSTS.find((p) => p.id === prev.itemId) ?? null) : null;
-  const item = pickItem(row.slot, row.day, taken, prevPost);
+  const item = pickItem(row.slot, row.day, taken, prevPost, undefined, row.itemId);
   if (!item) return 'empty';
   const patch = { itemId: item.id, edit: null, status: 'planned' as const, previewChatId: null, previewMessageId: null, remindedAt: null, error: null };
   const won = await db

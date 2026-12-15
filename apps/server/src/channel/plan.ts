@@ -33,8 +33,10 @@ export function poolFor(slot: ChannelSlot): ChannelItem[] {
 /**
  * Следующий пост для слота: не занятый; у поста — другая рубрика и другая картинка, чем у вчерашнего (если можно).
  * `prefer` — посты, которые ставятся первыми (по возрастанию ранга), например не вышедшие при пересборке плана.
+ * `after` — замена («🔁 Інший»): берётся следующий после этого поста в том же порядке слота, по кругу. Заменённый пост сразу
+ * свободен, и без этого первый по порядку возвращался бы через замену — владелец видел бы по кругу одни и те же 2–3 поста.
  */
-export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, prevPost: ChannelPost | null, prefer?: Map<string, number>): ChannelItem | null {
+export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, prevPost: ChannelPost | null, prefer?: Map<string, number>, after?: string): ChannelItem | null {
   const free = poolFor(slot).filter((x) => !taken.has(x.id));
   if (!free.length) return null;
   let candidates = free;
@@ -47,7 +49,15 @@ export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, pre
     const first = candidates.filter((x) => prefer.has(x.id)).sort((a, b) => prefer.get(a.id)! - prefer.get(b.id)!)[0];
     if (first) return first;
   }
-  return candidates.map((x) => ({ x, h: hash(`${day}|${slot}|${x.id}`) })).sort((a, b) => a.h - b.h)[0].x;
+  // Порядок слота: по хешу (день, слот, пост), при равенстве — по id.
+  const order = (h1: number, id1: string, h2: number, id2: string) => h1 - h2 || (id1 < id2 ? -1 : id1 > id2 ? 1 : 0);
+  const key = (id: string) => hash(`${day}|${slot}|${id}`);
+  const ranked = candidates.map((x) => ({ x, h: key(x.id) })).sort((a, b) => order(a.h, a.x.id, b.h, b.x.id));
+  if (after !== undefined) {
+    const h0 = key(after);
+    return (ranked.find((r) => order(r.h, r.x.id, h0, after) > 0) ?? ranked[0]).x;
+  }
+  return ranked[0].x;
 }
 
 export async function planRows(from: string, days: number): Promise<ChannelRow[]> {
