@@ -66,6 +66,9 @@ async function main() {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member ? { ok: true } : { ok: false, reason: 'not_member' }) });
       });
 
+      let loads = 0;
+      p.on('load', () => loads++);
+      p.on('console', (m) => { if (/reload|optimi/i.test(m.text())) console.log(`  [console] ${m.text()}`); });
       await p.goto(`${base}/?devUser=${id}`);
       const sheet = p.locator('[data-channel-sheet]');
       await sheet.waitFor({ timeout: 15_000 }).catch(() => {});
@@ -77,6 +80,7 @@ async function main() {
           const me = await fetch('/api/me', { headers: { authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null);
           return { url: location.href, inv: localStorage.getItem('pg.channelInvite'), me: me && { createdAt: me.createdAt, comeback: me.comeback, leagueAward: me.leagueAward, tourDone: me.tourDone, lessons: me.progress?.lessonsCompleted, guest: me.guest, channelJoined: me.channelJoined } };
         }));
+        console.log(`  page loads: ${loads}`);
         continue;
       }
       check((await sheet.getAttribute('data-channel-phase')) === 'intro', `${tag}: начало — приглашение`);
@@ -85,6 +89,7 @@ async function main() {
       const log = await p.evaluate(() => localStorage.getItem('pg.channelInvite'));
       check(log && JSON.parse(log).n === 1, `${tag}: показ записан (${log})`);
 
+      check(await p.locator('[data-channel-reward] [data-channel-lock]').count(), `${tag}: плашка миссии с замком`);
       await p.locator('[data-channel-subscribe]').first().click();
       const opened = await p.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
       check(opened.includes('https://t.me/polskigoo'), `${tag}: «Подписаться» открывает канал (${opened.join(', ')})`);
@@ -92,9 +97,11 @@ async function main() {
       await p.waitForTimeout(1700);
       // Возврат без подписки: проверка сама, ответ «не подписан», повтор через 3 с.
       await p.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await p.waitForFunction(() => document.querySelector('[data-channel-problem]')?.getAttribute('data-channel-problem') === 'not_member', undefined, { timeout: 5000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelector('[data-channel-sheet]')?.getAttribute('data-channel-auto') === 'not_member', undefined, { timeout: 5000 }).catch(() => {});
       check(verifyCalls >= 1, `${tag}: на возврате подписка проверена сама (${verifyCalls})`);
-      check((await p.locator('[data-channel-problem]').getAttribute('data-channel-problem')) === 'not_member', `${tag}: без подписки — подсказка «не видим подписку»`);
+      check((await sheet.getAttribute('data-channel-auto')) === 'not_member', `${tag}: автопроверка — «не подписан»`);
+      check(!(await p.locator('[data-channel-problem]').count()), `${tag}: без нажатия красной подсказки нет — только «ждём»`);
+      check(await p.locator('[data-channel-feed] article').count() === 2, `${tag}: в ленте пост-урок и викторина`);
       await p.waitForTimeout(400);
       await p.screenshot({ path: `${OUT}/2-waiting-${tag}.png` });
 

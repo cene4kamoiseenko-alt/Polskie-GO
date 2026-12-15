@@ -71,13 +71,18 @@ export function inviteDue(me: Me, log: InviteLog, now: number, hidden: boolean):
   return log.n < INVITE_MAX && now - log.at >= INVITE_EVERY_MS;
 }
 
-/** Приглашение в канал при входе на главную: через ~1 с после загрузки открывается анимированная панель подписки. */
+/**
+ * Приглашение в канал при входе на главную: через ~1 с после загрузки открывается панель подписки.
+ * Под заставкой (первый запуск за день держит её 2,4 с) главная уже собрана, но скрыта (`inert`): там таймер не запускаем —
+ * иначе окно «открылось» бы невидимо и показ засчитался. После заставки главная монтируется заново — тогда и считаем.
+ */
 export function ChannelInvite({ blocked }: { blocked: boolean }) {
   const me = useMe().data;
   const [open, setOpen] = useState(false);
+  const probe = useRef<HTMLSpanElement>(null);
   const due = !!me && !blocked && !invitedThisRun && inviteDue(me, readInvite(), Date.now(), cardHidden());
   useEffect(() => {
-    if (!due) return;
+    if (!due || probe.current?.closest('[inert]')) return;
     const timer = window.setTimeout(() => {
       invitedThisRun = true;
       const log = readInvite();
@@ -90,7 +95,12 @@ export function ChannelInvite({ blocked }: { blocked: boolean }) {
     }, INVITE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [due]);
-  return <ChannelSheet open={open} onClose={() => setOpen(false)} />;
+  return (
+    <>
+      <span ref={probe} hidden />
+      <ChannelSheet open={open} onClose={() => setOpen(false)} />
+    </>
+  );
 }
 
 export function ChannelHomeCard() {
