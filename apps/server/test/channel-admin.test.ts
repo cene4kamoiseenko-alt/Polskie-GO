@@ -9,7 +9,7 @@ import { adminAuditLogs, channelPosts, userSources } from '../src/db/schema';
 import { addDays, warsawDay } from '../src/bot/daily/state';
 import { handleChannelLink } from '../src/channel/bot';
 import { readChannelSettings } from '../src/channel/state';
-import { CHANNEL_TESTS } from '../src/channel/bank';
+import { CHANNEL_ART, CHANNEL_TESTS } from '../src/channel/bank';
 import { TAKEN } from '../src/channel/plan';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram } from './tg-fake';
@@ -62,7 +62,7 @@ describe('админка «Канал»', () => {
     expect(post.rubric).toBeTruthy();
     expect(post.imageUrl).toMatch(/\/channel\/posts\/[a-z-]+\.jpg\?v=/);
     expect(test.imageUrl).toBeNull();
-    expect(r.body.scenes).toHaveLength(16);
+    expect(r.body.scenes).toHaveLength(CHANNEL_ART.length);
     expect(r.body.scenes[0]).toMatchObject({ id: expect.any(String), label: expect.any(String), imageUrl: expect.stringContaining('/channel/posts/') });
     expect(r.body.warnings.join(' ')).toContain('не привязан');
     expect(r.body.channel).toBe('@polskigoo');

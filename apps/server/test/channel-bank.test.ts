@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ART_FOR_SCENE, CHANNEL_ART, CHANNEL_ART_LABELS, CHANNEL_ITEMS, CHANNEL_POSTS, CHANNEL_RUBRICS, CHANNEL_TESTS, captionLength, isChannelArt, pollOf } from '../src/channel/bank';
+import { ART_FOR_SCENE, CHANNEL_ART, CHANNEL_ART_LABELS, CHANNEL_ART_MANUAL, CHANNEL_ITEMS, CHANNEL_POSTS, CHANNEL_RUBRICS, CHANNEL_TESTS, captionLength, isChannelArt, pollOf } from '../src/channel/bank';
 import { contentOf } from '../src/channel/content';
 import { QUIZ_QUESTIONS, polishPhrases } from '../src/bot/quiz/questions';
 import { QUIZ_SCENES } from '../src/bot/quiz/scenes';
@@ -120,7 +120,7 @@ describe('запас канала', () => {
     expect(new Set(questions).size).toBe(questions.length);
   });
 
-  it('картинки постов (стиль 2026-12-16): файлы есть, подписи есть, каждая — у 5–10 постов (ярмарка — только вручную)', () => {
+  it('картинки постов (стиль 2026-12-16): файлы есть, подписи есть, сцена — у 5–10 постов, карточка «Міні-правило» — у своего одного', () => {
     for (const a of CHANNEL_ART) {
       expect(existsSync(resolve(POST_ART, `${a}.jpg`)), a).toBe(true);
       expect(CHANNEL_ART_LABELS[a], a).toBeTruthy();
@@ -128,10 +128,34 @@ describe('запас канала', () => {
     const used = new Map<string, number>();
     for (const p of CHANNEL_POSTS) used.set(p.image, (used.get(p.image) ?? 0) + 1);
     for (const a of CHANNEL_ART) {
-      if (a === 'jarmark') continue;
+      if (a.startsWith('mini-')) {
+        expect(CHANNEL_ART_MANUAL.has(a), a).toBe(true);
+        expect(used.get(a), a).toBe(1);
+        continue;
+      }
+      if (CHANNEL_ART_MANUAL.has(a)) continue;
       expect(used.get(a) ?? 0, a).toBeGreaterThanOrEqual(5);
       expect(used.get(a) ?? 0, a).toBeLessThanOrEqual(10);
     }
+    expect(CHANNEL_ART_MANUAL.has('jarmark')).toBe(true);
+    // Имена не совпадают со сценами бота: по ним старые правки (сцена бота) отличаются от новых.
+    for (const s of QUIZ_SCENES) expect(isChannelArt(s), s).toBe(false);
+  });
+
+  it('пост к карточке «Міні-правило»: те же польские примеры, что на картинке; к сезону (soon)', () => {
+    const card: Record<string, string[]> = {
+      'mini-byc': ['Jestem w pracy.', 'Jesteś w domu?', 'On jest zmęczony.', 'Jesteśmy w Polsce.'],
+      'mini-miec': ['Mam czas.', 'Masz pytanie?', 'Ma nową pracę.', 'Mamy bilet.'],
+      'mini-musze-moge-chce': ['Muszę iść do pracy.', 'Mogę zapłacić kartą?', 'Chcę zamówić kawę.', 'Nie mogę dziś przyjść.'],
+      'mini-gdzie-dokad': ['Gdzie jest apteka?', 'Gdzie pracujesz?', 'Dokąd jedziesz?', 'Dokąd idziesz po pracy?'],
+    };
+    for (const [art, lines] of Object.entries(card)) {
+      const post = CHANNEL_POSTS.find((p) => p.image === art)!;
+      expect(post, art).toBeTruthy();
+      expect(post.soon, art).toBe(true);
+      for (const l of lines) expect(post.html, `${art}: ${l}`).toContain(`<b>${l}</b>`);
+    }
+    for (const p of CHANNEL_POSTS.filter((x) => x.soon)) expect(p.image.startsWith('mini-'), p.id).toBe(true);
   });
 
   it('старые правки со сценой бота: у поста из запаса — его новая картинка, у своего поста — ближайшая из набора', () => {

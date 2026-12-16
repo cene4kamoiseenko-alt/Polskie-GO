@@ -9,7 +9,7 @@ const p = (id: string, rubric: ChannelRubric, image: ChannelArt, lines: string[]
 
 export const CHANNEL_POSTS_4: ChannelPost[] = [
   // ───────────── правило ─────────────
-  p('ch-p-rule-biernik', 'rule', 'praca-zdalna', [
+  p('ch-p-rule-biernik', 'rule', 'budka', [
     '<b>📏 Правило: widzę stół, ale widzę Adama</b>',
     '',
     'У знахідному відмінку чоловічий рід поводиться по-різному — як і в українській:',
@@ -22,7 +22,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: кінцеве -ę в «kawę» вимовляйте майже як «е»: [ка́ве], без носового звуку.',
   ]),
-  p('ch-p-rule-zdrobnienia', 'rule', 'weterynarz', [
+  p('ch-p-rule-zdrobnienia', 'rule', 'budka', [
     '<b>📏 Правило: kawka, piwko, chwileczkę</b>',
     '',
     'Поляки обожнюють зменшувальні форми — і не лише в розмові з дітьми:',
@@ -37,7 +37,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Poproszę kawkę» в кав’ярні звучить тепло й по-домашньому. Бариста усміхнеться.',
   ]),
-  p('ch-p-rule-przedrostki', 'rule', 'biletomat', [
+  p('ch-p-rule-przedrostki', 'rule', 'rower-miejski', [
     '<b>📏 Правило: wejść, wyjść, przejść</b>',
     '',
     'Префікси до «iść» працюють майже як українські:',
@@ -68,7 +68,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Nie trzeba» — не треба, а «nie wolno» — не можна. Плутати не варто: це різні речі!',
   ]),
-  p('ch-p-rule-czy', 'rule', 'bankomat', [
+  p('ch-p-rule-czy', 'rule', 'budka', [
     '<b>📏 Правило: питання з «czy»</b>',
     '',
     'Питання «так чи ні» часто починають зі слова <b>czy</b> [чи] — як наше «чи»:',
@@ -83,7 +83,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: на рецепції почніть із «Czy…» — це ввічливо, і одразу зрозуміло, що ви питаєте.',
   ]),
-  p('ch-p-rule-swoj', 'rule', 'poczta', [
+  p('ch-p-rule-swoj', 'rule', 'rower-miejski', [
     '<b>📏 Правило: swój чи mój?</b>',
     '',
     'Як і українське «свій», <b>swój</b> [свуй] вказує на того, хто виконує дію:',
@@ -124,7 +124,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: зазирніть в eZUS і перевірте, чи роботодавець справді платить за вас внески. Це займе п’ять хвилин.',
   ]),
-  p('ch-p-niche-silownia', 'niche', 'park', [
+  p('ch-p-niche-silownia', 'niche', 'rower-miejski', [
     '<b>🏋️ Нішеві слова: у спортзалі</b>',
     '',
     '• <b>siłownia</b> [сіво́вня] — тренажерний зал;',
@@ -137,7 +137,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Mam zakwasy» — найчесніший доказ того, що ви вчора таки дійшли до спортзалу.',
   ]),
-  p('ch-p-niche-przedszkole', 'niche', 'sprzatanie', [
+  p('ch-p-niche-przedszkole', 'niche', 'szkola', [
     '<b>🧸 Нішеві слова: ясла й садочок</b>',
     '',
     '• <b>żłobek</b> [жво́бек] — ясла (до 3 років);',
@@ -177,7 +177,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
   ]),
 
   // ───────────── як кажуть поляки ─────────────
-  p('ch-p-native-opinia', 'native', 'kwiaciarnia', [
+  p('ch-p-native-opinia', 'native', 'budka', [
     '<b>💬 Як кажуть поляки: на мою думку</b>',
     '',
     '• <b>Moim zdaniem…</b> [мо́їм зда́нєм] — на мою думку…;',
@@ -227,7 +227,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Gratuluję» — коли вітаєте з досягненням. А з днем народження — «Wszystkiego najlepszego!».',
   ]),
-  p('ch-p-native-dziekuje', 'native', 'salon-gsm', [
+  p('ch-p-native-dziekuje', 'native', 'kino', [
     '<b>💬 Як кажуть поляки: дякую і нема за що</b>',
     '',
     '• <b>Dziękuję bardzo!</b> [дзєнку́є ба́рдзо] — щиро дякую!;',
@@ -239,7 +239,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Proszę» — і «прошу», і «будь ласка», і «нема за що». Одне слово — три значення!',
   ]),
-  p('ch-p-native-niedowierzanie', 'native', 'fotobudka', [
+  p('ch-p-native-niedowierzanie', 'native', 'poczta', [
     '<b>💬 Як кажуть поляки: не може бути!</b>',
     '',
     '• <b>Serio?</b> [се́рйо] — серйозно?;',
@@ -333,7 +333,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-j', 'pronunciation', 'bankomat', [
+  p('ch-p-pron-j', 'pronunciation', 'fotobudka', [
     '<b>🗣 Вимова: j</b>',
     '',
     'Польська <b>j</b> — це українська «й». Перед голосною вона дає наші «я», «є», «ю»:',
@@ -348,7 +348,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Jajko na jutro» — яйце на завтра. Три «j» в одній фразі — гарна розминка!',
   ]),
-  p('ch-p-pron-obce', 'pronunciation', 'park', [
+  p('ch-p-pron-obce', 'pronunciation', 'praca-zdalna', [
     '<b>🗣 Вимова: англійські слова по-польськи</b>',
     '',
     'Запозичення поляки часто пишуть по-своєму, а вимовляють майже як в оригіналі:',
@@ -364,7 +364,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «komputer» — без «ю»! Поляки кажуть [компу́тер], і це одна з найчастіших помилок українців.',
   ]),
-  p('ch-p-pron-skroty', 'pronunciation', 'biletomat', [
+  p('ch-p-pron-skroty', 'pronunciation', 'szkola', [
     '<b>🗣 Вимова: абревіатури</b>',
     '',
     'Польські скорочення читають за назвами літер — із наголосом на останньому складі:',
@@ -379,7 +379,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: на вокзалі питайте «Gdzie są kasy PKP?» [пе-ка-пе́] — так вас зрозуміють одразу.',
   ]),
-  p('ch-p-pron-alfabet', 'pronunciation', 'fotobudka', [
+  p('ch-p-pron-alfabet', 'pronunciation', 'szkola', [
     '<b>🗣 Вимова: як продиктувати прізвище</b>',
     '',
     'В установі можуть попросити: «Proszę przeliterować» — продиктуйте по літерах. Назви літер:',
@@ -393,7 +393,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: потренуйтеся продиктувати своє прізвище польською заздалегідь — у банку й в установах це знадобиться.',
   ]),
-  p('ch-p-pron-intonacja', 'pronunciation', 'budka', [
+  p('ch-p-pron-intonacja', 'pronunciation', 'obiad', [
     '<b>🗣 Вимова: інтонація питання</b>',
     '',
     'Без слова «czy» питання тримається на мелодії — голос у кінці піднімається:',

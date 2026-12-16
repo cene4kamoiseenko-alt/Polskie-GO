@@ -64,6 +64,14 @@ describe('план на 14 дней', () => {
     expect(await planRows('2027-01-10', 14)).toEqual(rows);
   });
 
+  it('новые посты к сезону (soon, зимние «Міні-правило») — первыми, но рубрика не подряд: через день с первого дня', async () => {
+    const soon = CHANNEL_POSTS.filter((p) => p.soon);
+    expect(soon.length).toBeGreaterThanOrEqual(4);
+    await ensureChannelPlan('2027-01-10');
+    const days = (await planRows('2027-01-10', 14)).filter((r) => r.slot === 'post' && soon.some((p) => p.id === r.itemId)).map((r) => r.day).sort();
+    expect(days).toEqual(soon.map((_, i) => `2027-01-${String(10 + 2 * i).padStart(2, '0')}`));
+  });
+
   it('запас кончился — новые дни не планируются (повторов нет), «осталось дней» = 0', async () => {
     const pools = [CHANNEL_TESTS.filter((t) => t.level === 'A2-B1').length, CHANNEL_POSTS.length, CHANNEL_TESTS.filter((t) => t.level === 'B2-C1').length];
     const days = Math.max(...pools) + 5;

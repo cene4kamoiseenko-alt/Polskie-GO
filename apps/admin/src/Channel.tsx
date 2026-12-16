@@ -85,7 +85,7 @@ function PostView({ item }: { item: PlanItem }) {
   return (
     <div className="rounded-2xl bg-[#d7e6f2] p-3" data-channel-post>
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
-        {item.imageUrl && <img src={item.imageUrl} alt="" className="aspect-video w-full object-cover" loading="lazy" />}
+        {item.imageUrl && <img src={item.imageUrl} alt="" className="block w-full" loading="lazy" />}
         <div className="whitespace-pre-wrap break-words px-3.5 py-2.5 text-[13px] leading-snug text-[#111827]">{stripTags(c.html)}</div>
       </div>
     </div>
@@ -155,7 +155,7 @@ function Editor({ item, own, scenes, onDone }: { item: PlanItem; own: boolean; s
               ))}
             </select>
             {scenes.find((s) => s.id === image) && (
-              <img src={scenes.find((s) => s.id === image)!.imageUrl} alt="" className="mt-2 aspect-video w-full max-w-sm rounded-xl object-cover" loading="lazy" data-channel-image-preview />
+              <img src={scenes.find((s) => s.id === image)!.imageUrl} alt="" className="mt-2 block w-full max-w-sm rounded-xl" loading="lazy" data-channel-image-preview />
             )}
           </Field>
         </>

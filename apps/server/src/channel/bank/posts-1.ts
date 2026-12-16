@@ -46,7 +46,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: слова «codziennie», «często», «zawsze» — сигнал, що потрібне «chodzić» чи «jeździć».',
   ]),
-  p('ch-p-rule-nie-ma-czasu', 'rule', 'segregacja', [
+  p('ch-p-rule-nie-ma-czasu', 'rule', 'budka', [
     '<b>📏 Правило: заперечення і родовий відмінок</b>',
     '',
     'Після «nie» прямий додаток польською переходить у родовий — і це не можна пропускати:',
@@ -173,7 +173,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Siema» до начальника — погана ідея. До колеги на перерві — саме те.',
   ]),
-  p('ch-p-native-kurcze', 'native', 'salon-gsm', [
+  p('ch-p-native-kurcze', 'native', 'segregacja', [
     '<b>💬 Як кажуть поляки: здивування й досада</b>',
     '',
     '• <b>O kurczę!</b> [о ку́рче] — ох ти ж! (м’яко, без лайки);',
@@ -198,7 +198,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: якщо поляк на ваше запитання відповів «no», найчастіше він погодився.',
   ]),
-  p('ch-p-native-wiesz', 'native', 'salon-gsm', [
+  p('ch-p-native-wiesz', 'native', 'pralnia', [
     '<b>💬 Як кажуть поляки: слова-паразити</b>',
     '',
     '• <b>wiesz</b> [вєш] — знаєш (Wiesz, wczoraj…);',
@@ -261,7 +261,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Dostałem pismo z urzędu» — це не газета, а офіційний лист з установи.',
   ]),
-  p('ch-p-ff-zakaz', 'false-friends', 'budka', [
+  p('ch-p-ff-zakaz', 'false-friends', 'obiad', [
     '<b>⚠️ Фальшиві друзі: заборони й накази</b>',
     '',
     '• <b>zakaz</b> [за́каз] — заборона (zakaz palenia — палити заборонено);',
@@ -297,7 +297,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-rz-z', 'pronunciation', 'segregacja', [
+  p('ch-p-pron-rz-z', 'pronunciation', 'pralnia', [
     '<b>🗣 Вимова: rz і ż</b>',
     '',
     'Польські <b>rz</b> і <b>ż</b> звучать однаково — як українське «ж»:',
@@ -311,7 +311,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «morze» і «może» звучать однаково — розрізняють їх лише за змістом і на письмі.',
   ]),
-  p('ch-p-pron-l', 'pronunciation', 'poczta', [
+  p('ch-p-pron-l', 'pronunciation', 'szkola', [
     '<b>🗣 Вимова: ł</b>',
     '',
     'Польська <b>ł</b> звучить як українська «в» у слові «вовк» чи «ў»:',
@@ -325,7 +325,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Mleko bez łyżki» — молоко без ложки. Скажіть уголос і почуєте різницю між l і ł.',
   ]),
-  p('ch-p-pron-o-u', 'pronunciation', 'kino', [
+  p('ch-p-pron-o-u', 'pronunciation', 'segregacja', [
     '<b>🗣 Вимова: ó і u</b>',
     '',
     'Польські <b>ó</b> і <b>u</b> звучать однаково — як українське «у»:',

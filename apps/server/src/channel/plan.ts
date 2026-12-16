@@ -32,7 +32,8 @@ export function poolFor(slot: ChannelSlot): ChannelItem[] {
 
 /**
  * Следующий пост для слота: не занятый; у поста — другая рубрика и другая картинка, чем у вчерашнего (если можно).
- * `prefer` — посты, которые ставятся первыми (по возрастанию ранга), например не вышедшие при пересборке плана.
+ * `prefer` — посты, которые ставятся первыми (по возрастанию ранга), например не вышедшие при пересборке плана. За ними —
+ * посты `soon` (новые к сезону), тоже в порядке слота.
  * `after` — замена («🔁 Інший»): берётся следующий после этого поста в том же порядке слота, по кругу. Заменённый пост сразу
  * свободен, и без этого первый по порядку возвращался бы через замену — владелец видел бы по кругу одни и те же 2–3 поста.
  */
@@ -57,7 +58,7 @@ export function pickItem(slot: ChannelSlot, day: string, taken: Set<string>, pre
     const h0 = key(after);
     return (ranked.find((r) => order(r.h, r.x.id, h0, after) > 0) ?? ranked[0]).x;
   }
-  return ranked[0].x;
+  return (ranked.find((r) => r.x.kind === 'post' && r.x.soon) ?? ranked[0]).x;
 }
 
 export async function planRows(from: string, days: number): Promise<ChannelRow[]> {

@@ -24,7 +24,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до лікаря звертайтеся «Panie doktorze» чи «Pani doktor» — це звучить ввічливо й природно.',
   ]),
-  p('ch-p-rule-rozkaz', 'rule', 'bankomat', [
+  p('ch-p-rule-rozkaz', 'rule', 'segregacja', [
     '<b>📏 Правило: наказовий спосіб</b>',
     '',
     'Наказ чи прохання до «ти» утворюють від форми «вони» — відкидаємо закінчення:',
@@ -40,7 +40,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до незнайомих замість наказу кажіть «Proszę» + інфінітив: <b>Proszę usiąść</b> — сідайте, будь ласка.',
   ]),
-  p('ch-p-rule-stopniowanie', 'rule', 'taksowka', [
+  p('ch-p-rule-stopniowanie', 'rule', 'salon-gsm', [
     '<b>📏 Правило: кращий, найкращий</b>',
     '',
     'Вищий ступінь — суфікс <b>-szy</b>, найвищий — ще й <b>naj-</b> на початку:',
@@ -59,7 +59,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: із довгими словами простіше сказати <b>bardziej</b> — «більш»: bardziej interesujący.',
   ]),
-  p('ch-p-rule-mi-mnie', 'rule', 'praca-zdalna', [
+  p('ch-p-rule-mi-mnie', 'rule', 'budka', [
     '<b>📏 Правило: mi чи mnie?</b>',
     '',
     'Займенники мають коротку й довгу форму. Коротка — у звичайному реченні, без наголосу:',
@@ -187,7 +187,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
   ]),
 
   // ───────────── як кажуть поляки ─────────────
-  p('ch-p-native-odmowa', 'native', 'salon-gsm', [
+  p('ch-p-native-odmowa', 'native', 'park', [
     '<b>💬 Як кажуть поляки: ввічлива відмова</b>',
     '',
     '• <b>Nie, dziękuję.</b> [нє, дзєнку́є] — ні, дякую;',
@@ -199,7 +199,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: голе «Nie!» без «dziękuję» звучить різко. Додайте подяку чи «niestety» — і відмова не образить.',
   ]),
-  p('ch-p-native-pocieszanie', 'native', 'kino', [
+  p('ch-p-native-pocieszanie', 'native', 'pralnia', [
     '<b>💬 Як кажуть поляки: підтримати друга</b>',
     '',
     '• <b>Głowa do góry!</b> [гво́ва до гу́ри] — вище голову!;',
@@ -249,7 +249,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «fajny» поляки кажуть про все хороше: fajny film, fajna praca, fajny człowiek. Українське «файний» — його родич.',
   ]),
-  p('ch-p-native-zmeczenie', 'native', 'fotobudka', [
+  p('ch-p-native-zmeczenie', 'native', 'salon-gsm', [
     '<b>💬 Як кажуть поляки: я втомився</b>',
     '',
     '• <b>Padam z nóg.</b> [па́дам з нуг] — з ніг валюся;',
@@ -289,7 +289,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Uroczy» кажуть про дітей, котиків і затишні кав’ярні — це щире «який милий!».',
   ]),
-  p('ch-p-ff-lustro', 'false-friends', 'segregacja', [
+  p('ch-p-ff-lustro', 'false-friends', 'pralnia', [
     '<b>⚠️ Фальшиві друзі: ще раз удома</b>',
     '',
     '• <b>lustro</b> [лю́стро] — дзеркало (а люстра — <b>żyrandol</b> [жира́ндол]);',
@@ -313,7 +313,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: напис «Okazja!» у магазині — це вигідна ціна. Саме час придивитися уважніше.',
   ]),
-  p('ch-p-ff-ciasto', 'false-friends', 'budka', [
+  p('ch-p-ff-ciasto', 'false-friends', 'obiad', [
     '<b>⚠️ Фальшиві друзі: тісто, салат, розсіл</b>',
     '',
     '• <b>ciasto</b> [ця́сто] — і тісто, і пиріг чи торт: <b>kawa i ciasto</b> — кава з тістечком;',
@@ -354,7 +354,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: потренуйтеся на фразі <b>Trzy drzewa przed drzwiami</b> — три дерева перед дверима.',
   ]),
-  p('ch-p-pron-miasta', 'pronunciation', 'budka', [
+  p('ch-p-pron-miasta', 'pronunciation', 'rower-miejski', [
     '<b>🗣 Вимова: назви міст</b>',
     '',
     '• <b>Łódź</b> [вуць] — Лодзь;',
@@ -368,7 +368,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: скажіть таксистові «Łódź» як [лодзь] — і він, мабуть, перепитає. Тренуйте ł!',
   ]),
-  p('ch-p-pron-imiona', 'pronunciation', 'taksowka', [
+  p('ch-p-pron-imiona', 'pronunciation', 'praca-zdalna', [
     '<b>🗣 Вимова: польські імена</b>',
     '',
     '• <b>Grzegorz</b> [гже́гош] — Григорій;',
@@ -382,7 +382,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до старшої колеги кажуть «pani» з ім’ям у кличному відмінку: <b>pani Agnieszko</b>.',
   ]),
-  p('ch-p-pron-zbitki', 'pronunciation', 'kino', [
+  p('ch-p-pron-zbitki', 'pronunciation', 'pralnia', [
     '<b>🗣 Вимова: збіги приголосних</b>',
     '',
     'Польська любить кілька приголосних поспіль. Не вставляйте між ними голосних:',

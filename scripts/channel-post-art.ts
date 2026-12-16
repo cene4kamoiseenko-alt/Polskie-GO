@@ -9,13 +9,14 @@
  *  2. остальные — по словам темы картинки в тексте поста (польские примеры и объяснение, TOPICS): побеждает картинка
  *     с наибольшим числом совпадений, но у картинки не больше CAP постов, чтобы канал не повторялся;
  *  3. посты без темы (чистая грамматика, вимова) — наименее занятым картинкам.
- * Сезонные картинки (SEASONAL, рождественская ярмарка) сами не ставятся — только вручную. Раскладка одна и та же при
- * каждом запуске. Новая картинка: добавить её в CHANNEL_ART (art.ts) и слова темы сюда, запустить с --write.
+ * Картинки CHANNEL_ART_MANUAL (ярмарка, карточки «Міні-правило») сами не ставятся; пост, у которого такая картинка уже
+ * стоит, её сохраняет. Раскладка одна и та же при каждом запуске. Новая картинка: добавить её в CHANNEL_ART (art.ts) и
+ * слова темы сюда, запустить с --write.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CHANNEL_POSTS } from '../apps/server/src/channel/bank';
-import { CHANNEL_ART, type ChannelArt } from '../apps/server/src/channel/bank/art';
+import { CHANNEL_ART, CHANNEL_ART_MANUAL, type ChannelArt } from '../apps/server/src/channel/bank/art';
 
 /**
  * Слова темы. «слово» — начало слова (poczt → poczta, poczcie), «слово=» — слово целиком, «два слова» — фраза.
@@ -24,23 +25,34 @@ import { CHANNEL_ART, type ChannelArt } from '../apps/server/src/channel/bank/ar
 const TOPICS: Record<ChannelArt, string[]> = {
   bankomat: ['bankomat', 'pieniądz', 'pieniędzy', 'gotówk', 'złot', 'zł=', 'grosz', 'konto', 'bank=', 'banku', 'kredyt', 'pożycz', 'rachun', 'wypłac', 'płacić', 'płacę', 'zapłac', 'reszt', 'drobn', 'karta=', 'kartą', 'kartę', 'гроші', 'грош', 'банк', 'готівк', 'картк', 'рахун'],
   biletomat: ['bilet', 'autobus', 'tramwaj', 'przystan', 'pociąg', 'dworzec', 'dworc', 'peron', 'jechać', 'jadę', 'jedzie', 'jeżdż', 'jeździ', 'skasow', 'przesiad', 'linia=', 'linii', 'kontroler', 'квиток', 'автобус', 'трамва', 'зупинк', 'поїзд', 'вокзал', 'їхати', 'їду'],
-  budka: ['hot dog', 'zapiekan', 'jedzeni', 'zjeść', 'jeść', 'jem=', 'głodn', 'obiad', 'kanapk', 'na wynos', 'smaczn', 'pyszn', 'frytk', 'kebab', 'pierog', 'zup', 'mięs', 'chleb', 'bułk', 'restaurac', 'bar=', 'kelner', 'zamów', 'їж', 'їсти', 'смачн', 'обід', 'вареник', 'ресторан', 'замов'],
+  budka: ['hot dog', 'zapiekan', 'jedzeni', 'zjeść', 'jeść', 'jem=', 'głodn', 'kanapk', 'na wynos', 'smaczn', 'pyszn', 'frytk', 'kebab', 'chleb', 'bułk', 'kawa', 'kawę', 'herbat', 'їж', 'їсти', 'смачн', 'кав'],
   fotobudka: ['zdjęci', 'dokument', 'paszport', 'dowód', 'dowodu', 'urząd', 'urzęd', 'urzędzie', 'wniosek', 'wniosk', 'karta pobytu', 'karty pobytu', 'pesel', 'formularz', 'zameldow', 'okienk', 'podpis', 'pieczątk', 'фото', 'документ', 'паспорт', 'уженд', 'заяв', 'анкет'],
   jarmark: ['święt', 'wigili', 'choink', 'boże narodzenie', 'gwiazdk', 'mikołaj', 'piernik', 'jarmark', 'grudni', 'grudzień', 'opłat', 'kolęd', 'sylwest', 'nowy rok', 'prezent', 'życzeni', 'різдв', 'свят', 'ялинк', 'подарун', 'грудн'],
   kino: ['kino', 'kina=', 'kinie', 'film', 'seans', 'serial', 'aktor', 'oglądać', 'ogląda', 'bajk', 'premier', 'кіно', 'фільм', 'серіал', 'дивит'],
+  'mini-byc': [],
+  'mini-gdzie-dokad': [],
+  'mini-miec': [],
+  'mini-musze-moge-chce': [],
+  obiad: ['obiad', 'pierog', 'zup', 'barszcz', 'mięs', 'ziemniak', 'kotlet', 'restaurac', 'bar=', 'stołówk', 'kelner', 'zamów', 'danie', 'deser', 'smacznego', 'kuchni', 'gotow', 'talerz', 'обід', 'вареник', 'борщ', 'ресторан', 'їдальн', 'кухн', 'замов', 'страв'],
   kwiaciarnia: ['kwiat', 'kwiaciar', 'bukiet', 'róż', 'tulip', 'imienin', 'urodzin', 'gratul', 'wszystkiego najlepszego', 'kocham', 'randk', 'квіт', 'букет', 'день народження', 'іменин', 'вітаю'],
-  park: ['park', 'spacer', 'kaczk', 'ławk', 'słońc', 'pogod', 'weekend', 'odpoczyw', 'odpocząć', 'jezior', 'rower', 'przyjaci', 'koleżank', 'kolega=', 'znajom', 'парк', 'прогулян', 'погод', 'вихідн', 'друз', 'подруг'],
+  park: ['park', 'spacer', 'kaczk', 'ławk', 'słońc', 'pogod', 'weekend', 'odpoczyw', 'odpocząć', 'jezior', 'przyjaci', 'koleżank', 'kolega=', 'znajom', 'парк', 'прогулян', 'погод', 'вихідн', 'друз', 'подруг'],
   poczta: ['poczt', 'przesyłk', 'paczk', 'paczkomat', 'list=', 'listu', 'listy=', 'znaczek', 'kurier', 'adres', 'koperta', 'kopert', 'wysłać', 'wysyła', 'odebrać', 'odbior', 'пошт', 'посилк', 'лист=', 'листа', 'адрес', 'кур\'єр'],
-  'praca-zdalna': ['prac', 'biur', 'szef', 'spotkani', 'zebrani', 'mail', 'komputer', 'laptop', 'zdaln', 'projekt', 'umow', 'urlop', 'wypłat', 'pensj', 'firm', 'klient', 'kawiar', 'kawa', 'kawę', 'nauk', 'uczyć', 'uczę', 'egzamin', 'робот', 'офіс', 'начальник', 'колег', 'кава', 'навчан', 'іспит'],
+  'praca-zdalna': ['prac', 'biur', 'szef', 'spotkani', 'zebrani', 'mail', 'komputer', 'laptop', 'zdaln', 'projekt', 'umow', 'urlop', 'wypłat', 'pensj', 'firm', 'klient', 'kawiar', 'робот', 'офіс', 'начальник', 'колег'],
+  pralnia: ['pral', 'prać', 'pranie', 'pierz', 'proszek', 'brudn', 'czyst', 'susz', 'żelazk', 'prasow', 'pościel', 'ręcznik', 'skarpet', 'plam', 'прал', 'прання', 'брудн', 'чист', 'білизн', 'рушник', 'шкарпет'],
+  'rower-miejski': ['rower', 'ścieżk', 'kask', 'sport', 'trening', 'trenuj', 'biega', 'ulic', 'przejść', 'skrzyżow', 'miasto', 'mieście', 'centrum', 'велосипед', 'спорт', 'тренуван', 'вулиц', 'місто', 'міст'],
   'salon-gsm': ['telefon', 'sim=', 'internet', 'abonament', 'zadzwo', 'dzwoni', 'dzwonię', 'sms', 'wiadomoś', 'aplikacj', 'smartfon', 'numer', 'doładow', 'operator', 'wifi', 'wi-fi', 'ładowar', 'телефон', 'дзвон', 'інтернет', 'номер', 'повідомлен', 'застосун'],
   segregacja: ['śmieci', 'segreg', 'odpad', 'butelk', 'plastik', 'szkło', 'szkła', 'makulatur', 'kosz=', 'kosza', 'koszu', 'wyrzuc', 'recykl', 'ekolog', 'сміт', 'пляшк', 'сортув', 'викин'],
   'sklep-odziezowy': ['ubra', 'ubiór', 'kurtk', 'buty', 'butów', 'sweter', 'swetr', 'rozmiar', 'przymierz', 'czapk', 'szalik', 'rękawicz', 'spodni', 'koszul', 'sukienk', 'zimno', 'zimą', 'zima=', 'mróz', 'mroz', 'ciepł', 'sklep', 'kupić', 'kupuj', 'kupię', 'kasa=', 'kasie', 'promocj', 'одяг', 'куртк', 'взутт', 'розмір', 'холод', 'магазин', 'купит'],
   sprzatanie: ['sąsiad', 'sprząt', 'porządk', 'pomóc', 'pomoc', 'pomagam', 'wolontar', 'podwórk', 'blok=', 'bloku', 'osiedl', 'mieszkani', 'mieszkam', 'wspóln', 'babci', 'babcia', 'dziadek', 'dziadk', 'rodzin', 'dzieci', 'dziecko', 'сусід', 'прибира', 'допомог', 'квартир', 'бабус', 'дідус', 'родин', 'діт'],
+  szkola: ['szkoł', 'szkol', 'lekcj', 'nauczyciel', 'uczeń', 'ucznia', 'uczniów', 'klas', 'zeszyt', 'egzamin', 'nauk', 'uczyć', 'uczę', 'studi', 'uczelni', 'liter', 'alfabet', 'przedszkol', 'школ', 'вчител', 'урок', 'учн', 'іспит', 'навчан', 'літер', 'садоч'],
   taksowka: ['taksówk', 'taxi', 'kierowc', 'samochod', 'samochód', 'auto=', 'auta=', 'podwieźć', 'podwiez', 'zawieźć', 'lotnisk', 'parking', 'prawo jazdy', 'korek', 'korki', 'skręć', 'prosto', 'w lewo', 'w prawo', 'таксі', 'водій', 'машин', 'аеропорт', 'праворуч', 'ліворуч'],
   weterynarz: ['weteryn', 'zwierz', 'pies', 'psa=', 'psem', 'psy=', 'kot=', 'kota', 'koty=', 'kotek', 'chory', 'chora', 'boli', 'bolą', 'lekarz', 'lekarstw', 'zdrow', 'przychodni', 'apteka', 'apteki', 'aptece', 'szczepi', 'тварин', 'собак', 'кіт', 'кішк', 'ветерин', 'лікар', 'хвор', 'болить', 'аптек', 'здоров'],
 };
 
-const CAP = Math.ceil(CHANNEL_POSTS.length / CHANNEL_ART.length) + 2;
+/** Посты, у которых уже стоит ручная картинка (своя карточка «Міні-правило», ярмарка), её сохраняют. */
+const KEEP = CHANNEL_POSTS.filter((p) => CHANNEL_ART_MANUAL.has(p.image));
+const AUTO_ART = CHANNEL_ART.filter((a) => !CHANNEL_ART_MANUAL.has(a));
+const CAP = Math.ceil((CHANNEL_POSTS.length - KEEP.length) / AUTO_ART.length) + 2;
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase();
 const words = (t: string) => t.match(/[\p{L}'-]+/gu) ?? [];
@@ -81,39 +93,44 @@ const scored = CHANNEL_POSTS.map((p) => {
 const OVERRIDES: Record<string, ChannelArt> = {
   'ch-p-niche-bank': 'bankomat', 'ch-p-pron-liczby': 'bankomat', 'ch-p-niche-podatki': 'bankomat',
   'ch-p-niche-pociag': 'biletomat', 'ch-p-rule-isc-chodzic': 'biletomat', 'ch-p-ff-pamiatka': 'biletomat',
-  'ch-p-niche-restauracja': 'budka', 'ch-p-native-przy-stole': 'budka', 'ch-p-ff-kuchnia': 'budka', 'ch-p-ff-ciasto': 'budka',
-  'ch-p-niche-urzad': 'fotobudka', 'ch-p-ff-rzad': 'fotobudka', 'ch-p-niche-zus': 'fotobudka', 'ch-p-pron-alfabet': 'fotobudka',
+  'ch-p-niche-restauracja': 'obiad', 'ch-p-native-przy-stole': 'obiad', 'ch-p-ff-kuchnia': 'obiad', 'ch-p-ff-ciasto': 'obiad',
+  'ch-p-niche-urzad': 'fotobudka', 'ch-p-ff-rzad': 'fotobudka', 'ch-p-niche-zus': 'fotobudka',
   'ch-p-native-gratulacje': 'kwiaciarnia', 'ch-p-ff-slub': 'kwiaciarnia', 'ch-p-native-komplementy': 'kwiaciarnia',
   'ch-p-native-zaproszenie': 'kwiaciarnia', 'ch-p-native-zyczenia': 'kwiaciarnia',
-  'ch-p-native-pogoda': 'park', 'ch-p-native-weekend': 'park', 'ch-p-ff-mecz': 'park', 'ch-p-niche-silownia': 'park',
+  'ch-p-native-pogoda': 'park', 'ch-p-native-weekend': 'park', 'ch-p-ff-mecz': 'park',
   'ch-p-niche-poczta': 'poczta', 'ch-p-ff-pismo': 'poczta', 'ch-p-niche-magazyn': 'poczta',
   'ch-p-niche-umowa': 'praca-zdalna', 'ch-p-ff-praca': 'praca-zdalna', 'ch-p-niche-praca-szukam': 'praca-zdalna',
-  'ch-p-ff-szkola': 'praca-zdalna', 'ch-p-niche-szkola': 'praca-zdalna', 'ch-p-niche-it': 'praca-zdalna',
+  'ch-p-niche-it': 'praca-zdalna',
+  'ch-p-ff-lustro': 'pralnia',
+  'ch-p-niche-silownia': 'rower-miejski', 'ch-p-rule-przedrostki': 'rower-miejski',
+  'ch-p-ff-szkola': 'szkola', 'ch-p-niche-szkola': 'szkola', 'ch-p-niche-przedszkole': 'szkola', 'ch-p-pron-alfabet': 'szkola',
   'ch-p-native-telefon': 'salon-gsm',
-  'ch-p-ff-dom': 'segregacja', 'ch-p-ff-lustro': 'segregacja',
+  'ch-p-ff-dom': 'segregacja',
   'ch-p-ff-zakupy': 'sklep-odziezowy', 'ch-p-ff-zywnosc': 'sklep-odziezowy', 'ch-p-ff-ubrania': 'sklep-odziezowy',
   'ch-p-ff-uroda': 'sklep-odziezowy', 'ch-p-niche-fryzjer': 'sklep-odziezowy',
   'ch-p-ff-osiedle': 'sprzatanie', 'ch-p-niche-awaria': 'sprzatanie', 'ch-p-niche-wynajem': 'sprzatanie',
-  'ch-p-niche-przedszkole': 'sprzatanie', 'ch-p-niche-budowa': 'sprzatanie',
+  'ch-p-niche-budowa': 'sprzatanie',
   'ch-p-niche-auto': 'taksowka', 'ch-p-niche-lotnisko': 'taksowka', 'ch-p-ff-wypadek': 'taksowka', 'ch-p-niche-hotel': 'taksowka',
   'ch-p-niche-weterynarz': 'weterynarz', 'ch-p-niche-przychodnia': 'weterynarz', 'ch-p-niche-apteka': 'weterynarz',
   'ch-p-niche-dentysta': 'weterynarz',
 };
 
-/** Сезонные картинки не ставятся сами: рождественская ярмарка на посте, вышедшем весной, смотрелась бы странно. */
-const SEASONAL = new Set<ChannelArt>(['jarmark']);
-
 const count = new Map<ChannelArt, number>(CHANNEL_ART.map((a) => [a, 0]));
 const pick = new Map<string, { art: ChannelArt; why: string }>();
+for (const p of KEEP) {
+  pick.set(p.id, { art: p.image, why: 'своя' });
+  count.set(p.image, count.get(p.image)! + 1);
+}
 for (const [id, art] of Object.entries(OVERRIDES)) {
   if (!CHANNEL_POSTS.some((p) => p.id === id)) throw new Error(`OVERRIDES: нет поста ${id}`);
+  if (pick.has(id)) throw new Error(`OVERRIDES: у ${id} своя картинка`);
   pick.set(id, { art, why: 'вручную' });
   count.set(art, count.get(art)! + 1);
 }
 // Остальные: сначала самые уверенные — у кого тема ярче и отрыв больше.
 for (const x of [...scored].sort((a, b) => b.best - a.best || b.margin - a.margin || a.p.id.localeCompare(b.p.id))) {
   if (pick.has(x.p.id)) continue;
-  const top = x.s.find((c) => c.s > 0 && !SEASONAL.has(c.a) && count.get(c.a)! < CAP);
+  const top = x.s.find((c) => c.s > 0 && !CHANNEL_ART_MANUAL.has(c.a) && count.get(c.a)! < CAP);
   if (!top) continue;
   pick.set(x.p.id, { art: top.a, why: `тема (${top.s})` });
   count.set(top.a, count.get(top.a)! + 1);
@@ -121,7 +138,7 @@ for (const x of [...scored].sort((a, b) => b.best - a.best || b.margin - a.margi
 // Посты без темы — наименее занятым картинкам.
 for (const x of scored) {
   if (pick.has(x.p.id)) continue;
-  const art = CHANNEL_ART.filter((a) => !SEASONAL.has(a)).sort((a, b) => count.get(a)! - count.get(b)! || hash(`${x.p.id}|${a}`) - hash(`${x.p.id}|${b}`))[0];
+  const art = [...AUTO_ART].sort((a, b) => count.get(a)! - count.get(b)! || hash(`${x.p.id}|${a}`) - hash(`${x.p.id}|${b}`))[0];
   pick.set(x.p.id, { art, why: 'без темы' });
   count.set(art, count.get(art)! + 1);
 }
@@ -135,17 +152,19 @@ for (const a of CHANNEL_ART) {
 if (process.argv.includes('--write')) {
   const dir = resolve(import.meta.dirname, '../apps/server/src/channel/bank');
   let changed = 0;
-  for (const f of ['posts-1.ts', 'posts-2.ts', 'posts-3.ts', 'posts-4.ts']) {
+  for (const f of readdirSync(dir).filter((n) => /^posts-\d+\.ts$/.test(n))) {
     const file = resolve(dir, f);
     const src = readFileSync(file, 'utf8');
     const out = src.replace(/^(  p\('([^']+)', '[^']+', ')([^']+)(')/gm, (m, head: string, id: string, _old: string, tail: string) => {
       const art = pick.get(id)?.art;
       if (!art) throw new Error(`нет картинки для ${id}`);
+      if (pick.get(id)!.why === 'своя') return m;
       changed++;
       return `${head}${art}${tail}`;
     });
     writeFileSync(file, out);
   }
-  if (changed !== CHANNEL_POSTS.length) throw new Error(`записано ${changed} из ${CHANNEL_POSTS.length}`);
+  const expected = CHANNEL_POSTS.length - KEEP.length;
+  if (changed !== expected) throw new Error(`записано ${changed} из ${expected}`);
   console.log(`\nзаписано: ${changed} постов`);
 }
