@@ -4,13 +4,13 @@
  */
 import { config } from '../env';
 import { botImageUrl } from '../bot/catalog';
-import { isQuizScene, quizSceneFile, type QuizScene } from '../bot/quiz/scenes';
+import { isQuizScene } from '../bot/quiz/scenes';
 import type { ChannelEdit } from '../db/schema';
-import { CHANNEL_ITEM_BY_ID, captionLength, pollOf, RUBRIC_LABELS, type ChannelRubric } from './bank';
+import { ART_FOR_SCENE, CHANNEL_ITEM_BY_ID, captionLength, channelArtFile, isChannelArt, pollOf, RUBRIC_LABELS, type ChannelArt, type ChannelRubric } from './bank';
 import type { ChannelSlot } from './state';
 
 export type ChannelTestView = { kind: 'test'; id: string; question: string; options: string[]; explanation: string; level: string | null };
-export type ChannelPostView = { kind: 'post'; id: string; html: string; image: QuizScene; rubric: ChannelRubric | null };
+export type ChannelPostView = { kind: 'post'; id: string; html: string; image: ChannelArt; rubric: ChannelRubric | null };
 export type ChannelContent = ChannelTestView | ChannelPostView;
 
 /** Какой вид у слота: test1 и test2 — викторины, post — пост с картинкой. */
@@ -31,7 +31,15 @@ export function contentOf(itemId: string, edit: ChannelEdit | null | undefined):
   }
   if (item?.kind === 'post' || (!item && e.kind === 'post')) {
     const html = e.html ?? (item?.kind === 'post' ? item.html : undefined);
-    const image = e.image && isQuizScene(e.image) ? e.image : item?.kind === 'post' ? item.image : undefined;
+    // Картинка — из набора канала (bank/art.ts). Старые правки хранят сцену бота: у поста из запаса тогда берётся его новая
+    // картинка, у своего поста — ближайшая по смыслу (ART_FOR_SCENE), чтобы в канал всё шло в одном стиле.
+    const image = isChannelArt(e.image)
+      ? e.image
+      : item?.kind === 'post'
+        ? item.image
+        : isQuizScene(e.image)
+          ? ART_FOR_SCENE[e.image]
+          : undefined;
     if (!html || !image) return null;
     return { kind: 'post', id: itemId, html, image, rubric: item?.kind === 'post' ? item.rubric : null };
   }
@@ -94,7 +102,7 @@ export function publishRequest(c: ChannelContent): { method: 'sendPoll' | 'sendP
   }
   return {
     method: 'sendPhoto',
-    params: { chat_id: config.channelChat, photo: botImageUrl(quizSceneFile(c.image)), caption: c.html, parse_mode: 'HTML' },
+    params: { chat_id: config.channelChat, photo: botImageUrl(channelArtFile(c.image)), caption: c.html, parse_mode: 'HTML' },
   };
 }
 
@@ -135,7 +143,7 @@ export function previewRequest(c: ChannelContent, chatId: number, day: string, s
     ];
     return { method: 'sendMessage', params: { chat_id: chatId, text: lines.join('\n'), parse_mode: 'HTML', reply_markup: keyboard } };
   }
-  return { method: 'sendPhoto', params: { chat_id: chatId, photo: botImageUrl(quizSceneFile(c.image)), caption: c.html, parse_mode: 'HTML', reply_markup: keyboard } };
+  return { method: 'sendPhoto', params: { chat_id: chatId, photo: botImageUrl(channelArtFile(c.image)), caption: c.html, parse_mode: 'HTML', reply_markup: keyboard } };
 }
 
 export const rubricLabel = (c: ChannelContent) => (c.kind === 'post' && c.rubric ? RUBRIC_LABELS[c.rubric] : null);

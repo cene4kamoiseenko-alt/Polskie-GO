@@ -2,10 +2,15 @@
  * Запас канала @polskigoo (1.0, этап 4): лимиты Telegram, форма вариантов, украинский без русских букв, разметка HTML,
  * распределение уровней и рубрик, тесты не повторяют вопросы бота.
  */
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CHANNEL_ITEMS, CHANNEL_POSTS, CHANNEL_RUBRICS, CHANNEL_TESTS, captionLength, pollOf } from '../src/channel/bank';
+import { ART_FOR_SCENE, CHANNEL_ART, CHANNEL_ART_LABELS, CHANNEL_ITEMS, CHANNEL_POSTS, CHANNEL_RUBRICS, CHANNEL_TESTS, captionLength, isChannelArt, pollOf } from '../src/channel/bank';
+import { contentOf } from '../src/channel/content';
 import { QUIZ_QUESTIONS, polishPhrases } from '../src/bot/quiz/questions';
-import { isQuizScene } from '../src/bot/quiz/scenes';
+import { QUIZ_SCENES } from '../src/bot/quiz/scenes';
+
+const POST_ART = resolve(__dirname, '../../web/public/channel/posts');
 
 const norm = (s: string) =>
   s
@@ -82,9 +87,9 @@ describe('запас канала', () => {
     }
   });
 
-  it('пост: картинка из сцен Бобека, подпись ≤ 1024 знаков, только теги Telegram, теги закрыты, рубрики все и по 4+', () => {
+  it('пост: картинка из набора канала, подпись ≤ 1024 знаков, только теги Telegram, теги закрыты, рубрики все и по 4+', () => {
     for (const p of CHANNEL_POSTS) {
-      expect(isQuizScene(p.image), p.id).toBe(true);
+      expect(isChannelArt(p.image), p.id).toBe(true);
       expect(captionLength(p.html), p.id).toBeLessThanOrEqual(1024);
       expect(captionLength(p.html), p.id).toBeGreaterThan(200);
       const stack: string[] = [];
@@ -113,5 +118,30 @@ describe('запас канала', () => {
     }
     const questions = CHANNEL_TESTS.map((t) => norm(t.question));
     expect(new Set(questions).size).toBe(questions.length);
+  });
+
+  it('картинки постов (стиль 2026-12-16): файлы есть, подписи есть, каждая — у 5–10 постов (ярмарка — только вручную)', () => {
+    for (const a of CHANNEL_ART) {
+      expect(existsSync(resolve(POST_ART, `${a}.jpg`)), a).toBe(true);
+      expect(CHANNEL_ART_LABELS[a], a).toBeTruthy();
+    }
+    const used = new Map<string, number>();
+    for (const p of CHANNEL_POSTS) used.set(p.image, (used.get(p.image) ?? 0) + 1);
+    for (const a of CHANNEL_ART) {
+      if (a === 'jarmark') continue;
+      expect(used.get(a) ?? 0, a).toBeGreaterThanOrEqual(5);
+      expect(used.get(a) ?? 0, a).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('старые правки со сценой бота: у поста из запаса — его новая картинка, у своего поста — ближайшая из набора', () => {
+    const post = CHANNEL_POSTS[0];
+    expect(contentOf(post.id, { image: 'urzad' })).toMatchObject({ kind: 'post', image: post.image });
+    expect(contentOf(post.id, { image: 'kino' })).toMatchObject({ image: 'kino' });
+    const html = '<b>Свій пост</b>\n\nТекст';
+    expect(contentOf('own-1', { kind: 'post', html, image: 'urzad' })).toMatchObject({ image: 'fotobudka' });
+    expect(contentOf('own-2', { kind: 'post', html, image: 'poczta' })).toMatchObject({ image: 'poczta' });
+    expect(contentOf('own-3', { kind: 'post', html, image: 'нет такой' })).toBeNull();
+    for (const s of QUIZ_SCENES) expect(isChannelArt(ART_FOR_SCENE[s]), s).toBe(true);
   });
 });

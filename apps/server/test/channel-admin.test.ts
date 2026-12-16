@@ -60,10 +60,10 @@ describe('админка «Канал»', () => {
     const post = r.body.plan.find((p: { slot: string }) => p.slot === 'post');
     expect(post.content.kind).toBe('post');
     expect(post.rubric).toBeTruthy();
-    expect(post.imageUrl).toMatch(/\/bot\/quiz\/[a-z-]+\.jpg/);
+    expect(post.imageUrl).toMatch(/\/channel\/posts\/[a-z-]+\.jpg\?v=/);
     expect(test.imageUrl).toBeNull();
     expect(r.body.scenes).toHaveLength(16);
-    expect(r.body.scenes[0]).toMatchObject({ id: expect.any(String), label: expect.any(String), imageUrl: expect.stringContaining('/bot/quiz/') });
+    expect(r.body.scenes[0]).toMatchObject({ id: expect.any(String), label: expect.any(String), imageUrl: expect.stringContaining('/channel/posts/') });
     expect(r.body.warnings.join(' ')).toContain('не привязан');
     expect(r.body.channel).toBe('@polskigoo');
   });
@@ -98,7 +98,10 @@ describe('админка «Канал»', () => {
   it('свой пост — сразу одобрен; замена и пропуск; прошедший слот не меняется', async () => {
     const day = addDays(tomorrow(), 1);
     await root('GET', '/channel');
-    const own = await root('PUT', `/channel/plan/${day}/post`, { html: '<b>Свій пост</b>\n\nТекст для каналу про польську мову, достатньо довгий для підпису.', image: 'urzad' });
+    const html = '<b>Свій пост</b>\n\nТекст для каналу про польську мову, достатньо довгий для підпису.';
+    // Сцены бота (старый набор) для постов канала больше не принимаются — только картинки канала.
+    expect((await root('PUT', `/channel/plan/${day}/post`, { html, image: 'urzad' })).body.error).toBe('channel_bad_image');
+    const own = await root('PUT', `/channel/plan/${day}/post`, { html, image: 'poczta' });
     expect(own.status).toBe(200);
     const p = (await row(day, 'post'))!;
     expect(p.itemId).toMatch(/^own-/);

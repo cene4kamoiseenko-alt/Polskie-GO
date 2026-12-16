@@ -214,6 +214,7 @@ describe('тик', () => {
     await runChannelTick(slotAt(DAY, '08:30'));
     expect(await press('n', DAY, 'post')).toBe('channel_published');
     expect(toChannel(calls).map((c) => c.method)).toEqual(['sendPhoto']);
+    expect(String(toChannel(calls)[0].params.photo)).toMatch(/\/channel\/posts\/[a-z-]+\.jpg\?v=[0-9a-f]{10}$/);
     expect(toChannel(calls)[0].params.reply_markup).toBeUndefined();
     expect(await press('s', DAY, 'test2')).toBe('channel_skipped');
     expect((await row(DAY, 'test2'))!.status).toBe('skipped');

@@ -3,13 +3,13 @@
  * друзі (6), вимова (6). Вимова — кирилицею в дужках; наголос у польській майже завжди на передостанньому складі.
  */
 import type { ChannelPost, ChannelRubric } from './types';
-import type { QuizScene } from '../../bot/quiz/scenes';
+import type { ChannelArt } from './art';
 
-const p = (id: string, rubric: ChannelRubric, image: QuizScene, lines: string[]): ChannelPost => ({ id, kind: 'post', rubric, image, html: lines.join('\n') });
+const p = (id: string, rubric: ChannelRubric, image: ChannelArt, lines: string[]): ChannelPost => ({ id, kind: 'post', rubric, image, html: lines.join('\n') });
 
 export const CHANNEL_POSTS_2: ChannelPost[] = [
   // ───────────── правило ─────────────
-  p('ch-p-rule-na-czy-w', 'rule', 'pkp', [
+  p('ch-p-rule-na-czy-w', 'rule', 'kino', [
     '<b>📏 Правило: «na» чи «w»?</b>',
     '',
     'Українською ми кажемо «в» або «на» за звичкою — польська часто не збігається:',
@@ -23,7 +23,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: запам’ятовуйте одразу парою — не «uniwersytet», а «na uniwersytecie».',
   ]),
-  p('ch-p-rule-aspekt', 'rule', 'biuro', [
+  p('ch-p-rule-aspekt', 'rule', 'sklep-odziezowy', [
     '<b>📏 Правило: robić чи zrobić?</b>',
     '',
     'Як і в українській, польські дієслова мають два види:',
@@ -39,7 +39,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Jutro to zrobię» — обіцянка результату, а «Jutro będę to robić» — лише плани на процес.',
   ]),
-  p('ch-p-rule-liczebniki', 'rule', 'lidl', [
+  p('ch-p-rule-liczebniki', 'rule', 'weterynarz', [
     '<b>📏 Правило: dwa koty, pięć kotów</b>',
     '',
     'Після числа іменник змінюється так:',
@@ -52,7 +52,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: у пекарні кажіть «Poproszę dwie bułki» — «dwa bułki» полякам ріже вухо.',
   ]),
-  p('ch-p-rule-sie', 'rule', 'mieszkanie', [
+  p('ch-p-rule-sie', 'rule', 'praca-zdalna', [
     '<b>📏 Правило: де стоїть «się»</b>',
     '',
     'Українське «-ся» приклеєне до дієслова, а польське <b>się</b> [сє] — окреме слово, яке любить стояти ближче до початку речення:',
@@ -66,7 +66,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «się» не ставлять на самий початок речення — «Się uczę» звучить неправильно.',
   ]),
-  p('ch-p-rule-gdybym', 'rule', 'stop-cafe', [
+  p('ch-p-rule-gdybym', 'rule', 'sprzatanie', [
     '<b>📏 Правило: chciałbym — я хотів би</b>',
     '',
     'Умовний спосіб польською — частка <b>-by</b>, яка прилипає до дієслова разом з особовим закінченням:',
@@ -81,7 +81,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Chciałbym kawę» звучить ввічливіше, ніж «Chcę kawę».',
   ]),
-  p('ch-p-rule-czas', 'rule', 'tramwaj', [
+  p('ch-p-rule-czas', 'rule', 'sprzatanie', [
     '<b>📏 Правило: коли? Прийменники часу</b>',
     '',
     '• <b>w poniedziałek</b> — у понеділок, <b>w maju</b> — у травні;',
@@ -94,7 +94,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «za» з часом — це «через», а не «за»: <b>za pięć minut</b> — через п’ять хвилин.',
   ]),
-  p('ch-p-rule-daty', 'rule', 'cukiernia', [
+  p('ch-p-rule-daty', 'rule', 'segregacja', [
     '<b>📏 Правило: як сказати дату</b>',
     '',
     'Дату поляки кажуть порядковим числівником у родовому відмінку — як і ми:',
@@ -111,7 +111,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
   ]),
 
   // ───────────── нішеві слова ─────────────
-  p('ch-p-niche-poczta', 'niche', 'urzad', [
+  p('ch-p-niche-poczta', 'niche', 'poczta', [
     '<b>📮 Нішеві слова: на пошті</b>',
     '',
     '• <b>nadać paczkę</b> [на́дачь па́чке] — відправити посилку;',
@@ -124,7 +124,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: відправлення за повідомленням чекає зазвичай 14 днів. Не забудьте забрати лист вчасно!',
   ]),
-  p('ch-p-niche-wynajem', 'niche', 'mieszkanie', [
+  p('ch-p-niche-wynajem', 'niche', 'sprzatanie', [
     '<b>🏠 Нішеві слова: орендуємо житло</b>',
     '',
     '• <b>wynająć mieszkanie</b> [вина́йончь мєшка́нє] — орендувати квартиру;',
@@ -137,7 +137,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: в оголошенні «2000 zł + media» комуналка оплачується окремо, а «z mediami» — уже включена.',
   ]),
-  p('ch-p-niche-pociag', 'niche', 'pkp', [
+  p('ch-p-niche-pociag', 'niche', 'biletomat', [
     '<b>🚆 Нішеві слова: на вокзалі</b>',
     '',
     '• <b>peron</b> [пе́рон] і <b>tor</b> [тор] — платформа й колія: <b>peron 3, tor 5</b>;',
@@ -150,7 +150,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: на табло «opóźnienie 20 min» — поїзд запізнюється на двадцять хвилин, нікуди не біжіть.',
   ]),
-  p('ch-p-niche-apteka', 'niche', 'przychodnia', [
+  p('ch-p-niche-apteka', 'niche', 'weterynarz', [
     '<b>💊 Нішеві слова: в аптеці</b>',
     '',
     '• <b>bez recepty</b> [без реце́пти] — без рецепта;',
@@ -163,7 +163,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: попросіть «coś na gardło» — і фармацевт порадить щось від болю в горлі.',
   ]),
-  p('ch-p-niche-szkola', 'niche', 'pierniki', [
+  p('ch-p-niche-szkola', 'niche', 'praca-zdalna', [
     '<b>🎒 Нішеві слова: у польській школі</b>',
     '',
     '• <b>zerówka</b> [зеру́фка] — підготовчий, «нульовий» клас;',
@@ -176,7 +176,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: оцінки в Польщі — від 1 до 6, і «szóstka» — найкраща!',
   ]),
-  p('ch-p-niche-auto', 'niche', 'warszawa-starowka', [
+  p('ch-p-niche-auto', 'niche', 'taksowka', [
     '<b>🚗 Нішеві слова: за кермом</b>',
     '',
     '• <b>prawo jazdy</b> [пра́во я́зди] — посвідчення водія;',
@@ -189,7 +189,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «ON» на колонці — це не «він», а дизель (olej napędowy).',
   ]),
-  p('ch-p-niche-restauracja', 'niche', 'pierogarnia', [
+  p('ch-p-niche-restauracja', 'niche', 'budka', [
     '<b>🍽 Нішеві слова: у ресторані</b>',
     '',
     '• <b>karta</b> [ка́рта] — меню;',
@@ -204,7 +204,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
   ]),
 
   // ───────────── як кажуть поляки ─────────────
-  p('ch-p-native-zgoda', 'native', 'stop-cafe', [
+  p('ch-p-native-zgoda', 'native', 'park', [
     '<b>💬 Як кажуть поляки: так і ні</b>',
     '',
     'Погоджуємося:',
@@ -220,7 +220,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Spoko» — тільки з друзями, а з паном у банку краще «Oczywiście» — звичайно.',
   ]),
-  p('ch-p-native-przeprosiny', 'native', 'tramwaj', [
+  p('ch-p-native-przeprosiny', 'native', 'biletomat', [
     '<b>💬 Як кажуть поляки: вибачте!</b>',
     '',
     '• <b>Przepraszam!</b> [пшепра́шам] — вибачте (і щоб пройти, і щоб звернутися);',
@@ -235,7 +235,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: у тісному трамваї кажіть «Przepraszam, wysiadam» — вибачте, я виходжу.',
   ]),
-  p('ch-p-native-telefon', 'native', 'lotnisko-lot', [
+  p('ch-p-native-telefon', 'native', 'salon-gsm', [
     '<b>📞 Як кажуть поляки: телефоном</b>',
     '',
     '• <b>Halo?</b> або <b>Słucham?</b> [сву́хам] — алло? (дослівно «слухаю»);',
@@ -247,7 +247,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Słucham?» — це й «алло», і ввічливе «перепрошую, що ви сказали?».',
   ]),
-  p('ch-p-native-pozegnania', 'native', 'warszawa-starowka', [
+  p('ch-p-native-pozegnania', 'native', 'fotobudka', [
     '<b>💬 Як кажуть поляки: на прощання</b>',
     '',
     '• <b>Do widzenia!</b> [до відзе́ня] — до побачення (офіційно);',
@@ -260,7 +260,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Dobranoc» кажуть лише перед сном, а ввечері на прощання — «Miłego wieczoru!».',
   ]),
-  p('ch-p-native-komplementy', 'native', 'cukiernia', [
+  p('ch-p-native-komplementy', 'native', 'kwiaciarnia', [
     '<b>💬 Як кажуть поляки: компліменти й подяка</b>',
     '',
     '• <b>Świetnie wyglądasz!</b> [сьвє́тнє виґльо́ндаш] — чудово виглядаєш!;',
@@ -272,7 +272,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: на комплімент поляки часто скромно відповідають «Oj tam, oj tam» — та ну, дрібниці.',
   ]),
-  p('ch-p-native-przy-stole', 'native', 'bar-mleczny', [
+  p('ch-p-native-przy-stole', 'native', 'budka', [
     '<b>💬 Як кажуть поляки: за столом</b>',
     '',
     '• <b>Smacznego!</b> [смачне́ґо] — смачного!;',
@@ -286,7 +286,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
   ]),
 
   // ───────────── фальшиві друзі ─────────────
-  p('ch-p-ff-kuchnia', 'false-friends', 'zapiekanki', [
+  p('ch-p-ff-kuchnia', 'false-friends', 'budka', [
     '<b>⚠️ Фальшиві друзі: на кухні</b>',
     '',
     '• <b>kuchenka</b> [кухе́нка] — плита, а не маленька кухня;',
@@ -298,7 +298,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Wstaw ciasto do piekarnika» — постав пиріг у духовку, а не неси в пекарню.',
   ]),
-  p('ch-p-ff-praca', 'false-friends', 'biuro', [
+  p('ch-p-ff-praca', 'false-friends', 'praca-zdalna', [
     '<b>⚠️ Фальшиві друзі: на роботі</b>',
     '',
     '• <b>pensja</b> [пе́нсья] — зарплата, а не пенсія (пенсія — <b>emerytura</b>);',
@@ -310,7 +310,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Szef jest w delegacji» — шеф у відрядженні, а не на переговорах з делегацією.',
   ]),
-  p('ch-p-ff-ludzie', 'false-friends', 'stop-cafe', [
+  p('ch-p-ff-ludzie', 'false-friends', 'salon-gsm', [
     '<b>⚠️ Фальшиві друзі: який він?</b>',
     '',
     '• <b>sympatyczny</b> [симпати́чни] — привітний, приємний (а не «гарненький»);',
@@ -322,7 +322,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «przystojny i sympatyczny» — найкращий опис нового колеги.',
   ]),
-  p('ch-p-ff-osiedle', 'false-friends', 'warszawa-starowka', [
+  p('ch-p-ff-osiedle', 'false-friends', 'sprzatanie', [
     '<b>⚠️ Фальшиві друзі: де ми живемо</b>',
     '',
     '• <b>blok</b> [блок] — багатоповерхівка, а не блок;',
@@ -334,7 +334,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Mieszkam na drugim piętrze» — це третій поверх по-нашому. Рахуйте від партеру!',
   ]),
-  p('ch-p-ff-cialo', 'false-friends', 'przychodnia', [
+  p('ch-p-ff-cialo', 'false-friends', 'park', [
     '<b>⚠️ Фальшиві друзі: тіло</b>',
     '',
     '• <b>plecy</b> [пле́ци] — спина, а не плечі;',
@@ -346,7 +346,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Skręciłem kostkę» — я підвернув щиколотку, а не зламав кубик.',
   ]),
-  p('ch-p-ff-szkola', 'false-friends', 'recepcja-narty', [
+  p('ch-p-ff-szkola', 'false-friends', 'praca-zdalna', [
     '<b>⚠️ Фальшиві друзі: навчання</b>',
     '',
     '• <b>zdać egzamin</b> [здачь еґза́мін] — скласти іспит (успішно!), а не просто «здати»;',
@@ -360,7 +360,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-nosowe', 'pronunciation', 'cukiernia', [
+  p('ch-p-pron-nosowe', 'pronunciation', 'poczta', [
     '<b>🗣 Вимова: ą і ę</b>',
     '',
     'Носові <b>ą</b> і <b>ę</b> часто звучать як «он / ом» та «ен / ем» — залежно від наступної літери:',
@@ -374,7 +374,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «mąka» [мо́нка] — борошно, а «męka» [ме́нка] — мука, страждання. Одна літера — інше слово!',
   ]),
-  p('ch-p-pron-szcz', 'pronunciation', 'zapiekanki', [
+  p('ch-p-pron-szcz', 'pronunciation', 'budka', [
     '<b>🗣 Вимова: sz, cz, szcz</b>',
     '',
     '• <b>sz</b> = [ш]: <b>szkoła</b> [шко́ва] — школа;',
@@ -386,7 +386,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Szczecin» [шче́цін] — місто на північному заході Польщі й гарна розминка для язика.',
   ]),
-  p('ch-p-pron-y-i', 'pronunciation', 'lidl', [
+  p('ch-p-pron-y-i', 'pronunciation', 'weterynarz', [
     '<b>🗣 Вимова: y та i</b>',
     '',
     'Польське <b>y</b> звучить як українське «и», а <b>i</b> — як «і»:',
@@ -399,7 +399,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Było miło» [би́во мі́во] — було приємно. Чуєте? Спершу «и», потім «і».',
   ]),
-  p('ch-p-pron-oglusz', 'pronunciation', 'mieszkanie', [
+  p('ch-p-pron-oglusz', 'pronunciation', 'kwiaciarnia', [
     '<b>🗣 Вимова: коли «w» звучить як «ф»</b>',
     '',
     'Дзвінкі приголосні в кінці слова польською оглушуються:',
@@ -413,7 +413,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: не кажіть «Кракув» — поляки чують і кажуть «Кракуф».',
   ]),
-  p('ch-p-pron-dz', 'pronunciation', 'pierogarnia', [
+  p('ch-p-pron-dz', 'pronunciation', 'salon-gsm', [
     '<b>🗣 Вимова: dz, dź, dż</b>',
     '',
     'Три різні звуки, які польською пишуть двома літерами:',
@@ -426,7 +426,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Dzień dobry» вимовляйте [джєнь до́бри], а не «дзень».',
   ]),
-  p('ch-p-pron-chrzaszcz', 'pronunciation', 'recepcja-narty', [
+  p('ch-p-pron-chrzaszcz', 'pronunciation', 'segregacja', [
     '<b>🗣 Вимова: польська скоромовка</b>',
     '',
     'Найвідоміша польська скоромовка:',

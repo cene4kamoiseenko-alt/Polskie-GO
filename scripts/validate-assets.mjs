@@ -76,10 +76,11 @@ for (const file of files) {
 
 for (const s of manifest.soft_fallback ?? []) if (!versions[s.file]) errors.push(`soft_fallback: ${s.file} нет в public/bot`);
 
-// Картинки канала (public/channel) — бот шлёт их в карточках (bot/engage/views.ts) как `/channel/<файл>?v=<хэш>`:
-// формат и вес под Telegram, версия — как у картинок бота. Размер и композицию не проверяем: это кадры владельца как есть.
+// Картинки канала (public/channel) — бот шлёт их в карточках (bot/engage/views.ts) как `/channel/<файл>?v=<хэш>`, а посты
+// канала — из public/channel/posts (channel/bank/art.ts): формат и вес под Telegram, версия — как у картинок бота. Размер и
+// композицию не проверяем: это кадры владельца как есть.
 const CHANNEL = new URL('../apps/web/public/channel/', import.meta.url).pathname;
-const channelFiles = readdirSync(CHANNEL).filter((f) => f.endsWith('.jpg')).sort();
+const channelFiles = walk(CHANNEL).filter((f) => f.endsWith('.jpg')).map((f) => relative(CHANNEL, f)).sort();
 for (const name of channelFiles) {
   const bytes = readFileSync(join(CHANNEL, name));
   const meta = await sharp(bytes).metadata();

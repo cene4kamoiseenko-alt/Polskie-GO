@@ -3,7 +3,7 @@
  * Тексты — на украинском, как в канале. Тест — викторина Telegram (sendPoll, type quiz), пост — картинка Бобека с подписью
  * в HTML Telegram (sendPhoto). Проверки качества — test/channel-bank.test.ts.
  */
-import type { QuizScene } from '../../bot/quiz/scenes';
+import type { ChannelArt } from './art';
 
 /** Утренний тест — A2–B1, вечерний — B2–C1. */
 export const CHANNEL_TEST_LEVELS = ['A2-B1', 'B2-C1'] as const;
@@ -39,8 +39,8 @@ export type ChannelPost = {
   id: string;
   kind: 'post';
   rubric: ChannelRubric;
-  /** Картинка: сцена Бобека из бота (картинок канала пока нет). */
-  image: QuizScene;
+  /** Картинка канала (art.ts, public/channel/posts): по теме поста, раскладка — scripts/channel-post-art.ts. */
+  image: ChannelArt;
   /** Подпись в HTML Telegram: ≤ 1024 знаков после разметки. */
   html: string;
 };

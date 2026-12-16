@@ -147,13 +147,16 @@ function Editor({ item, own, scenes, onDone }: { item: PlanItem; own: boolean; s
             <textarea className="inp min-h-[180px] w-full font-mono text-xs" value={html} onChange={(e) => setHtml(e.target.value)} />
           </Field>
           <Field label="Картинка" wide>
-            <select className="inp" value={image} onChange={(e) => setImage(e.target.value)}>
+            <select className="inp" value={image} onChange={(e) => setImage(e.target.value)} data-channel-image>
               {scenes.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
                 </option>
               ))}
             </select>
+            {scenes.find((s) => s.id === image) && (
+              <img src={scenes.find((s) => s.id === image)!.imageUrl} alt="" className="mt-2 aspect-video w-full max-w-sm rounded-xl object-cover" loading="lazy" data-channel-image-preview />
+            )}
           </Field>
         </>
       )}

@@ -16,6 +16,7 @@ import { CHANNEL_POSTS_3 } from './posts-3';
 import { CHANNEL_POSTS_4 } from './posts-4';
 
 export * from './types';
+export * from './art';
 
 export const CHANNEL_TESTS: ChannelTest[] = [
   ...CHANNEL_TESTS_1, ...CHANNEL_TESTS_2, ...CHANNEL_TESTS_3, ...CHANNEL_TESTS_4,

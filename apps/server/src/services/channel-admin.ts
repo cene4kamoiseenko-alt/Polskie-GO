@@ -9,8 +9,8 @@ import { channelPosts, type ChannelEdit } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { botApi } from '../lib/telegram';
 import { addDays, warsawDay } from '../bot/daily/state';
-import { isQuizScene, QUIZ_SCENES, quizSceneFile, SCENE_LABELS } from '../bot/quiz/scenes';
 import { botImageUrl } from '../bot/catalog';
+import { CHANNEL_ART, CHANNEL_ART_LABELS, channelArtFile, isChannelArt } from '../channel/bank';
 import { CHANNEL_SOURCE, contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
 import { ensureChannelPlan, planRows, rebuildChannelPlan, stockDays, type ChannelRow } from '../channel/plan';
 import { replaceItem } from '../channel/bot';
@@ -38,7 +38,7 @@ function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>,
     edited: !!r.edit && !r.itemId.startsWith('own-'),
     rubric: content ? rubricLabel(content) : null,
     content,
-    imageUrl: content?.kind === 'post' ? botImageUrl(quizSceneFile(content.image)) : null,
+    imageUrl: content?.kind === 'post' ? botImageUrl(channelArtFile(content.image)) : null,
     previewSent: !!r.previewMessageId,
     error: r.error,
     publishedAt: r.publishedAt ? r.publishedAt.getTime() : null,
@@ -91,7 +91,7 @@ export async function channelOverview(now = new Date()) {
       botErrorAt: s.botErrorAt,
     },
     channel: config.channelChat,
-    scenes: QUIZ_SCENES.map((id) => ({ id, label: SCENE_LABELS[id].ru, imageUrl: botImageUrl(quizSceneFile(id)) })),
+    scenes: CHANNEL_ART.map((id) => ({ id, label: CHANNEL_ART_LABELS[id], imageUrl: botImageUrl(channelArtFile(id)) })),
     stock: { ...stock, daysWithPlan: left },
     visits,
     warnings,
@@ -127,7 +127,7 @@ export type ContentInput = { question?: string; options?: string[]; explanation?
 
 function buildEdit(kind: 'test' | 'post', b: ContentInput, own: boolean): ChannelEdit {
   if (kind === 'test') return { ...(own ? { kind } : {}), question: b.question?.trim(), options: b.options?.map((o) => o.trim()), explanation: b.explanation?.trim() ?? '' };
-  if (b.image !== undefined && !isQuizScene(b.image)) throw badRequest('channel_bad_image');
+  if (b.image !== undefined && !isChannelArt(b.image)) throw badRequest('channel_bad_image');
   return { ...(own ? { kind } : {}), html: b.html?.trim(), ...(b.image ? { image: b.image } : {}) };
 }
 
