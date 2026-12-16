@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { leagueWeek } from '@polski-go/shared';
 import { db } from '../src/db';
 import { cities, cosmeticItems, friendships, leagueAwards, playerProgress, userBadges, userCities, userInventory, userLessonProgress, userProfiles, userSettings, users } from '../src/db/schema';
+import { ownedLooks } from '../src/services/player';
 import { CITY_LESSON_IDS } from '../src/services/cards';
 import { disposeEnv, login } from './helpers';
 
@@ -41,7 +42,7 @@ describe('профиль игрока: содержимое', () => {
     ]);
     await goldCity(target.user.id, 'warszawa');
     // Starówka (25) + награда (40) + архив (10).
-    await give(target.user.id, ['costume-winter', 'costume-barista', 'costume-sherpa']);
+    await give(target.user.id, ['costume-pianist', 'costume-barista', 'costume-sherpa']);
 
     const r = await viewer.call('GET', `/api/players/${target.user.id}`);
     expect(r.status).toBe(200);
@@ -58,11 +59,11 @@ describe('профиль игрока: содержимое', () => {
     expect(r.body.cardCounts).toEqual({ bronze: 0, silver: 0, gold: 1 });
     expect(r.body.looks).toMatchObject({ shop: 1, shopTotal: 18, rewards: 1, rewardsTotal: 6 });
     // Надетое — то же, что видит сам игрок (костюм с полки «Starówka»).
-    const winter = (await db.select({ id: cosmeticItems.id, assetKey: cosmeticItems.assetKey, slot: cosmeticItems.slot }).from(cosmeticItems).where(eq(cosmeticItems.slug, 'costume-winter')))[0];
-    expect(r.body.outfit.wear).not.toHaveProperty(winter.slot);
-    await db.update(userInventory).set({ equipped: true }).where(eq(userInventory.itemId, winter.id));
+    const pianist = (await db.select({ id: cosmeticItems.id, assetKey: cosmeticItems.assetKey, slot: cosmeticItems.slot }).from(cosmeticItems).where(eq(cosmeticItems.slug, 'costume-pianist')))[0];
+    expect(r.body.outfit.wear).not.toHaveProperty(pianist.slot);
+    await db.update(userInventory).set({ equipped: true }).where(eq(userInventory.itemId, pianist.id));
     const worn = await viewer.call('GET', `/api/players/${target.user.id}`);
-    expect(worn.body.outfit.wear).toEqual({ ...r.body.outfit.wear, [winter.slot]: winter.assetKey });
+    expect(worn.body.outfit.wear).toEqual({ ...r.body.outfit.wear, [pianist.slot]: pianist.assetKey });
     // Ни Telegram-ника, ни Telegram ID, ни дат рождения/почты/телефона.
     const raw = JSON.stringify(r.body);
     expect(raw).not.toContain('ola_secret_nick');
@@ -127,5 +128,12 @@ describe('профиль игрока: откуда открывается', () 
     const r = await viewer.call('GET', '/api/leaderboard?scope=league');
     const row = r.body.lastWeek.find((w: { userId?: string }) => w.userId === winner.user.id);
     expect(row).toBeTruthy();
+  });
+});
+
+it('перенос прежней коллекции в архив сохраняет очки, дракон учитывается один раз', () => {
+  const slugs = ['outfit-hoodie-cap', 'costume-winter', 'costume-street', 'costume-dragon', 'costume-sherpa'];
+  expect(ownedLooks(slugs.map((slug) => ({ slug, source: 'shop' })))).toEqual({
+    shop: 1, rewards: 0, archive: 4, points: 10 + 25 + 50 + 50 + 10,
   });
 });

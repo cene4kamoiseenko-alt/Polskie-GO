@@ -207,7 +207,6 @@ export default function LessonScreen() {
         }
       }
       if (!r.retry) setFirstDone((n) => n + 1);
-      if (speed) setTimeout(() => next(), r.correct ? 450 : 900);
     } catch {
       // Відповідь не дійшла: кажемо про це (раніше помилка мовчки губилась), відповідь можна надіслати ще раз.
       toast(t(typeof navigator !== 'undefined' && navigator.onLine === false ? 'error_offline' : 'answer_failed'), '⚠️');
@@ -216,14 +215,20 @@ export default function LessonScreen() {
     }
   };
 
-  const next = () => {
+  const next = useCallback(() => {
     setResult(null);
     setPayload(null);
     setDk(false);
     setDialogueDone(false);
     if (pos + 1 >= queue.length) void doFinish();
     else setPos((p) => p + 1);
-  };
+  }, [pos, queue.length, doFinish]);
+
+  useEffect(() => {
+    if (!speed || !result || phase !== 'play') return;
+    const advance = setTimeout(next, result.correct ? 450 : 900);
+    return () => clearTimeout(advance);
+  }, [speed, result, phase, next]);
 
   // Свайп влево после проверенного ответа = «Далее» (только когда результат показан, чтобы случайный жест не пропустил вопрос).
   const swipeNext = useSwipe({
@@ -277,7 +282,7 @@ export default function LessonScreen() {
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-night/80 via-transparent to-transparent" />
             {session.place && (
-              <div className="absolute left-3 top-3 rounded-full bg-night/75 px-3 py-1 text-[12px] font-black uppercase tracking-wide text-sky backdrop-blur-sm">
+              <div className="absolute left-3 top-3 rounded-full bg-night/75 px-3 py-1 text-[12px] font-black uppercase tracking-wide text-white backdrop-blur-sm">
                 {session.place.cityName} · {tr(session.place.routeTitle)}
               </div>
             )}

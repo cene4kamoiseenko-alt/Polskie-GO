@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WordTile } from '../components/Illustrations';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PronHint } from '../components/PronHint';
 import { useT, type TKey } from '../i18n';
@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import type { VocabEntry } from '../lib/types';
 import { haptic } from '../lib/telegram';
 import { useTabSwipe } from '../lib/swipe';
-import { Card, EmptyState, ScreenHeader, Sheet, Skeleton, SpeakButton, cx } from '../components/ui';
+import { Card, EmptyState, ErrorState, useToast, ScreenHeader, Sheet, Skeleton, SpeakButton, cx } from '../components/ui';
 import { Icon } from '../components/Icon';
 
 const FILTERS = ['all', 'mine', 'learned', 'favorites', 'due'] as const;
@@ -16,6 +16,8 @@ const FILTERS = ['all', 'mine', 'learned', 'favorites', 'due'] as const;
 export default function DictionaryScreen() {
   const { t, tr } = useT();
   const qc = useQueryClient();
+  const toast = useToast();
+  const saving = useRef(new Set<string>());
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const [debounced, setDebounced] = useState(search);
@@ -34,53 +36,62 @@ export default function DictionaryScreen() {
   const list = useInfiniteQuery({
     queryKey: ['vocab', debounced, filter, topic],
     initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const q = new URLSearchParams({ filter });
       if (debounced) q.set('search', debounced);
       if (topic) q.set('topic', topic);
       if (pageParam) q.set('cursor', pageParam);
-      return api<{ items: VocabEntry[]; nextCursor: string | null }>(`/vocab?${q}`);
+      return api<{ items: VocabEntry[]; nextCursor: string | null }>(`/vocab?${q}`, { signal });
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   const toggleFav = async (w: VocabEntry) => {
-    haptic.tap();
-    const favorite = !w.mine?.favorite;
-    await api(`/vocab/${w.id}/favorite`, { body: { favorite } });
-    setOpen((o) => (o && o.id === w.id ? { ...o, mine: { ...(o.mine ?? { status: 'NEW', timesCorrect: 0, timesWrong: 0 }), favorite } } : o));
-    qc.invalidateQueries({ queryKey: ['vocab'] });
+    if (saving.current.has(w.id)) return;
+    saving.current.add(w.id);
+    try {
+      haptic.tap();
+      const favorite = !w.mine?.favorite;
+      await api(`/vocab/${w.id}/favorite`, { body: { favorite } });
+      setOpen((o) => (o && o.id === w.id ? { ...o, mine: { ...(o.mine ?? { status: 'NEW', timesCorrect: 0, timesWrong: 0 }), favorite } } : o));
+      await qc.invalidateQueries({ queryKey: ['vocab'] });
+    } catch (error) {
+      toast(t('toast_error', { msg: (error as Error).message }), '⚠️');
+    } finally {
+      saving.current.delete(w.id);
+    }
   };
 
   return (
     <div ref={swipe.ref} className="min-h-app pb-6" data-tab-swipe="dictionary">
       <ScreenHeader title={t('dict_title')} subtitle={t('dict_subtitle')} />
       <div className="space-y-3 px-4">
-        <label className="relative block">
+        <label className="dictionary-search relative block">
           <span className="sr-only">{t('dict_search')}</span>
           <Icon name="search" size={20} className="muted pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('dict_search')} className="w-full rounded-2xl border-2 border-soft bg-elev py-3 pl-11 pr-4 font-bold outline-none focus:border-sky" />
         </label>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {FILTERS.map((f) => (
-            <button key={f} onClick={() => setFilter(f)} className={cx('chip shrink-0', filter === f && 'chip-on')}>
+            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cx('chip shrink-0', filter === f && 'chip-on')}>
               {t(`dict_filter_${f}` as TKey)}
             </button>
           ))}
         </div>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {topics.data?.map((tp) => (
-            <button key={tp.key} onClick={() => setTopic(topic === tp.key ? null : tp.key)} className={cx('chip shrink-0 text-xs', topic === tp.key && 'bg-sky text-white')}>
+            <button key={tp.key} aria-pressed={topic === tp.key} onClick={() => setTopic(topic === tp.key ? null : tp.key)} className={cx('chip shrink-0 text-xs', topic === tp.key && 'chip-on')}>
               {tr(tp.name)}
             </button>
           ))}
         </div>
         {list.isLoading && <Skeleton className="h-64" />}
-        {!list.isLoading && !items.length && <EmptyState text={t('dict_empty')} />}
+        {list.error && <ErrorState error={list.error} onRetry={() => list.isFetchNextPageError ? list.fetchNextPage() : list.refetch()} />}
+        {!list.error && !list.isLoading && !items.length && <EmptyState text={t('dict_empty')} />}
         <div key={filter} className={cx('space-y-2', swipe.enter)}>
           {items.map((w) => (
-            <Card key={w.id} className="flex items-center gap-3 px-3 py-2.5" onClick={() => setOpen(w)}>
+            <Card key={w.id} className="dictionary-word flex items-center gap-3 px-3 py-2.5" onClick={() => setOpen(w)}>
               <WordTile pl={w.pl} picture={w.emoji} />
               <div className="min-w-0 flex-1">
                 <div className="font-black">
@@ -93,6 +104,7 @@ export default function DictionaryScreen() {
               <button
                 onClick={(e) => { e.stopPropagation(); void toggleFav(w); }}
                 className="grid h-9 w-9 place-items-center text-2xl"
+                aria-pressed={!!w.mine?.favorite}
                 aria-label={t('dict_filter_favorites')}
                 style={{ color: w.mine?.favorite ? 'var(--text-xp)' : 'var(--text-muted)' }}
               >
@@ -103,7 +115,7 @@ export default function DictionaryScreen() {
         </div>
         {list.hasNextPage && (
           <button className="btn btn-ghost w-full" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-            {t('loading')}
+            {list.isFetchingNextPage ? t('loading') : t('home_more')}
           </button>
         )}
       </div>

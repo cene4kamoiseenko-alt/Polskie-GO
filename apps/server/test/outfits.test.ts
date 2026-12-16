@@ -9,7 +9,7 @@ import { db } from '../src/db';
 import { cosmeticItems, gameWallets, userInventory, walletTransactions } from '../src/db/schema';
 import { ACHIEVEMENTS, CITY_REWARDS, COSTUME_PRICES, DAILY_QUESTS, ITEMS, STORY_QUESTS, WEEKLY_QUESTS } from '../src/content/gamification';
 import { MISSIONS } from '../src/content/missions';
-import { OUTFITS, OUTFIT_BY_SLUG, raiseSkinPrice, RETIRED_LOOKS, SHOP_PRICES, STARTER_OUTFIT } from '../src/content/outfits';
+import { OUTFITS, OUTFIT_BY_SLUG, PREVIOUS_SHOP_PRICES, raiseSkinPrice, RETIRED_LOOKS, SHOP_PRICES, STARTER_OUTFIT } from '../src/content/outfits';
 import { buildSeedSql } from '../src/content/seed';
 import { disposeEnv, login } from './helpers';
 
@@ -28,7 +28,7 @@ const grant = async (userId: string, slug: string, source: string, equipped = fa
 const wearOf = async (call: Call) => (await call('GET', '/api/me')).body.outfit.wear as Record<string, string>;
 
 describe('Готові образи: каталог', () => {
-  it('31 образ: стартовий + 30 на продаж; кожен — наявна картинка LOOK_VARIANTS; рівні й ціни зростають', () => {
+  it('31 образ: стартовий + 30 в архіві; кожен — наявна картинка LOOK_VARIANTS; рівні й ціни зростають', () => {
     expect(OUTFITS).toHaveLength(31);
     const ids = new Set(LOOK_VARIANTS.list.map((v) => v.id));
     for (const o of OUTFITS) {
@@ -36,13 +36,7 @@ describe('Готові образи: каталог', () => {
       expect([...o.items].sort(), o.slug).toEqual(LOOK_VARIANTS.list.find((v) => v.id === o.variant)!.items);
       expect(o.name.length, o.slug).toBeGreaterThan(2);
     }
-    // В продаже — без архива (магазин 6 × 3, 2026-11-30; число по категориям — в тесте «Магазин 6 × 3»).
-    const sale = OUTFITS.filter((o) => !o.starter && !RETIRED_LOOKS.has(o.slug));
-    const tier = (t: string) => sale.filter((o) => o.tier === t).map((o) => o.price);
-    // «Не супер дешёвые»: самый простой образ дороже прежней поштучной вещи в разы; уровни не пересекаются по цене.
-    expect(Math.min(...tier('rare'))).toBeGreaterThanOrEqual(200);
-    expect(Math.max(...tier('rare'))).toBeLessThan(Math.min(...tier('epic')));
-    expect(Math.max(...tier('epic'))).toBeLessThan(Math.min(...tier('legendary')));
+    expect(OUTFITS.filter((o) => !o.starter).every((o) => RETIRED_LOOKS.has(o.slug))).toBe(true);
     // В каталоге: предмет слота OUTFIT на каждый образ, с ценой и уровнем образа.
     for (const o of OUTFITS) {
       const it = ITEMS.find((i) => i.slug === o.slug)!;
@@ -53,7 +47,7 @@ describe('Готові образи: каталог', () => {
     // Костюмы — тоже готовые образы по уровням.
     for (const [slug, c] of Object.entries(COSTUME_PRICES)) {
       const it = ITEMS.find((i) => i.slug === slug)!;
-      expect(it.price, slug).toBe(SHOP_PRICES.get(slug) ?? raiseSkinPrice(c.price));
+      expect(it.price, slug).toBe(PREVIOUS_SHOP_PRICES.get(slug) ?? raiseSkinPrice(c.price));
       expect(it.rarity, slug).toBe(c.rarity);
     }
   });
@@ -154,9 +148,11 @@ describe('Перепривязка наград (2026-11-04)', () => {
 });
 
 describe('Магазин 6 × 3 (2026-11-30, владелец: «скинов по 6 в каждой категории, увеличить стоимость»)', () => {
-  const SALE = { rare: ['outfit-hoodie-cap', 'outfit-hoodie-glasses', 'outfit-hoodie-scarf', 'outfit-hoodie-cap-pack', 'outfit-denim', 'outfit-rain'],
-    epic: ['outfit-hoodie-cap-glasses', 'outfit-hoodie-glasses-scarf', 'outfit-denim-cap', 'outfit-rain-beanie', 'costume-winter', 'costume-artist'],
-    legendary: ['outfit-rain-beanie-glasses-pack', 'outfit-hoodie-cap-glasses-scarf-pack', 'costume-street', 'costume-puffer', 'costume-duffle', 'costume-dragon'] };
+  const SALE = {
+    rare: ['costume-city', 'costume-student', 'costume-fan', 'costume-tourist', 'costume-raincoat', 'costume-skater'],
+    epic: ['costume-krakow', 'costume-highlander', 'costume-detective', 'costume-astronomer', 'costume-pianist', 'costume-captain'],
+    legendary: ['costume-king', 'costume-dragon', 'costume-hussar', 'costume-wizard', 'costume-amber', 'costume-eagle'],
+  };
 
   it('в продаже ровно 6 образов в каждой категории; цены выше прежних, категории не пересекаются по цене', () => {
     for (const [tier, slugs] of Object.entries(SALE)) {
@@ -222,8 +218,7 @@ describe('Готові образи: гравець', () => {
     expect([starter.owned, starter.equipped, starter.price, starter.outfit?.starter]).toEqual([true, true, 0, true]);
     for (const o of OUTFITS.filter((x) => !x.starter && !RETIRED_LOOKS.has(x.slug))) expect([m.get(o.slug)!.owned, m.get(o.slug)!.equipped], o.slug).toEqual([false, false]);
     for (const o of OUTFITS.filter((x) => RETIRED_LOOKS.has(x.slug))) expect(m.has(o.slug), o.slug).toBe(false);
-    expect(m.get('outfit-denim-cap')!.outfit).toMatchObject({ wear: { JACKET: 'jacket-denim', HAT: 'cap-red' }, hoodie: false });
-    expect(m.get('outfit-hoodie-cap-pack')!.outfit).toMatchObject({ wear: { HAT: 'cap-red', BACKPACK: 'backpack-travel' }, hoodie: true });
+    for (const slug of SHOP_PRICES.keys()) expect(m.get(slug)).toMatchObject({ owned: false, equipped: false });
   });
 
   it('речі наборів поштучно не продаються: 409 outfit_only, Złotki не списано', async () => {
@@ -237,29 +232,29 @@ describe('Готові образи: гравець', () => {
     expect(await balance(user.id)).toBe(1000);
   });
 
-  it('покупка образу: одне списання ціни образу, рядок OUTFIT і речі набору; повтор і паралельні запити — без другого списання', async () => {
+  it('покупка образу: одне списання ціни образу, один костюм; повтор і паралельні запити — без другого списання', async () => {
     const { call, user } = await login();
     const m = await by(call);
-    const look = m.get('outfit-rain-beanie')!;
+    const look = m.get('costume-king')!;
     expect((await call('POST', '/api/shop/buy', { itemId: look.id })).body.error).toBe('insufficient_funds');
     await setBalance(user.id, look.price);
     const buys = await Promise.all([call('POST', '/api/shop/buy', { itemId: look.id }), call('POST', '/api/shop/buy', { itemId: look.id })]);
     expect(buys.filter((b) => b.status === 200)).toHaveLength(1);
-    const tx = await db.select().from(walletTransactions).where(and(eq(walletTransactions.userId, user.id), eq(walletTransactions.reason, 'buy:outfit-rain-beanie')));
+    const tx = await db.select().from(walletTransactions).where(and(eq(walletTransactions.userId, user.id), eq(walletTransactions.reason, 'buy:costume-king')));
     expect(tx.map((t) => t.amount)).toEqual([-look.price]);
     const after = await by(call);
-    expect([after.get('outfit-rain-beanie')!.owned, after.get('outfit-rain-beanie')!.equipped]).toEqual([true, false]);
+    expect([after.get('costume-king')!.owned, after.get('costume-king')!.equipped]).toEqual([true, false]);
     const inv = await db.select({ slug: cosmeticItems.slug, source: userInventory.source }).from(userInventory).innerJoin(cosmeticItems, eq(cosmeticItems.id, userInventory.itemId)).where(eq(userInventory.userId, user.id));
-    expect(inv.filter((r) => ['jacket-rain', 'beanie-red', 'outfit-rain-beanie'].includes(r.slug)).map((r) => `${r.slug}:${r.source}`).sort()).toEqual(['beanie-red:outfit', 'jacket-rain:outfit', 'outfit-rain-beanie:shop']);
+    expect(inv.filter((r) => ['jacket-rain', 'beanie-red', 'costume-king'].includes(r.slug)).map((r) => `${r.slug}:${r.source}`).sort()).toEqual(['costume-king:shop']);
     expect((await call('POST', '/api/shop/buy', { itemId: look.id })).body.error).toBe('already_owned');
   });
 
   it('надягання образу: рівно набір (худі — за замовчуванням), костюм знімається; «зняти» — назад у стартовий', async () => {
     const { call, user } = await login();
     await grant(user.id, 'costume-artist', 'shop', true);
+    for (const slug of ['outfit-hoodie-cap-glasses', 'outfit-rain']) await grant(user.id, slug, 'shop');
+    for (const slug of ['cap-red', 'glasses-round', 'jacket-rain']) await grant(user.id, slug, 'outfit');
     const m = await by(call);
-    await setBalance(user.id, 3100);
-    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-hoodie-cap-glasses')!.id })).status).toBe(200);
     const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
     expect(r.status).toBe(200);
     expect(r.body.wear).toEqual({ HAT: 'cap-red', GLASSES: 'glasses-round' });
@@ -269,7 +264,6 @@ describe('Готові образи: гравець', () => {
     expect(now.get('costume-artist')!.equipped).toBe(false);
 
     // куртка-образ: худі не вдягається, куртка стає верхом
-    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-rain')!.id })).status).toBe(200);
     await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-rain')!.id, equipped: true });
     expect(await wearOf(call)).toEqual({ JACKET: 'jacket-rain' });
 
@@ -282,12 +276,12 @@ describe('Готові образи: гравець', () => {
   it('речі з дешевих образів не складаються в дорогий; чужий образ надягнути не можна', async () => {
     const { call, user } = await login();
     const m = await by(call);
-    await setBalance(user.id, 2000);
-    for (const slug of ['outfit-hoodie-cap', 'outfit-hoodie-glasses']) expect((await call('POST', '/api/shop/buy', { itemId: m.get(slug)!.id })).status, slug).toBe(200);
+    for (const slug of ['outfit-hoodie-cap', 'outfit-hoodie-glasses']) await grant(user.id, slug, 'shop');
+    for (const slug of ['cap-red', 'glasses-round']) await grant(user.id, slug, 'outfit');
     const now = await by(call);
-    expect(now.get('outfit-hoodie-cap-glasses')!.owned).toBe(false);
-    expect(now.get('outfit-hoodie-cap-glasses-scarf-pack')!.owned).toBe(false);
-    const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
+    expect(now.has('outfit-hoodie-cap-glasses')).toBe(false);
+    expect(now.has('outfit-hoodie-cap-glasses-scarf-pack')).toBe(false);
+    const r = await call('POST', '/api/inventory/equip', { itemId: 'i_outfit-hoodie-cap-glasses', equipped: true });
     expect([r.status, r.body.error]).toEqual([403, 'not_owned']);
   });
 
@@ -297,11 +291,11 @@ describe('Готові образи: гравець', () => {
     await grant(user.id, 'glasses-round', 'shop');
     const m = await by(call);
     for (const slug of ['outfit-hoodie-cap', 'outfit-hoodie-glasses', 'outfit-hoodie-cap-glasses', 'outfit-hoodie-cap-glasses-pack']) expect(m.get(slug)!.owned, slug).toBe(true);
-    expect(m.get('outfit-hoodie-glasses-scarf')!.owned).toBe(false);
+    expect(m.has('outfit-hoodie-glasses-scarf')).toBe(false);
     const r = await call('POST', '/api/inventory/equip', { itemId: m.get('outfit-hoodie-cap-glasses')!.id, equipped: true });
     expect(r.status).toBe(200);
     expect(r.body.wear).toEqual({ HAT: 'cap-red', GLASSES: 'glasses-round' });
-    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-hoodie-cap-glasses')!.id })).body.error).toBe('already_owned');
+    expect((await call('POST', '/api/shop/buy', { itemId: m.get('outfit-hoodie-cap-glasses')!.id })).body.error).toBe('retired');
   });
 
   it('повторы костюмов сняты с продажи: в магазине их нет, купить нельзя; у купивших — остаются и надеваются', async () => {
@@ -309,7 +303,7 @@ describe('Готові образи: гравець', () => {
     await setBalance(user.id, 5000);
     const m = await by(call);
     for (const slug of RETIRED_LOOKS) expect(m.has(slug), slug).toBe(false);
-    for (const slug of ['costume-street', 'costume-puffer', 'costume-duffle']) expect(m.has(slug), slug).toBe(true);
+    for (const slug of ['costume-king', 'costume-amber', 'costume-eagle']) expect(m.has(slug), slug).toBe(true);
     const id = (await db.select({ id: cosmeticItems.id }).from(cosmeticItems).where(eq(cosmeticItems.slug, 'costume-sherpa')))[0].id;
     const r = await call('POST', '/api/shop/buy', { itemId: id });
     expect([r.status, r.body.error]).toEqual([409, 'retired']);

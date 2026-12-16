@@ -16,7 +16,7 @@ import { db } from '../db';
 import { cities, cosmeticItems, friendships, playerProgress, subscriptions, userBadges, userInventory, userProfiles, userSettings, users } from '../db/schema';
 import { notFound } from '../lib/errors';
 import { BADGE_LEVEL_NAMES, BADGES } from '../content/badges';
-import { OUTFIT_BY_SLUG, RETIRED_LOOKS, REWARD_LOOKS, SHOP_TIERS, type OutfitTier } from '../content/outfits';
+import { OUTFIT_BY_SLUG, PREVIOUS_SHOP_TIERS, RETIRED_LOOKS, REWARD_LOOKS, SHOP_TIERS, type OutfitTier } from '../content/outfits';
 import { cardQueries, cityCards } from './cards';
 import { showcaseOf } from './badges';
 import { outfitOwned, wearOf } from './shop';
@@ -43,7 +43,8 @@ export function ownedLooks(inv: readonly InvRow[]) {
   const shop = [...SHOP_TIERS].filter(([slug]) => owns(slug));
   const rewards = REWARD_LOOKS.filter(owns);
   const archive = [...RETIRED_LOOKS].filter(owns);
-  const points = shop.reduce((s, [, tier]) => s + COLLECTION_POINTS.look[tier], 0) + rewards.length * COLLECTION_POINTS.look.reward + archive.length * COLLECTION_POINTS.look.archive;
+  const archivePoints = archive.reduce((s, slug) => s + COLLECTION_POINTS.look[PREVIOUS_SHOP_TIERS.get(slug) ?? 'archive'], 0);
+  const points = shop.reduce((s, [, tier]) => s + COLLECTION_POINTS.look[tier], 0) + rewards.length * COLLECTION_POINTS.look.reward + archivePoints;
   return { shop: shop.length, rewards: rewards.length, archive: archive.length, points };
 }
 

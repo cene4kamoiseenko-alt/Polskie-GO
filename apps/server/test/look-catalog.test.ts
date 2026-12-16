@@ -34,9 +34,10 @@ describe('образ ↔ каталог', () => {
     // Купити можна лише те, що має живописне зображення: готовий образ (кепка, червона шапка, круглі окуляри, польський шарф, джинсова куртка, дощовик),
     // цілісний костюм або рамку. Решта чекає наступної частини образів (ADR-008).
     expect(Object.entries(verdicts).filter(([, ok]) => ok).map(([s]) => s).sort()).toEqual([
+      ...[...SHOP_PRICES.keys()].filter((slug) => slug !== 'costume-dragon'),
       'beanie-red', 'cap-red', 'costume-artist', 'costume-dragon', 'costume-duffle', 'costume-puffer', 'costume-puffer-stripes', 'costume-sherpa', 'costume-street', 'costume-street-red',
       'costume-winter', 'glasses-round', 'jacket-denim', 'jacket-rain', 'scarf-pl',
-    ]);
+    ].sort());
   });
 
   // Магазин 6 × 3 (2026-11-30): самый дорогой образ теперь дракон (5 000 zł), поэтому правило «скины дороже всего» заменено на
@@ -49,8 +50,9 @@ describe('образ ↔ каталог', () => {
       expect(s.rewardOnly, s.slug).toBeFalsy();
       expect(s.premium, s.slug).toBeFalsy();
     }
-    const onSale = skins.filter((s) => !RETIRED_LOOKS.has(s.slug));
-    expect(onSale.map((s) => s.slug).sort()).toEqual(['costume-duffle', 'costume-puffer', 'costume-street']);
+    expect(skins.every((s) => RETIRED_LOOKS.has(s.slug))).toBe(true);
+    const onSale = wearables.filter((s) => SHOP_PRICES.has(s.slug) && s.rarity === 'legendary');
+    expect(onSale).toHaveLength(6);
     const tierOf = (slug: string) => OUTFIT_BY_SLUG.get(slug)?.tier ?? ITEMS.find((i) => i.slug === slug)?.rarity;
     const lower = [...SHOP_PRICES].filter(([slug]) => tierOf(slug) !== 'legendary');
     expect(lower).toHaveLength(12);

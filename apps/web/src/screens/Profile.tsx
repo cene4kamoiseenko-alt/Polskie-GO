@@ -15,14 +15,15 @@ import { leagueArt } from '../lib/assets';
 import type { PlayerProfile } from '../lib/types';
 import { haptic } from '../lib/telegram';
 import { Beaver, BeaverLook } from '../components/Beaver';
-import { useTryOn } from '../lib/look';
+import { outfitLook, useTryOn } from '../lib/look';
 import { Art, type ArtName } from '../components/GameArt';
+import evening from '../assets/home/evening.webp';
 import { CityHero } from '../components/CityHero';
 import { LEVEL_COLORS } from './Onboarding';
 import { XpChart } from '../components/XpChart';
 import { TierCount } from '../components/CityCard';
 import { CollectionScore, LooksRow, ShowcaseRow } from '../components/PlayerCollection';
-import { EmptyState, Progress, Section, Skeleton, cx } from '../components/ui';
+import { EmptyState, ErrorState, Progress, Section, Skeleton, cx } from '../components/ui';
 import { rankFor, TopStats } from './Home';
 import { inkOn } from '../lib/color';
 const TabTour = lazy(() => import('../components/TabTour').then((m) => ({ default: m.TabTour })));
@@ -59,20 +60,20 @@ export default function ProfileScreen() {
   const { t, tr, date } = useT();
   const nav = useNavigate();
   const me = useMe().data!;
+  const [panel, setPanel] = useState<'collection' | 'stats' | 'looks'>('collection');
   const [range, setRange] = useState<7 | 30 | 90>(7);
   const [tour, setTour] = useState(false);
-  const stats = useQuery({ queryKey: ['stats', range], queryFn: () => api<Stats>(`/me/stats?days=${range}`) });
+  const stats = useQuery({ queryKey: ['stats', range], enabled: panel === 'stats', queryFn: ({ signal }) => api<Stats>(`/me/stats?days=${range}`, { signal }) });
   // Свій профіль гравця — той самий, що бачать інші (очки колекції, вітрина, картки, образи).
   const player = useQuery({ queryKey: ['player', me.id], queryFn: () => api<PlayerProfile>(`/players/${me.id}`) });
   const mine = player.data && !player.data.hidden ? player.data : null;
   const name = me.profile.displayName || me.firstName;
   const journey = useJourney();
-  const shop = useShop();
+  const shop = useShop(panel === 'looks');
   const citiesDone = journey.data?.cities.filter((c) => c.completed).length ?? 0;
   const city = me.progress.currentCity;
   const cityRow = journey.data?.cities.find((c) => c.slug === city?.slug);
-  const WEAR = ['HAT', 'GLASSES', 'SCARF', 'JACKET', 'BACKPACK', 'SHOES', 'ACCESSORY', 'COSTUME'];
-  const owned = (shop.data?.items ?? []).filter((i) => i.owned && WEAR.includes(i.slot)).sort((a, b) => Number(b.equipped) - Number(a.equipped));
+  const owned = (shop.data?.items ?? []).filter((i) => i.owned && !i.equipped && (i.slot === 'COSTUME' || i.slot === 'OUTFIT'));
 
   const skillValue = (groups: string[]) => {
     const rows = (stats.data?.skills ?? []).filter((s) => groups.includes(s.skill.split('.')[0]));
@@ -80,52 +81,82 @@ export default function ProfileScreen() {
   };
 
   return (
-    <div className="space-y-5 pb-4">
-      <TopStats compact />
-
-      {/* Картка мандрівника */}
-      <div className="hero-card relative mx-4">
-        <CityHero slug={city?.slug ?? 'krakow'} color={cityRow?.color ?? '#36B9FF'} name="" sign={false} evening skyline height={150} className="absolute inset-0 !h-full" />
-        {/* затемнення під текстом (AA для підписів), праворуч місто просвічує */}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(48,34,112,0.96) 0%, rgba(36,62,150,0.92) 56%, rgba(20,50,110,0.8) 78%, rgba(20,50,110,0.4) 100%)' }} />
-        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(70% 90% at 92% 10%, rgba(255,200,130,0.28), transparent 60%)' }} />
-        <div className="relative flex items-center gap-3 p-3.5 pr-12">
-          <button onClick={() => { haptic.tap(); nav('/shop'); }} className="relative shrink-0" aria-label={t('profile_wardrobe')}>
-            <span className="block h-[84px] w-[84px] overflow-hidden rounded-full border-[3px] border-white bg-gradient-to-b from-dawn-sky to-dawn-sand shadow-lg">
-              {me.photoUrl ? <img src={me.photoUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-end justify-center"><Beaver size={78} animate={false} /></span>}
-            </span>
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-sky text-night shadow">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l4-1 10-10-3-3L5 16z" /></svg>
-            </span>
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className={cx('line-clamp-2 break-words font-black leading-[1.1] text-white drop-shadow', name.length > 18 ? 'text-[18px]' : name.length > 12 ? 'text-[21px]' : 'text-[24px]')}>{name}</h1>
-            <div className="text-[14px] font-black leading-tight text-mist">{t('home_level_n', { n: me.progress.level })} · <span className="text-sky">{rankFor(me.progress.level)}</span></div>
-            <div className="mt-1.5 flex items-center gap-2">
-              <Progress value={me.progress.levelXp} max={me.progress.levelXpNeeded} height={9} color="linear-gradient(90deg,#25D79B,#7CF0C3)" />
-              <span className="shrink-0 text-[11px] font-black text-white">{me.progress.levelXp}/{me.progress.levelXpNeeded}</span>
+    <div className="profile-page space-y-5 pb-4">
+      <section className="profile-cover">
+        {city?.slug && city.slug !== 'warszawa'
+          ? <CityHero slug={city.slug} color={cityRow?.color ?? '#394497'} name="" sign={false} evening height={255} className="absolute inset-0 !h-full" />
+          : <img alt="" src={evening} className="absolute inset-0 h-full w-full object-cover" />}
+        <div className="profile-shade" />
+        <TopStats compact left={<h1 className="mr-auto text-lg font-black text-white">{t('profile_title')}</h1>} />
+        <div className="profile-row">
+          <div className="min-w-0">
+            <div className="profile-identity">
+              {me.photoUrl && <img src={me.photoUrl} width={34} height={34} alt="" className="aspect-square rounded-full object-cover" />}
+              <button onClick={() => nav('/settings')} className="profile-edit" aria-label={t('profile_settings')}>
+                <Icon name="settings" size={17} />
+                <span>{t('profile_settings')}</span>
+              </button>
+              {me.premium.active && <Art name="crown" size={26} />}
             </div>
-            {(city || mine) && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-bold text-white">
-                {city && <span className="flex items-center gap-1"><Icon name="pin" size={14} className="text-coral" filled /> {city.namePl}</span>}
-                {mine && (
-                  <span className="flex items-center gap-1" data-profile-league>
-                    {leagueArt('shield') ? <img src={leagueArt('shield')!} alt="" width={14} height={15} className="object-contain" draggable={false} /> : <Icon name="trophy" size={14} />}
-                    {t(`league_${mine.league}` as TKey)}
-                  </span>
-                )}
-              </div>
-            )}
+            <h2>{name}</h2>
+            <div className="profile-meta">
+              {city && <button onClick={() => nav('/map')}><Icon name="pin" size={14} filled /> {city.namePl}</button>}
+              {mine && <button data-profile-league onClick={() => nav('/social')}>
+                {leagueArt('shield') && <img src={leagueArt('shield')!} alt="" width={15} height={16} />}
+                {t(`league_${mine.league}` as TKey)}
+              </button>}
+            </div>
+            <div className="profile-rank">{t('home_level_n', { n: me.progress.level })} · {rankFor(me.progress.level)}</div>
+            <Progress value={me.progress.levelXp} max={me.progress.levelXpNeeded} height={7} color="#6ee6cc" />
+            <p className="mt-1 text-[11px] font-extrabold tabular-nums">{me.progress.levelXp} / {me.progress.levelXpNeeded} XP</p>
           </div>
-          <button onClick={() => nav('/settings')} className="glass-card absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center !rounded-full text-white" aria-label={t('profile_settings')}>
-            <Icon name="settings" size={18} />
+          <button className="profile-model" onClick={() => nav('/shop')} aria-label={t('profile_wardrobe')}>
+            <Beaver mood="wave" size={186} />
+            <span>{t('profile_wardrobe')} <Icon name="chevron-right" size={14} /></span>
           </button>
-          {me.premium.active && <span className="absolute left-2 top-1"><Art name="crown" size={24} /></span>}
         </div>
+      </section>
+      {/* Лічильники */}
+      <div className="stat-strip mx-4 grid grid-cols-4" data-profile-stats>
+        {(
+          [
+            ['flame', me.progress.streak, t('profile_streak'), '#FF8A3D'],
+            ['book', me.progress.lessonsCompleted, t('profile_lessons'), '#25D79B'],
+            ['star', me.progress.wordsLearned, t('profile_words'), '#FFC857'],
+            ['trophy', citiesDone, t('profile_cities'), '#FF5265'],
+          ] as [ArtName, number, string, string][]
+        ).map(([art, v, l, c]) => (
+          <div key={l} className="stat-strip-cell px-1 pb-2.5 pt-3 text-center" style={{ ['--tint' as string]: c }}>
+            <div className="flex justify-center"><Art name={art} size={32} /></div>
+            <div className="mt-0.5 text-[21px] font-black leading-tight tabular-nums">{v}</div>
+            <div className="muted text-[10.5px] font-bold leading-tight">{l}</div>
+          </div>
+        ))}
       </div>
 
+      <div className="profile-links">
+          {(
+            [
+              ['passport', '/passport', t('home_passport')],
+              ['house', '/house', t('home_tile_house')],
+              ['diary', '/diary', t('home_diary')],
+              ['trophy', '/social', t('home_leaderboard')],
+            ] as [ArtName, string, string][]
+          ).map(([art, to, label]) => (
+            <button key={to} onClick={() => { haptic.tap(); nav(to); }} className="profile-link">
+              <Art name={art} size={30} />
+              <span className="min-w-0 flex-1 text-left text-[13px] font-black leading-tight">{label}</span>
+            </button>
+          ))}
+      </div>
+      <div className="profile-tabs" role="group" aria-label={t('profile_title')}>
+        {([['collection', 'collection_title'], ['stats', 'profile_stats'], ['looks', 'profile_wardrobe']] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={panel === id} onClick={() => { haptic.select(); setPanel(id); }}>{t(label)}</button>
+        ))}
+      </div>
+      {panel === 'collection' && <>
       {/* Колекція (2026-11-30): очки з розбивкою, вітрина значків, картки міст і образи — те, що бачать інші гравці */}
-      <Section title={t('collection_title')}>
+      <section className="px-4" aria-label={t('collection_title')}>
         {mine ? (
           <div className="space-y-2.5" data-profile-collection>
             <CollectionScore c={mine.collection} hint />
@@ -161,11 +192,36 @@ export default function ProfileScreen() {
               <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--text-muted)]" />
             </button>
           </div>
-        ) : player.error ? null : (
+        ) : player.error ? <ErrorState error={player.error} onRetry={() => player.refetch()} /> : player.isLoading ? (
           <Skeleton className="h-56" />
-        )}
+        ) : null}
+      </section>
+      </>}
+      {panel === 'looks' && <>
+      {/* Мій гардероб */}
+      <Section title={t('profile_my_wardrobe')} action={<button className="flex items-center gap-1 text-sm font-black text-sky" onClick={() => nav('/shop')}>{t('home_see_all')} <Icon name="arrow-right" size={16} /></button>}>
+        {shop.error && <ErrorState error={shop.error} onRetry={() => shop.refetch()} />}
+        <div className="profile-looks">
+          <button onClick={() => nav('/shop')} className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-[20px] border-2 border-brand bg-gradient-to-b from-dawn-sky to-dawn-mint shadow-[0_0_14px_-4px_rgb(37_215_155/0.8)]" aria-label={t('profile_current_look')}>
+            <span className="absolute inset-x-0 bottom-0 flex justify-center"><Beaver size={84} mood="wave" animate={false} /></span>
+            <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand text-night"><Icon name="check" size={12} strokeWidth={3.2} /></span>
+          </button>
+          {shop.isLoading && <Skeleton className="aspect-square" />}
+          {owned.map((i) => (
+            <button key={i.id} type="button" data-profile-look={i.slug}
+              onClick={() => nav(i.rewardOnly ? '/shop' : '/shop?tab=shop', { state: { tryOnId: i.id } })}
+              className="section-tile relative overflow-hidden rounded-[20px]" aria-label={tr(i.name)}>
+              {i.slot === 'OUTFIT'
+                ? <BeaverLook look={outfitLook(i)} size={84} animate={false} lazy />
+                : <CostumeTry costume={i.assetKey} soon={t('soon')} />}
+            </button>
+          ))}
+          <button aria-label={t('profile_wardrobe')} onClick={() => nav('/shop?tab=shop')} className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-[20px] border-2 border-dashed border-[var(--border)] text-3xl font-black text-[var(--text-muted)]">+</button>
+        </div>
       </Section>
 
+      </>}
+      {panel === 'stats' && <>
       {/* Рівень польської — лише за іспитами */}
       <button onClick={() => nav('/exams')} className="stat-card mx-4 w-[calc(100%-2rem)] !gap-3 !p-3">
         <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-[22px] font-black shadow-[inset_0_-4px_0_rgb(0_0_0/0.2)]" style={{ background: LEVEL_COLORS[me.progress.languageLevel], color: inkOn(LEVEL_COLORS[me.progress.languageLevel]) }}>
@@ -178,81 +234,6 @@ export default function ProfileScreen() {
         </span>
         <Art name="book" size={44} />
       </button>
-
-      {/* Лічильники */}
-      <div className="stat-strip mx-4 grid grid-cols-4" data-profile-stats>
-        {(
-          [
-            ['flame', me.progress.streak, t('profile_streak'), '#FF8A3D'],
-            ['book', me.progress.lessonsCompleted, t('profile_lessons'), '#25D79B'],
-            ['star', me.progress.wordsLearned, t('profile_words'), '#FFC857'],
-            ['trophy', citiesDone, t('profile_cities'), '#FF5265'],
-          ] as [ArtName, number, string, string][]
-        ).map(([art, v, l, c]) => (
-          <div key={l} className="stat-strip-cell px-1 pb-2.5 pt-3 text-center" style={{ ['--tint' as string]: c }}>
-            <div className="flex justify-center"><Art name={art} size={32} /></div>
-            <div className="mt-0.5 text-[21px] font-black leading-tight tabular-nums">{v}</div>
-            <div className="muted text-[10.5px] font-bold leading-tight">{l}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Мій гардероб */}
-      <Section title={t('profile_my_wardrobe')} action={<button className="flex items-center gap-1 text-sm font-black text-sky" onClick={() => nav('/shop')}>{t('home_see_all')} <Icon name="arrow-right" size={16} /></button>}>
-        <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
-          <button onClick={() => nav('/shop')} className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-[20px] border-2 border-brand bg-gradient-to-b from-dawn-sky to-dawn-mint shadow-[0_0_14px_-4px_rgb(37_215_155/0.8)]" aria-label={t('profile_current_look')}>
-            <span className="absolute inset-x-0 bottom-0 flex justify-center"><Beaver size={84} animate={false} /></span>
-            <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand text-night"><Icon name="check" size={12} strokeWidth={3.2} /></span>
-          </button>
-          {/* Образи — костюми, що вже є в гардеробі (кожен помітно відрізняється силуетом) */}
-          {owned.filter((i) => i.slot === 'COSTUME').slice(0, 4).map((i) => (
-            <button key={i.id} onClick={() => nav('/shop')} className={cx('section-tile relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-[20px]', i.equipped && 'ring-2 ring-brand')} aria-label={tr(i.name)}>
-              <CostumeTry costume={i.assetKey} soon={t('soon')} />
-            </button>
-          ))}
-          <button onClick={() => nav('/shop')} className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-[20px] border-2 border-dashed border-[var(--border)] text-3xl font-black text-[var(--text-muted)]">+</button>
-        </div>
-      </Section>
-
-      {/* Великий гардероб + швидкі розділи */}
-      <div className="grid grid-cols-[1.05fr_1fr] gap-2.5 px-4">
-        <button onClick={() => { haptic.tap(); nav('/shop'); }} className="hero-card relative h-[212px] text-left">
-          <CityHero slug={city?.slug ?? 'krakow'} color={cityRow?.color ?? '#36B9FF'} name="" sign={false} height={212} className="absolute inset-0" />
-          <div className="absolute inset-0 bg-gradient-to-t from-night/90 via-transparent to-transparent" />
-          <div className="absolute inset-x-0 bottom-10 flex justify-center"><Beaver size={116} mood="wave" /></div>
-          <div className="absolute inset-x-2.5 bottom-2 flex items-center gap-1.5">
-            <Icon name="user" size={18} className="text-sky" />
-            <span className="flex-1 text-[18px] font-black text-white">{t('profile_wardrobe')}</span>
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-night/70 text-white"><Icon name="chevron-right" size={16} /></span>
-          </div>
-        </button>
-        <div className="flex flex-col gap-2">
-          {(
-            [
-              ['passport', '/passport', t('passport_title')],
-              ['house', '/house', t('profile_house')],
-              ['diary', '/diary', t('profile_diary')],
-              ['trophy', '/social', t('home_leaderboard')],
-            ] as [ArtName, string, string][]
-          ).map(([art, to, label]) => (
-            <button key={to} onClick={() => { haptic.tap(); nav(to); }} className="stat-card !min-h-[47px] !gap-2 !px-2 !py-1.5">
-              <Art name={art} size={30} />
-              <span className="min-w-0 flex-1 text-left text-[13px] font-black leading-tight">{label}</span>
-              <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--text-muted)]" />
-            </button>
-          ))}
-          <button type="button" data-tour-replay onClick={() => { haptic.tap(); setTour(true); }} className="stat-card !min-h-[47px] !gap-2 !px-2 !py-1.5">
-            <Art name="explore" size={30} />
-            <span className="min-w-0 flex-1 text-left text-[13px] font-black leading-tight">{t('tour_replay')}</span>
-            <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--text-muted)]" />
-          </button>
-          {tour && (
-            <Suspense fallback={null}>
-              <TabTour onClose={() => setTour(false)} />
-            </Suspense>
-          )}
-        </div>
-      </div>
 
       {/* Статистика */}
       <Section
@@ -267,7 +248,7 @@ export default function ProfileScreen() {
           </div>
         }
       >
-        {stats.isLoading ? (
+        {stats.error ? <ErrorState error={stats.error} onRetry={() => stats.refetch()} /> : stats.isLoading ? (
           <Skeleton className="h-56" />
         ) : stats.data && stats.data.totals.xp > 0 ? (
           <div className="space-y-2.5">
@@ -345,6 +326,19 @@ export default function ProfileScreen() {
           </div>
         </Section>
       )}
+      </>}
+      <div className="px-4">
+          <button type="button" data-tour-replay onClick={() => { haptic.tap(); setTour(true); }} className="stat-card w-full !min-h-[47px] !gap-2 !px-2 !py-1.5">
+            <Art name="explore" size={30} />
+            <span className="min-w-0 flex-1 text-left text-[13px] font-black leading-tight">{t('tour_replay')}</span>
+            <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--text-muted)]" />
+          </button>
+          {tour && (
+            <Suspense fallback={null}>
+              <TabTour onClose={() => setTour(false)} />
+            </Suspense>
+          )}
+      </div>
       {/* Наши соцсети: Telegram-канал (пока миссия закрыта — панель подписки) и Instagram (2026-11-23) */}
       <SocialLinks />
       {me.premium.active && me.premium.expiresAt && <p className="muted px-4 text-center text-sm font-bold">{t('profile_premium_until', { date: date(me.premium.expiresAt) })}</p>}

@@ -85,7 +85,7 @@ function LoadingUi({ onRetry }: { onRetry?: () => void }) {
             {t('error_retry')}
           </button>
         ) : (
-          <span className="splash-brand" aria-hidden>Polski GO</span>
+          <span className="splash-brand" aria-hidden><span className="boot-pulse"><i /><i /><i /></span>Polski GO</span>
         )}
       </div>
     </div>

@@ -63,7 +63,7 @@ function LessonNode({ lesson, index, onClick, isNext }: { lesson: JourneyLesson;
           </div>
         </>
       )}
-      <motion.button whileTap={{ scale: 0.92, y: 4 }} onClick={onClick} className="relative" aria-label={lesson.slug}>
+      <motion.button whileTap={{ scale: 0.92, y: 4 }} onClick={onClick} className="relative" aria-label={tr(lesson.title)} data-lesson-slug={lesson.slug}>
         {isNext && <motion.span className="absolute inset-[-7px] rounded-[30px] border-4 border-brand" animate={{ opacity: [1, 0.2, 1] }} transition={{ repeat: Infinity, duration: 1.6 }} />}
         <GameIcon name={boss ? 'exam' : done ? 'star' : 'lessons'} size={size} color={color} inactive={locked} />
         {locked && <span className="absolute -bottom-1 -right-1"><GameIcon name="lock" size={30} /></span>}
@@ -103,8 +103,12 @@ export default function LearnScreen() {
   const nextId = useMemo(() => city?.routes.flatMap((r) => r.lessons).find((l) => l.state === 'available')?.id, [city]);
 
   useEffect(() => {
-    nextRef.current?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
-  }, [nextId, reduced]);
+    // Never scroll the first lesson past the lesson/map switch on entry.
+    if (!nextRef.current || !city || !nextId) return;
+    if (city.routes[0]?.lessons[0]?.id !== nextId && nextRef.current.getBoundingClientRect().bottom > window.innerHeight - 80) {
+      nextRef.current.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    }
+  }, [nextId, reduced, city?.id]);
 
   if (journey.isLoading) return <ScreenSkeleton />;
   if (journey.error) return <ErrorState error={journey.error} onRetry={() => journey.refetch()} />;
@@ -123,17 +127,17 @@ export default function LearnScreen() {
       </div>
 
       {/* Перемикач міст */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">
+      {cities.length > 1 && <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">
         {cities.map((c) => (
           <button key={c.id} onClick={() => { haptic.select(); setParams({ city: c.id }); }} className={cx('chip shrink-0 px-4 py-2', c.id === city.id && 'chip-on')}>
             {c.namePl}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Герой міста */}
-      <div className="hero-card relative mx-4">
-        <CityHero slug={city.slug} color={city.color} name={city.namePl} sign={false} height={176} eager>
+      <div className="hero-card course-city relative mx-4">
+        <CityHero slug={city.slug} color={city.color} name={city.namePl} sign={false} height={155} eager>
           <div className="glass-card absolute left-3 top-3 px-3 py-1.5">
             <div className="flex items-baseline gap-2">
               <span className="text-[22px] font-black text-white">{city.namePl}</span>
@@ -150,7 +154,7 @@ export default function LearnScreen() {
 
       {/* Маршрути та уроки */}
       {city.routes.map((r, ri) => (
-        <section key={r.id} className="space-y-6 pb-4">
+        <section key={r.id} className="lesson-route space-y-6 pb-4">
           <div className="location-card mx-4 flex items-center gap-3 overflow-hidden p-2 pr-3">
             <span className="relative h-[72px] w-[104px] shrink-0 overflow-hidden rounded-2xl">
               {(() => {

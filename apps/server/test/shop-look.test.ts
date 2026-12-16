@@ -10,7 +10,7 @@ import { LOOK_MANIFEST, equip, equipmentFromWear, resolveLook, unequip } from '@
 import { db } from '../src/db';
 import { cosmeticItems, gameWallets, userAchievements, userInventory, walletTransactions } from '../src/db/schema';
 import { disposeEnv, getEnv, login } from './helpers';
-import { OUTFITS, OUTFIT_COMPONENTS, RETIRED_LOOKS } from '../src/content/outfits';
+import { SHOP_PRICES, OUTFITS, OUTFIT_COMPONENTS, RETIRED_LOOKS } from '../src/content/outfits';
 import { costumePrice } from '../src/content/gamification';
 
 afterAll(disposeEnv);
@@ -70,7 +70,7 @@ describe('Каталог магазину: visualStatus', () => {
     for (const slug of ['costume-syrenka', 'obwarzanek']) expect(by.get(slug), slug).toMatchObject({ slot: 'COSTUME', visualStatus: 'legacy-whole-look' });
     // Колпак гнома и жилет с 2026-11-30 в архиве: новому игроку не показываются.
     for (const slug of ['hat-krasnal', 'vest-krakowiak']) expect(by.has(slug), slug).toBe(false);
-    expect(by.get('costume-artist')!.visualStatus).toBe('legacy-whole-look');
+    expect(by.get('costume-pianist')!.visualStatus).toBe('legacy-whole-look');
     expect(by.get('hoodie-red')!.visualStatus).toBe('prerendered');
     expect(by.get('backpack-travel')!.visualStatus).toBe('prerendered');
     for (const slug of ['cap-red', 'beanie-red', 'glasses-round', 'scarf-pl', 'jacket-denim', 'jacket-rain']) expect(by.get(slug)!.visualStatus, slug).toBe('prerendered');
@@ -85,14 +85,7 @@ describe('Каталог магазину: visualStatus', () => {
       .filter((i) => !OUTFIT_COMPONENTS.has(i.slug as string))
       .map((i) => i.slug)
       .sort();
-    expect(sellable).toEqual(
-      [
-        // Повторы сняты с продажи (2026-11-03): costume-street-red, costume-puffer-stripes, costume-sherpa — их в каталоге магазина нет.
-        'costume-artist', 'costume-dragon', 'costume-duffle', 'costume-puffer', 'costume-street', 'costume-winter',
-        // Магазин 6 × 3 (2026-11-30): архивные образы новому игроку не показываются.
-        ...OUTFITS.filter((o) => !o.starter && !RETIRED_LOOKS.has(o.slug)).map((o) => o.slug),
-      ].sort(),
-    );
+    expect(sellable).toEqual([...SHOP_PRICES.keys()].sort());
     for (const o of OUTFITS.filter((x) => !RETIRED_LOOKS.has(x.slug))) expect(by.get(o.slug)!.visualStatus, o.slug).toBe('prerendered');
   });
 });
@@ -128,16 +121,16 @@ describe('Покупка за ядром образу', () => {
   it('річ із зображенням купується: списання рівно один раз, повтор — already_owned', async () => {
     const { call, user } = await login();
     // Костюм художника — готовий образ рівня Starówka; ціна з каталогу (2026-11-16 усі скіни +50 %).
-    const price = costumePrice('costume-artist');
+    const price = costumePrice('costume-pianist');
     await setBalance(user.id, price + 20);
-    const r = await call('POST', '/api/shop/buy', { itemId: itemId('costume-artist') });
+    const r = await call('POST', '/api/shop/buy', { itemId: itemId('costume-pianist') });
     expect(r.status).toBe(200);
     // (ціна + 20) − ціна. Досягнення «Модник» (+10) знято 2026-11-30 (нагороди — значки з рівнями).
     expect(r.body.balance).toBe(20);
     expect(await balance(user.id)).toBe(20);
-    expect((await inventory(user.id)).find((i) => i.itemId === itemId('costume-artist'))).toMatchObject({ equipped: false, source: 'shop' });
+    expect((await inventory(user.id)).find((i) => i.itemId === itemId('costume-pianist'))).toMatchObject({ equipped: false, source: 'shop' });
 
-    const again = await call('POST', '/api/shop/buy', { itemId: itemId('costume-artist') });
+    const again = await call('POST', '/api/shop/buy', { itemId: itemId('costume-pianist') });
     expect(again.status).toBe(400);
     expect(again.body.error).toBe('already_owned');
     expect(await balance(user.id)).toBe(20);
@@ -176,8 +169,7 @@ describe('Надягання за ядром образу', () => {
     await grant(user.id, 'jacket-denim', { equipped: true });
     await grant(user.id, 'cap-red', { equipped: true });
     await grant(user.id, 'glasses-round', { equipped: true });
-    await setBalance(user.id, costumePrice('costume-artist') + 50);
-    expect((await call('POST', '/api/shop/buy', { itemId: itemId('costume-artist') })).status).toBe(200);
+    await grant(user.id, 'costume-artist');
     const inv0 = await inventory(user.id);
 
     const r = await putOn(call, 'costume-artist');

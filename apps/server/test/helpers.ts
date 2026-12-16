@@ -83,7 +83,8 @@ export async function login(extra: Record<string, string> = {}) {
     { auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'AAH', user: JSON.stringify({ id, first_name: `User${id}`, language_code: 'uk' }), ...extra },
     BOT_TOKEN,
   );
-  const res = await request('POST', '/api/auth/telegram', { initData });
+  // Independent test players have separate client addresses (the wardrobe suite creates over 30).
+  const res = await request('POST', '/api/auth/telegram', { initData }, { 'cf-connecting-ip': `192.0.2.${1 + (id % 254)}` });
   if (res.status !== 200) throw new Error(JSON.stringify(res.body));
   const token = res.body.token as string;
   const user = (await db.query.users.findFirst({ where: eq(users.telegramId, id) }))!;

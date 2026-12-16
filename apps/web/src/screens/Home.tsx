@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT, type TKey } from '../i18n';
 import { api, apiEarly } from '../lib/api';
+import square from '../assets/home/square.webp';
 import { brandAsset } from '../lib/assets';
 import { useJourney, useMe, useQuests, useRefreshAll } from '../lib/queries';
 import { ComebackSheet } from '../components/ComebackSheet';
@@ -73,7 +74,7 @@ export function TopStats({ compact, left }: { compact?: boolean; /** Вмест�
   if (!me) return <div className="h-14" />;
   const round = 'grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--border)] bg-elev shadow-[var(--shadow-card)]';
   return (
-    <div className="flex items-center gap-1.5 px-4 pt-2">
+    <div className="top-stats flex items-center gap-1.5 px-4 pt-2">
       {left ?? (
         <button onClick={() => nav('/')} aria-label="POLSKI GO" className="mr-auto min-w-0 shrink">
           <Wordmark size={19} />
@@ -98,10 +99,10 @@ export const TASK_ART: Record<string, ArtName> = {
   'd-reviews-15': 'books', 'd-dialogue-1': 'chat', 'd-listening-5': 'headphones',
 };
 
-/** Розмір Бобека на банері: 44% ширини банера (екран мінус поля 2×16, не ширше колонки 576), у межах 144–186 px; праворуч колонка 50% — між ними зазор на 360–430. */
 function heroBeaverFor(width: number) {
-  const banner = Math.min(width, 576) - 32;
-  return Math.round(Math.min(186, Math.max(144, banner * 0.44)));
+  // Leave space for the location, a jump and a two-line speech bubble.
+  const height = typeof window === 'undefined' ? 844 : window.innerHeight;
+  return Math.round(Math.max(174, Math.min(308, width * .7, height * .32)));
 }
 function useHeroBeaverSize() {
   const [size, setSize] = useState(() => heroBeaverFor(typeof window === 'undefined' ? 390 : window.innerWidth));
@@ -409,7 +410,7 @@ function HomeTour({ blocked }: { blocked: boolean }) {
 }
 
 export function HomeScreen() {
-  const { t } = useT();
+  const { t, tr } = useT();
   const nav = useNavigate();
   const me = useMe().data!;
   const journey = useJourney();
@@ -426,63 +427,68 @@ export function HomeScreen() {
     if (current) rememberCity({ slug: current.slug, color: current.color, namePl: current.namePl });
   }, [current?.slug, current?.color, current?.namePl]); // eslint-disable-line react-hooks/exhaustive-deps
   const rank = rankFor(me.progress.level);
-  // Розмір Бобека: блок 44% ширини банера (144–186 px), щоб праворуч лишалось місце карткам і кнопці без накладання.
   const heroBeaver = useHeroBeaverSize();
+  const active = me.activeLesson;
+  const lesson = active
+    ? journey.data?.cities.flatMap(c => c.routes.flatMap(r => r.lessons)).find(l => l.id === active.lessonId)
+    : next;
+  const lessons = current?.routes.flatMap(r => r.lessons) ?? [];
+  const number = lesson ? lessons.findIndex(l => l.id === lesson.id) + 1 : 0;
+  const city = shown?.namePl ?? me.progress.currentCity?.namePl ?? 'Warszawa';
+  const slug = shown?.slug ?? me.progress.currentCity?.slug ?? 'warszawa';
+  const lessonPath = active ? '/lesson/' + active.lessonId : next ? '/lesson/' + next.id : loadingJourney ? '/learn' : '/map';
 
-  // Головна (варіант A): один головний крок — «Продовжити урок»; далі «Сьогодні», пропуск місяця й «Учитися далі».
-  // Решта розділів — у шторці «Усі розділи» та в нижній панелі (без дублів на головній).
   return (
-    <div className="space-y-5 pb-2">
-      <TopStats />
+    <div className="journey-home space-y-5 pb-2">
       <LeagueAwardModal />
       <ComebackSheet onOpenChange={setComebackOpen} />
       <HomeTour blocked={comebackOpen} />
       <ChannelInvite blocked={comebackOpen} />
 
-      {/* Герой: ілюстроване поточне місто, бобер-мандрівник, місто, рівень і головна дія.
-          Композиція (2026-11-15): Бобек цілком у кадрі (хвіст і лапи не обрізані), праворуч одна скляна картка
-          «місто + рівень», кнопка під нею — ніщо не накриває персонажа. Дерев'яний покажчик прибрано: він заходив у вухо Бобека. */}
-      <div className="hero-card home-hero mx-4">
-        <CityHero slug={shown?.slug ?? 'warszawa'} color={shown?.color ?? '#36B9FF'} name={shown?.namePl ?? 'Warszawa'} height={272} eager>
-          <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(120% 80% at 12% -10%, rgba(255,196,120,0.34), transparent 55%)' }} />
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-[60%] bg-gradient-to-l from-night/55 via-night/25 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-night/55 to-transparent" />
-          {/* Бобек у поточному образі: тап — стрибок і фраза польською */}
-          <motion.div className="home-hero-beaver absolute bottom-1.5 left-1.5" initial={{ x: -24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 16 }}>
-            <HeroBeaver size={heroBeaver} />
-          </motion.div>
-          <div className="glass-card home-hero-info absolute right-2.5 top-2.5 w-[50%] overflow-hidden">
-            <button onClick={() => { haptic.tap(); nav('/map'); }} className="flex w-full items-center gap-1.5 px-2.5 pb-1.5 pt-2 text-left active:bg-white/10">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[10.5px] font-black uppercase tracking-[0.08em] text-white/70">{t('home_cur_city')}</span>
-                <span className="flex min-w-0 items-center gap-1 text-[19px] font-black leading-tight text-white">
-                  <Icon name="pin" size={16} className="shrink-0 text-coral" filled />
-                  <span className="min-w-0 truncate" lang="pl" style={{ fontSize: (shown?.namePl.length ?? 0) > 10 ? 15.5 : undefined }}>{shown?.namePl ?? '—'}</span>
-                </span>
-              </span>
-              <Icon name="chevron-right" size={18} className="shrink-0 text-white/70" />
+      <section className="home-hero">
+        <div className="home-square" style={{ height: heroBeaver + 139 }}>
+          {slug === 'warszawa'
+            ? <img className="absolute inset-0 h-full w-full object-cover" alt="" src={square} decoding="async" />
+            : <CityHero slug={slug} color={shown?.color ?? '#36B9FF'} sign={false} name={city} height={heroBeaver + 139} eager />}
+          <TopStats />
+          <div className="home-hero-info">
+            <button onClick={() => { haptic.tap(); nav('/map'); }} aria-label={t('home_cur_city') + ' · ' + city}>
+              <Icon name="pin" size={16} filled /><span lang="pl" className="truncate">{city}</span>
+              <Icon name="chevron-right" size={14} />
             </button>
-            <div className="mx-2.5 h-px bg-white/15" aria-hidden />
-            <button onClick={() => { haptic.tap(); nav('/profile'); }} className="flex w-full items-center gap-2 px-2 pb-2 pt-1.5 text-left active:bg-white/10">
-              <Art name="shield" size={30} label={String(me.progress.level)} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-black leading-tight text-white">{t('home_level_n', { n: me.progress.level })} · <span className="text-sky">{rank}</span></span>
-                <span className="mt-1 flex items-center gap-1.5">
-                  <Progress value={me.progress.levelXp} max={me.progress.levelXpNeeded} height={6} color="linear-gradient(90deg,#25D79B,#7CF0C3)" />
-                  <span className="shrink-0 text-[10.5px] font-black tabular-nums text-white/75">{me.progress.levelXp}/{me.progress.levelXpNeeded}</span>
-                </span>
-              </span>
+            <button onClick={() => nav('/profile')} aria-label={t('home_level_n', { n: me.progress.level }) + ' · ' + rank}>
+              <Art name="shield" size={25} label={String(me.progress.level)} />
+              <span className="truncate">{rank}</span>
             </button>
           </div>
-          <motion.button
-            whileTap={{ scale: 0.96 }}
-            onClick={() => { haptic.tap(); nav(me.activeLesson ? `/lesson/${me.activeLesson.lessonId}` : next ? `/lesson/${next.id}` : loadingJourney ? '/learn' : '/map'); }}
-            className="home-continue btn btn-red btn-glow absolute bottom-3 right-2.5 w-[50%] !min-h-[52px] !gap-1 !px-2 text-[clamp(13px,3.75vw,15px)] leading-tight"
-          >
-            <Icon name="play" size={16} filled className="shrink-0" /> <span className="min-w-0 text-center">{me.activeLesson ? t('home_continue_left', { n: me.activeLesson.total - me.activeLesson.done }) : next || loadingJourney ? t('home_continue_lesson') : t('home_city_done')}</span> <Icon name="chevron-right" size={16} className="shrink-0" />
-          </motion.button>
-        </CityHero>
-      </div>
+          <div className="home-hero-beaver"><HeroBeaver size={heroBeaver} mood="wave" /></div>
+        </div>
+        <div className="lesson-ticket">
+          <div className="lesson-caption">
+            <span>{lesson?.cefr ?? current?.cefr ?? me.progress.languageLevel} · {number ? t('stage_lesson_n', { n: number, total: lessons.length }) : city}</span>
+            <span>{active ? active.done + ' / ' + active.total : t('home_daily_goal') + ' · ' + me.today.xp + '/' + me.today.goalXp + ' XP'}</span>
+          </div>
+          <h1>{lesson ? tr(lesson.title) : active || loadingJourney ? t('home_continue_learning') : t('map_journey')}</h1>
+          <Progress value={active?.done ?? me.today.xp} max={active?.total ?? me.today.goalXp} height={7} color="var(--color-sky)" />
+          <button type="button" className="home-continue btn btn-red w-full" onClick={() => { haptic.tap(); nav(lessonPath); }}>
+            {active ? t('home_continue_left', { n: active.total - active.done }) : next || loadingJourney ? t('home_continue_lesson') : t('home_city_done')}
+            <Icon name="arrow-right" size={21} strokeWidth={2.6} />
+          </button>
+        </div>
+      </section>
+
+      {/* Учитися далі: тренування, «Польська в житті», граматика, словник; решта — у шторці */}
+      <Section
+        title={t('home_learn_more')}
+        action={<button className="flex items-center gap-1 text-sm font-black text-sky" onClick={() => { haptic.tap(); setSheet('sections'); }}>{t('home_all_sections')} <Icon name="arrow-right" size={16} /></button>}
+      >
+        <div className="grid grid-cols-4 gap-2">
+          <SectionTile icon="review" label={t('home_practice')} badge={me.counters.mistakes + me.counters.dueReviews} onClick={() => setSheet('practice')} />
+          <SectionTile icon="grammar" label={t('home_tile_grammar')} onClick={() => nav('/grammar')} />
+          <SectionTile icon="dictionary" label={t('home_tile_dict')} onClick={() => nav('/dictionary')} />
+          <SectionTile icon="exam" label={t('home_tile_exams')} onClick={() => nav('/exams')} />
+        </div>
+      </Section>
 
       {/* Неделя: серия, цель дня и семь последних дней */}
       <WeekStrip />
@@ -507,19 +513,6 @@ export function HomeScreen() {
 
       {/* Домик Бобека: день игрока (ждёт урок / отдыхает / спит), домашний бонус за цель дня и накопление на следующую квартиру */}
       <HouseCard />
-
-      {/* Учитися далі: тренування, «Польська в житті», граматика, словник; решта — у шторці */}
-      <Section
-        title={t('home_learn_more')}
-        action={<button className="flex items-center gap-1 text-sm font-black text-sky" onClick={() => { haptic.tap(); setSheet('sections'); }}>{t('home_all_sections')} <Icon name="arrow-right" size={16} /></button>}
-      >
-        <div className="grid grid-cols-4 gap-2">
-          <SectionTile icon="review" label={t('home_practice')} badge={me.counters.mistakes + me.counters.dueReviews} onClick={() => setSheet('practice')} />
-          <SectionTile icon="grammar" label={t('home_tile_grammar')} onClick={() => nav('/grammar')} />
-          <SectionTile icon="dictionary" label={t('home_tile_dict')} onClick={() => nav('/dictionary')} />
-          <SectionTile icon="exam" label={t('home_tile_exams')} onClick={() => nav('/exams')} />
-        </div>
-      </Section>
 
       {/* Подарунок місяця Premium — лише коли його можна забрати */}
       {me.premium.active && me.premium.giftReady && (

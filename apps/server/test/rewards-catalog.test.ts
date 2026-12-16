@@ -22,14 +22,19 @@ describe('награды-костюмы', () => {
     expect(rewards).toEqual(['costume-barista', 'costume-chef', 'costume-conductor', 'costume-krasnal', 'costume-syrenka', 'obwarzanek']);
   });
 
-  it('источники наград не выдают архив и продаваемое в магазине (кроме сезонных наборов)', () => {
+  it('прежние награды сохраняются, новые предметы магазина не выдаются за города и миссии', () => {
     const sources: [string, string][] = [
       ...ACHIEVEMENTS.filter((a) => !a.slug.startsWith('sezon-')).flatMap((a): [string, string][] => (a.rewardItem ? [[`achievement:${a.slug}`, a.rewardItem]] : [])),
       ...[...DAILY_QUESTS, ...WEEKLY_QUESTS, ...STORY_QUESTS].flatMap((q): [string, string][] => (q.rewardItem ? [[`quest:${q.slug}`, q.rewardItem]] : [])),
       ...MISSIONS.flatMap((m): [string, string][] => (m.rewardItem ? [[`mission:${m.slug}`, m.rewardItem]] : [])),
       ...Object.entries(CITY_REWARDS).flatMap(([city, slugs]) => slugs.map((s): [string, string] => [`city:${city}`, s])),
     ];
-    for (const [from, slug] of sources) expect(RETIRED_LOOKS.has(slug), `${from} → ${slug} (архив)`).toBe(false);
+    expect(sources.filter(([, slug]) => RETIRED_LOOKS.has(slug)).sort()).toEqual([
+      ['achievement:city-3', 'outfit-denim-cap'],
+      ['achievement:perfect-10', 'outfit-hoodie-glasses'],
+      ['achievement:streak-7', 'outfit-hoodie-cap'],
+      ['quest:s-warszawa-dworzec', 'outfit-hoodie-scarf'],
+    ]);
     for (const [from, slug] of sources.filter(([f]) => f.startsWith('city:') || f.startsWith('mission:'))) expect(SHOP_PRICES.has(slug), `${from} → ${slug} (продаётся)`).toBe(false);
     expect(STORY_QUESTS.find((q) => q.slug === 's-wroclaw-zgubiony')).toMatchObject({ zlotki: 260 });
     expect(STORY_QUESTS.find((q) => q.slug === 's-wroclaw-zgubiony')!.rewardItem).toBeUndefined();

@@ -184,10 +184,11 @@ export function ensureAuth() {
   return authPromise;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   await ensureAuth();
   const doFetch = () =>
     timedFetch(`${API_BASE}/api${path}`, {
+      signal: opts.signal,
       method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
       headers: { authorization: `Bearer ${token}`, ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,

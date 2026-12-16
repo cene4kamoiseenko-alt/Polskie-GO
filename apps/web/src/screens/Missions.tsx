@@ -1,7 +1,7 @@
 /** «Польська в житті»: список місій-історій з реальних ситуацій у Польщі. */
 import { useQuery } from '@tanstack/react-query';
 import { motion } from '../lib/motion';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT, type TKey } from '../i18n';
 import { haptic } from '../lib/telegram';
@@ -64,8 +64,6 @@ export default function MissionsScreen() {
         )}
       </div>
       <p className="muted mx-4 mt-2.5 text-sm font-semibold leading-snug">{t('life_subtitle')}</p>
-      {/* Пропуск місяця: сезонні місії — окремо від загального списку */}
-      <div className="mt-3"><PassCard /></div>
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {CATS.map((c) => (
           <button key={c.id} onClick={() => { haptic.select(); setCat(c.id); }} className={cx('chip shrink-0 !py-1.5 transition-colors', cat === c.id && 'chip-on')} aria-pressed={cat === c.id}>
@@ -75,7 +73,12 @@ export default function MissionsScreen() {
       </div>
       <div key={cat} className={swipe.enter}>
       <div className="mt-3 grid gap-3 px-4">
-        {list.map((m) => <MissionCard key={m.slug} m={m} onOpen={() => nav(missionHref(m))} />)}
+        {list.map((m, i) => (
+          <Fragment key={m.slug}>
+            <MissionCard m={m} onOpen={() => nav(missionHref(m))} />
+            {cat === 'all' && i === Math.min(1, list.length - 1) && <div className="-mx-4"><PassCard /></div>}
+          </Fragment>
+        ))}
       </div>
       {cat === 'all' && soon.length > 0 && (
         <section className="mt-6 px-4">

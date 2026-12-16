@@ -6,9 +6,9 @@
  * «Магазин» гардероба (2026-11-02, docs/OUTFITS.md): замість речей поштучно — готові образи за рівнями Osiedle / Starówka / Wawel (польські місця
  * за зростанням: на щодень, яскраві, найкрутіші), цілісні костюми там само, нижче — рамки профілю.
  */
-import { AnimatePresence, motion } from '../lib/motion';
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from '../lib/motion';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useGoBack } from '../lib/back';
 import { useSwipe, useTabSwipe } from '../lib/swipe';
 import { useT, type TKey } from '../i18n';
@@ -26,7 +26,7 @@ import { Art } from '../components/GameArt';
 import { ErrorState, ScreenSkeleton, cx, useBackButton, useToast } from '../components/ui';
 import { costumeAsset, costumeScene, itemIcon, travellerScene } from '../lib/assets';
 import { resolveLook, toLookItemId, tryOn, unequip } from '@polski-go/shared';
-import { isVisualPending, shopVisualStatus, useWear } from '../lib/look';
+import { outfitLook, isVisualPending, shopVisualStatus, useWear } from '../lib/look';
 
 const WARDROBE_SLOTS = ['JACKET', 'BACKPACK', 'SHOES', 'ACCESSORY', 'HAT', 'GLASSES', 'SCARF', 'COSTUME'];
 const HOUSE_SLOTS = ['FURNITURE', 'DECOR', 'SOUVENIR'];
@@ -38,8 +38,6 @@ const TIERS = [
 ] as const;
 const TIER_RANK: Record<string, number> = { common: 0, rare: 0, epic: 1, legendary: 2 };
 const isLook = (i: ShopItem) => i.slot === 'OUTFIT' || (i.slot === 'COSTUME' && !i.rewardOnly);
-/** Образ на картці й у примірці: готова картинка набору речей (resolveLook сам обирає її з LOOK_VARIANTS). */
-const outfitLook = (i: ShopItem, mood: 'happy' | 'cheer' | 'wave' = 'happy', preview = false) => resolveLook(null, i.outfit?.wear ?? {}, { mood, preview });
 
 /** Лінійні іконки категорій. */
 const SLOT_GLYPH: Record<string, ReactNode> = {
@@ -162,7 +160,10 @@ export default function ShopScreen() {
   const slots = houseMode ? HOUSE_SLOTS : WARDROBE_SLOTS;
   const [slot, setSlot] = useState(slots[0]);
   // Вибрана річ — за id: після покупки картка бере свіжий стан із сервера (owned) і показує «Вдягнути».
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const fromProfile = useLocation().state?.tryOnId;
+  const [pickedId, setPickedId] = useState<string | null>(() =>
+    !houseMode && typeof fromProfile === 'string' ? fromProfile : null,
+  );
   const [busy, setBusy] = useState(false);
   // Захист від подвійного натискання: стан busy оновлюється лише з наступним рендером.
   const lock = useRef(false);
@@ -191,11 +192,11 @@ export default function ShopScreen() {
   // Примірка (ядро образу, ADR-005): нічого не зберігає, запис — лише кнопкою «Вдягнути». Без вибору — поточний образ.
   // Уже вдягнена річ показується як є; «Мандрівник» — поточний образ без костюма.
   const preview = useMemo(
-    () => (picked && picked.id !== TRAVELLER_ID && !picked.equipped && WEAR_SLOTS.includes(picked.slot) ? tryOn(wear, picked.assetKey, { mood: 'cheer' }) : null),
+    () => (picked && picked.id !== TRAVELLER_ID && !picked.equipped && WEAR_SLOTS.includes(picked.slot) ? tryOn(wear, picked.assetKey, { mood: 'wave' }) : null),
     [wear, picked],
   );
   const stageLook = useMemo(() => {
-    if (picked?.slot === 'OUTFIT' && picked.outfit) return outfitLook(picked, 'cheer', !picked.equipped);
+    if (picked?.slot === 'OUTFIT' && picked.outfit) return outfitLook(picked, 'wave', !picked.equipped);
     if (picked?.id === TRAVELLER_ID) {
       // Стартового образа нет среди готовых картинок: в позе «cheer» это крупный план по пояс (парит над подиумом), поэтому — поза во весь рост «wave».
       if (starter) return outfitLook(starter, 'wave', !starter.equipped);
@@ -203,7 +204,7 @@ export default function ShopScreen() {
       const eq = equippedCostume ? unequip(wear, equippedCostume.assetKey).equipment : wear;
       return resolveLook(null, eq, { mood: 'cheer', preview: true });
     }
-    return preview ? preview.after : resolveLook(null, wear, { mood: picked ? 'cheer' : 'happy' });
+    return preview ? preview.after : resolveLook(null, wear, { mood: 'wave' });
   }, [wear, picked, preview, equippedCostume, starter]);
   // Що зніме підтвердження (вирішує те саме правило equip(), що й сервер): назви з каталогу.
   const nameByLook = useMemo(() => new Map(all.map((i) => [toLookItemId(i.assetKey), tr(i.name)])), [all, tr]);
@@ -218,16 +219,32 @@ export default function ShopScreen() {
       : t('look_visual_pending')
     : null;
 
+  const stage = useRef<HTMLDivElement>(null);
   const pick = (i: ShopItem | null) => {
     haptic.select();
-    if (i) sfx.tap();
+    if (i) {
+      sfx.tap();
+      if (stage.current && stage.current.getBoundingClientRect().top < 0) {
+        stage.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    }
     setPickedId(i?.id ?? null);
   };
   const stepList = tab === 'rewards' ? [...rewardCostumes, ...otherRewards] : houseMode ? items : looks;
+  const reduce = useReducedMotion();
+  const dragX = useMotionValue(0);
+  const settle = (from = 0) => {
+    dragX.stop();
+    if (reduce) return dragX.set(0);
+    if (from) dragX.set(from);
+    void animate(dragX, 0, { type: 'spring', stiffness: 340, damping: 30, velocity: 0 });
+  };
   const step = (d: number) => {
     if (!stepList.length) return;
-    const idx = picked ? stepList.findIndex((i) => i.id === picked.id) : -1;
-    pick(stepList[(idx + d + stepList.length) % stepList.length]);
+    const idx = picked ? stepList.findIndex((i) => i.id === picked.id) : stepList.findIndex((i) => i.equipped);
+    const next = idx < 0 ? (d > 0 ? 0 : stepList.length - 1) : (idx + d + stepList.length) % stepList.length;
+    pick(stepList[next]);
+    settle(d * 54);
   };
   const setTab = (next: Tab) => {
     haptic.select();
@@ -236,7 +253,16 @@ export default function ShopScreen() {
   };
   // Свайпи: по екрану — вкладки «Нагороди» / «Магазин» (у режимі дому вкладок немає), по примірочній — сусідня річ.
   const swipeTabs = useTabSwipe(houseMode ? [] : TAB_ORDER, tab, setTab);
-  const swipeStage = useSwipe({ onLeft: () => step(1), onRight: () => step(-1) });
+  const swipeStage = useSwipe({
+    onLeft: () => step(1),
+    onRight: () => step(-1),
+    onDrag: (dx) => {
+      if (reduce) return;
+      dragX.stop();
+      dragX.set(46 * Math.tanh(dx / 105));
+    },
+    onRelease: () => settle(),
+  });
 
   /** Запит до сервера. Після покупки картка лишається відкритою (тепер «Вдягнути»), після вдягання — закривається. */
   const act = async (fn: () => Promise<unknown>, okText: string, keepPicked = false) => {
@@ -283,6 +309,8 @@ export default function ShopScreen() {
     return (
       <motion.article
         key={i.id}
+        data-outfit={i.rewardOnly ? undefined : i.slug}
+        data-outfit-state={i.equipped ? 'wearing' : i.owned ? 'owned' : 'buyable'}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: Math.min(n, 6) * 0.04, duration: 0.25 }}
@@ -300,7 +328,9 @@ export default function ShopScreen() {
           {i.equipped && <span className="costume-card-badge"><Icon name="check" size={14} strokeWidth={3.4} /> {t('shop_wearing')}</span>}
         </div>
         <div className="flex flex-1 flex-col gap-1.5 p-3 pt-2.5">
-          <h3 className="hyphens-auto break-words text-[15px] font-black leading-tight">{tr(i.name)}</h3>
+          <h3 className="hyphens-auto break-words text-[15px] font-black leading-tight">
+            {i.slug === 'costume-skater' ? tr(i.name).replace('Skate', 'Skate\u00ad') : tr(i.name)}
+          </h3>
           <p className="muted line-clamp-2 text-[12px] font-bold leading-snug">{t(`costume_desc_${key}` as TKey)}</p>
           <div className="mt-auto flex min-h-[30px] flex-wrap items-center gap-1.5 pt-1">
             {soon && <VisualSoon label={t('look_visual_pending')} />}
@@ -448,10 +478,12 @@ export default function ShopScreen() {
       {/* Примірочна: той самий Бобек, що й на інших екранах; примірка позначена data-look-preview="true" */}
       {!houseMode && (
         <div ref={stepList.length > 1 ? swipeStage : undefined} className="wardrobe-stage relative mx-4 mt-3 overflow-hidden" data-stage-swipe>
-          <div className="absolute inset-0">
+          <div ref={stage} className="absolute inset-0">
             <DressingRoom />
-            <div className="absolute inset-x-0 bottom-[30px] flex justify-center">
-              <BeaverLook look={stageLook} size={210} />
+            <div className="wardrobe-actor">
+              <motion.div className="relative h-full" style={{ x: dragX }}>
+                <BeaverLook look={stageLook} size={240} />
+              </motion.div>
             </div>
           </div>
           <div className="wardrobe-stage-shade" />
@@ -462,7 +494,7 @@ export default function ShopScreen() {
             </>
           )}
           {picked && (
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-try-caption className="glass-card absolute bottom-3 left-1/2 max-w-[86%] -translate-x-1/2 px-3 py-1 text-center text-white">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-try-caption className="glass-card absolute bottom-1.5 left-1/2 w-[91%] -translate-x-1/2 px-3 py-1 text-center text-white">
               <div className="truncate text-[12px] font-black">{picked.equipped ? t('shop_wearing') : t('shop_trying')}: {tr(picked.name)}</div>
               {!picked.equipped && (
                 <div data-try-note={hiddenReason ? 'hidden' : 'hint'} className="truncate text-[10.5px] font-bold opacity-85">{hiddenReason ?? t('wardrobe_try_hint')}</div>

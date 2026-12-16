@@ -39,5 +39,5 @@ export function preloadCityArt(slug: string, sizes = '100vw') {
 
 export function preloadLastCity() {
   const city = readLastCity();
-  if (city) preloadCityArt(city.slug);
+  if (city && city.slug !== 'warszawa') preloadCityArt(city.slug);
 }

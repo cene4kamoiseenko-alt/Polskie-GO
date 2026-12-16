@@ -1,8 +1,8 @@
 /** Квести, досягнення та косметика. */
-import type { I18n } from '@polski-go/shared';
+import { BOBEK_COLLECTION, type I18n } from '@polski-go/shared';
 import { t } from './builders';
 import { STORY_EXTRA_STAGES } from './story-chapters';
-import { OUTFITS, raiseSkinPrice, SHOP_PRICES } from './outfits';
+import { OUTFITS, raiseSkinPrice, PREVIOUS_SHOP_PRICES, SHOP_PRICES } from './outfits';
 
 export type QuestSeed = {
   slug: string;
@@ -358,7 +358,7 @@ export const COSTUME_PRICES: Record<string, { price: number; rarity: 'rare' | 'e
   'costume-dragon': { price: 1100, rarity: 'legendary', from: { price: 200, rarity: 'legendary' } },
 };
 /** Цена костюма в магазине: прежняя из COSTUME_PRICES +50 % (2026-11-16, `raiseSkinPrice`). */
-export const costumePrice = (slug: string) => SHOP_PRICES.get(slug) ?? raiseSkinPrice(COSTUME_PRICES[slug].price);
+export const costumePrice = (slug: string) => SHOP_PRICES.get(slug) ?? PREVIOUS_SHOP_PRICES.get(slug) ?? raiseSkinPrice(COSTUME_PRICES[slug].price);
 const costume = (slug: string, name: I18n, extra: Partial<ItemSeed> = {}) =>
   it(slug, 'COSTUME', name, costumePrice(slug), { rarity: COSTUME_PRICES[slug].rarity, ...extra });
 
@@ -368,6 +368,8 @@ const OUTFIT_ITEMS: ItemSeed[] = OUTFITS.map((o) =>
 );
 
 export const ITEMS: ItemSeed[] = [
+  ...BOBEK_COLLECTION.filter(({ slug }) => slug !== 'costume-dragon').map(({ slug, name, tier, price }) =>
+    it(slug, 'COSTUME', t(name, name, name), price, { rarity: tier })),
   // Стартовий одяг — як на маскоті
   it('hoodie-red', 'JACKET', t('Червоне худі з орлом', 'Красное худи с орлом', 'Red eagle hoodie'), 0, { starter: true }),
   it('backpack-travel', 'BACKPACK', t('Рюкзак мандрівника', 'Рюкзак путешественника', 'Traveller backpack'), 0, { starter: true }),

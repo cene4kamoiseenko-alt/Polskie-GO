@@ -8,11 +8,12 @@
  * - Стартовий набір (худі + рюкзак) лишається цілісним базовим образом `legacyBase` — 14 поз
  *   `apps/web/src/assets/beaver/*.webp`, у кожну впечатані червоне худі PL і зелений рюкзак. Полотна різні (512, 768 і 1024 — wave, read, celebrate: майстри власника 2026-10-31), масштаб і положення голови
  *   між позами відрізняються — шари на них не накладаються.
- * - 7 цілісних костюмів `apps/web/src/assets/costumes/*.webp` (512×512, альфа) — `legacy-whole-look`.
+ * - 18 магазинних і попередні моделі цілісних костюмів `apps/web/src/assets/costumes/*.webp` (512×512, альфа) — `legacy-whole-look`.
  * - Решта одягу каталогу образів не має — `pending`: не малюється, у гардеробі «скоро» (з'являється з наступною частиною).
  *
  * Ключі ассетів логічні ('beaver/wave', 'costumes/chef'); URL визначає застосунок.
  */
+import { BOBEK_COLLECTION } from './collection';
 import { LOOK_FROM_CATALOG, LOOK_FRONT_ANCHORS, LOOK_CANVAS } from './spec';
 import { LOOK_VARIANTS } from './variants';
 import type { LookCatalogWearSlot, LookLegacyCostumeArt, LookItem, LookManifest, LookPose, LookRarity, LookWearSlot } from './types';
@@ -73,6 +74,8 @@ const SKIN_SLOTS: readonly LookWearSlot[] = ['headwear', 'glasses', 'neck', 'top
 const skin = (id: string, note: string): LookItem => legacyCostume(id, 'legendary', SKIN_SLOTS, { backpack: 'backpack-travel' }, note, false);
 
 export const LOOK_ITEMS: readonly LookItem[] = [
+  ...BOBEK_COLLECTION.filter(({ slug }) => slug !== 'costume-dragon').map(({ slug, tier, name }) =>
+    legacyCostume(slug, tier, SKIN_SLOTS, slug === 'costume-tourist' ? { backpack: 'backpack-travel' } : {}, name, false)),
   // Стартові: худі намальоване на кожному образі, рюкзак — частина стартового набору (legacy-base) і осі образів.
   prerendered('hoodie-red', 'JACKET', 'common', 'Намальоване на кожному готовому образі і в усіх 14 позах legacy-base.'),
   prerendered('backpack-travel', 'BACKPACK', 'common', 'Стартовий набір: худі + рюкзак — 14 поз legacy-base; без рюкзака — готовий образ у худі.'),

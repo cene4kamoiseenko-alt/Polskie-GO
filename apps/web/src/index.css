@@ -395,13 +395,13 @@ html.reduced-motion .ptr[data-ptr='busy'] svg { animation: none; }
 /* Перемикання вкладок (свайпом або натисканням): вміст коротко з'являється з боку, куди перейшли.
    fill-mode backwards: після анімації transform не лишається, і fixed-нащадки (панель примірки) не прив'язуються до блоку. */
 @keyframes tab-enter-next {
-  from { transform: translateX(28px); opacity: 0.35; }
+  from { transform: translateX(34px); opacity: 0.5; }
 }
 @keyframes tab-enter-prev {
-  from { transform: translateX(-28px); opacity: 0.35; }
+  from { transform: translateX(-34px); opacity: 0.5; }
 }
-.tab-enter-next { animation: tab-enter-next 0.2s ease-out backwards; }
-.tab-enter-prev { animation: tab-enter-prev 0.2s ease-out backwards; }
+.tab-enter-next { animation: tab-enter-next .28s cubic-bezier(.2,.82,.22,1) backwards; }
+.tab-enter-prev { animation: tab-enter-prev .28s cubic-bezier(.2,.82,.22,1) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .tab-enter-next, .tab-enter-prev { animation: none; }
 }
@@ -1050,15 +1050,17 @@ html.reduced-motion .tab-enter-next, html.reduced-motion .tab-enter-prev { anima
   color: var(--splash-muted);
   opacity: 0.8;
 }
-.splash-brand::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
+.boot-pulse {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.boot-pulse i {
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #6fffe0;
-  vertical-align: 1px;
 }
 .splash-retry {
   font-weight: 900;
@@ -1253,7 +1255,7 @@ html.reduced-motion .splash *::after {
 
 /* Hero proportions stay inside the app container on phones and wide browser windows. */
 /* Бобек на банері головної: розмір задає HeroBeaver (size), обгортка лише позиціонує. */
-.home-hero-beaver { z-index: 1; }
+.home-hero-beaver { z-index: 1; width: calc(50% - 8px); }
 @media (prefers-reduced-motion: reduce) {
   .home-hero-beaver, .qs-tile { animation: none !important; }
 }
@@ -1276,7 +1278,8 @@ html.reduced-motion .splash *::after {
 }
 .wardrobe-stage {
   /* Примірочна з великим Бобеком (210 px): висота під полотно образу й підпис примірки. */
-  height: clamp(276px, 80vw, 340px);
+  height: clamp(292px, 82vw, 358px);
+  touch-action: pan-y pinch-zoom;
   border-radius: 24px;
   border: 2px solid rgb(54 185 255 / 0.4);
   box-shadow: 0 16px 32px -18px rgb(0 0 0 / 0.9), 0 0 26px -12px rgb(54 185 255 / 0.55);
@@ -1365,7 +1368,8 @@ html.reduced-motion .splash *::after {
 /* Костюм без сцени картки: цілий Бобек, ноги внизу кадру (картинка квадратна, кадр 4 : 3). */
 .costume-card-art img.costume-card-cutout {
   object-fit: contain;
-  object-position: 50% 100%;
+  object-position: center;
+  padding: 3px;
 }
 /* Картка готового образу (2026-11-02): фон за рівнем — Osiedle спокійний, Starówka яскравіший, Wawel золотий. */
 .look-card-art {
@@ -3259,3 +3263,102 @@ html.theme-vt::view-transition-new(root) {
 
 /* Золота картка міста (2026-11-30, components/CityCard.tsx): статичний відблиск по діагоналі, без анімації. */
 .city-card-shine { background: linear-gradient(125deg, transparent 30%, rgb(255 255 255 / 0.28) 42%, transparent 54%); }
+
+/* Only the largest visible Bobek gets continuous motion (BeaverLook). */
+.bobek-aura {
+  position: absolute;
+  inset: -4%;
+  color: #ce92ff;
+  background: radial-gradient(ellipse, currentColor, transparent 68%);
+}
+[data-collection-tier="legendary"] .bobek-aura {
+  color: #ffcd52;
+  background: radial-gradient(ellipse, #fff4bd 12%, currentColor 32%, transparent 70%);
+}
+.bobek-aura::before,
+.bobek-aura::after {
+  content: "✦";
+  position: absolute;
+  top: 24%;
+  left: 12%;
+  font-size: 15px;
+  text-shadow: 0 0 5px white;
+}
+.bobek-aura::after { top: 60%; left: 90%; font-size: 11px; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-live .bobek-aura::before, .is-live .bobek-aura::after { animation: bobek-glint 2s infinite alternate; }
+  .is-live .bobek-aura::after { animation-delay: -1.5s; }
+  .is-live[data-collection-tier="legendary"] .bobek-aura { animation: bobek-glow 2.8s infinite alternate; }
+}
+@keyframes bobek-glint {
+  from { transform: translateY(6px) scale(.5); opacity: .3; }
+  to { transform: translateY(-8px) scale(1.2); opacity: 1; }
+}
+@keyframes bobek-glow {
+  from { transform: scale(.92); opacity: .7; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+/* The square sprite sits inside a taller layout box, with its feet at 96%. */
+.bobek-body {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  transform-origin: 50% 96%;
+}
+.bobek-rig {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wardrobe-actor {
+  position: absolute;
+  left: 50%;
+  bottom: 17%;
+  transform: translateX(-50%);
+  height: 69%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.wardrobe-actor .beaver-look {
+  width: 100% !important;
+  height: 100% !important;
+}
+.wardrobe-actor::before {
+  content: '';
+  position: absolute;
+  inset: auto 17% -1%;
+  height: 10%;
+  background: radial-gradient(closest-side, #061c37a6, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .is-live .bobek-body.unrigged {
+    animation: bobek-idle 4.8s ease-in-out infinite;
+  }
+  html:not(.reduced-motion) .boot-pulse i { animation: boot-pulse 1.15s ease-in-out infinite; }
+  .boot-pulse i:nth-child(2) { animation-delay: .12s !important; }
+  .boot-pulse i:nth-child(3) { animation-delay: .24s !important; }
+  html:not(.reduced-motion) .splash-card { animation: panel-arrive .32s ease-out backwards; }
+  html:not(.reduced-motion) [data-skeleton] {
+    animation: panel-arrive .24s ease-out backwards;
+  }
+  .costume-card-art img.costume-card-cutout { transition: transform .24s cubic-bezier(.2,.8,.25,1); }
+  .costume-card:is(:active, .is-selected) img.costume-card-cutout { transform: translateY(-2px) scale(1.02); }
+}
+html.reduced-motion .skeleton { animation: none; }
+@keyframes bobek-idle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-1.25deg) scale(1.008); }
+  53% { transform: rotate(.2deg); }
+  77% { transform: rotate(1deg) scale(1.01); }
+}
+@keyframes boot-pulse {
+  0%, 60%, 100% { transform: translateY(0); opacity: .48; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes panel-arrive {
+  from { opacity: 0; transform: translateY(9px); }
+}

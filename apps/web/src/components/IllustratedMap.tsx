@@ -116,6 +116,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     c.y = h <= bottom ? (bottom - h) / 2 : Math.min(0, Math.max(bottom - h, c.y));
   }, [minScale]);
 
+  const lastScale = useRef(0);
   const lastZoom = useRef('');
   const draw = useCallback(() => {
     clamp();
@@ -123,7 +124,10 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     if (!st) return;
     const c = cam.current;
     st.style.transform = `translate3d(${c.x}px, ${c.y}px, 0) scale(${c.s})`;
-    st.style.setProperty('--inv', String(1 / c.s));
+    if (lastScale.current !== c.s) {
+      st.style.setProperty('--inv', String(1 / c.s));
+      lastScale.current = c.s;
+    }
     const z = { atMin: c.s <= minScale() + 0.001, atMax: c.s >= MAX_SCALE - 0.001 };
     const key = `${z.atMin}${z.atMax}`;
     if (key !== lastZoom.current) {
@@ -187,8 +191,8 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   }, [focus]);
 
   useImperativeHandle(ref, () => ({
-    focus,
-    reveal,
+    focus: (key, options) => { touched.current = true; focus(key, options); },
+    reveal: key => { touched.current = true; reveal(key); },
     zoomBy: (f: number) => {
       const [cx, cy] = windowCenter();
       zoomAt(cam.current.s * f, cx, cy, true);

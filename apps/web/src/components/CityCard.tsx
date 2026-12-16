@@ -36,7 +36,7 @@ export const CityCard = memo(function CityCard({ slug, namePl, stop, tier, lesso
       data-card-tier={tier}
       style={{ border: `${mini ? 2 : 3}px solid ${tier ? mid : 'var(--border)'}`, background: tier ? `linear-gradient(180deg, ${hi}26, ${mid}14)` : 'var(--bg-elev)', boxShadow: tier === 3 ? '0 0 14px -2px rgba(255,200,87,0.55)' : undefined }}
     >
-      <span className="relative block" style={tier ? undefined : { filter: 'grayscale(1)', opacity: 0.45 }}>
+      <span className="relative block" style={tier ? undefined : { filter: 'saturate(.57)', opacity: .73 }}>
         <CityBanner slug={slug} color={mid} height={imgH} shade={false} sizes={big ? '90vw' : mini ? '25vw' : '45vw'} />
         {tier === 3 && <span className="city-card-shine pointer-events-none absolute inset-0" aria-hidden />}
       </span>

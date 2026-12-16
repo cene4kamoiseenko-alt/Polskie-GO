@@ -26,7 +26,7 @@ export function Card({ children, className, onClick }: { children: ReactNode; cl
         tabIndex={0}
         whileTap={{ scale: 0.98 }}
         onClick={() => { haptic.tap(); onClick(); }}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(); } }}
         className={cx('card block w-full cursor-pointer text-left', className)}
       >
         {children}
@@ -39,10 +39,8 @@ export function Card({ children, className, onClick }: { children: ReactNode; cl
 export function Progress({ value, max = 100, color = 'var(--color-brand)', height = 12, className }: { value: number; max?: number; color?: string; height?: number; className?: string }) {
   const pct = Math.max(0, Math.min(100, max ? (value / max) * 100 : 0));
   return (
-    <div className={cx('w-full overflow-hidden rounded-full', className)} style={{ height, background: 'var(--track)', boxShadow: 'inset 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 1px var(--border)' }} role="progressbar" aria-valuenow={value} aria-valuemax={max}>
-      <motion.div className="relative h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }}>
-        <div className="absolute inset-x-2 top-[3px] h-[3px] rounded-full bg-white/40" />
-      </motion.div>
+    <div className={cx('meter w-full overflow-hidden rounded-full', className)} style={{ height }} role="progressbar" aria-valuenow={Math.min(Math.max(value, 0), Math.max(max, 1))} aria-valuemax={Math.max(max, 1)}>
+      <motion.div className="relative h-full origin-left rounded-full" style={{ background: color }} initial={false} animate={{ scaleX: pct / 100 }} transition={{ duration: .28 }} />
     </div>
   );
 }
@@ -118,7 +116,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: { title: string
   const back = useCallback(() => (onBack ? onBack() : goBack()), [goBack, onBack]);
   useBackButton(back);
   return (
-    <div className="flex items-center gap-3 px-4 pb-2 pt-3">
+    <div className="screen-heading flex items-center gap-3 px-4 pb-2 pt-3">
       {!tg && (
         <button onClick={back} className="grid h-10 w-10 place-items-center rounded-full bg-elev text-xl font-black shadow" aria-label="back">
           ←
@@ -429,14 +427,13 @@ export function BottomNav({ badge }: { badge?: Partial<Record<string, number>> }
               key={tab.id}
               to={to}
               data-tab={tab.id}
+              data-selected={active}
               onClick={() => haptic.select()}
               className={cx('nav-tab relative flex min-w-[62px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl transition-colors active:scale-95', active ? 'text-pl-red' : 'muted')}
               aria-current={active ? 'page' : undefined}
             >
-              {/* Активний пункт видно не лише за кольором: смужка-індикатор, плашка, товщий контур і жирний підпис. */}
-              {active && <motion.span layoutId="nav-bar" className="nav-indicator" transition={{ type: 'spring', stiffness: 500, damping: 36 }} aria-hidden />}
+              {active && <span className="nav-indicator" aria-hidden />}
               <span className="relative grid h-10 w-12 place-items-center">
-                {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-2xl bg-[color-mix(in_srgb,var(--color-pl-red)_14%,transparent)]" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
                 {/* Значки владельца (растр), как во всей игре; неактивные приглушены, активный — в цвете, приподнят и «подпрыгивает» при выборе. */}
                 <motion.span
                   key={active ? 'on' : 'off'}

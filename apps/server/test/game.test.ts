@@ -148,10 +148,10 @@ describe('Магазин і гардероб', () => {
     const { call, user } = await login();
     const shop = await call('GET', '/api/shop');
     // Купити за Złotki можна лише річ із живописним зображенням (ADR-005 §12): цілісний костюм.
-    const winter = shop.body.items.find((i: { slug: string }) => i.slug === 'costume-winter');
+    const winter = shop.body.items.find((i: { slug: string }) => i.slug === 'costume-pianist');
     expect((await call('POST', '/api/shop/buy', { itemId: winter.id })).body.error).toBe('insufficient_funds');
 
-    // Зимовий образ — готовий образ рівня Starówka (ціна з магазину: 2026-11-16 скіни +50 %).
+    // Піаніст — готовий образ рівня Starówka (ціна з магазину: 2026-11-16 скіни +50 %).
     await setBalance(user.id, winter.price + 10);
     const buys = await Promise.all([call('POST', '/api/shop/buy', { itemId: winter.id }), call('POST', '/api/shop/buy', { itemId: winter.id })]);
     expect(buys.filter((b) => b.status === 200)).toHaveLength(1);
@@ -159,9 +159,9 @@ describe('Магазин і гардероб', () => {
     expect(await balance(user.id)).toBe(10);
 
     const eq = await call('POST', '/api/inventory/equip', { itemId: winter.id, equipped: true });
-    expect(eq.body.wear.COSTUME).toBe('costume-winter');
+    expect(eq.body.wear.COSTUME).toBe('costume-pianist');
     const me = await call('GET', '/api/me');
-    expect(me.body.outfit.wear.COSTUME).toBe('costume-winter');
+    expect(me.body.outfit.wear.COSTUME).toBe('costume-pianist');
   });
 
   it('предмети-нагороди та Premium-предмети не продаються звичайним користувачам', async () => {

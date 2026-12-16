@@ -3,6 +3,7 @@ export * from './types';
 export * from './spec';
 export * from './variants';
 export * from './manifest';
+export * from './collection';
 export * from './rules';
 export * from './resolve';
 export * from './policy';

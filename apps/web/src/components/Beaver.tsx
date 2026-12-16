@@ -9,14 +9,15 @@
  * ні вектором, ні «схожою» картинкою. Векторного тіла Бобека немає.
  *
  * Зовнішній блок — size × size·260/220 (як раніше, без зсуву розкладки), квадратне полотно притиснуте до низу.
- * Анімації — лише на обгортці: дихання (translateY) і коротка зміна пози. Безкінечне дихання — лише в Бобека,
+ * Шия та лікоть прив’язані до поточного образу. Безкінечне дихання — лише в Бобека,
  * якого видно (IntersectionObserver), розміром від 96 px, без «Менше анімацій» / prefers-reduced-motion і не більше
  * одного на екрані (найбільшого).
  */
 import { memo, useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
-import { LOOK_CANVAS, layerDataAttributes, lookDataAttributes, type LookMood, type LookRenderLayer, type LookView, type ResolvedLook } from '@polski-go/shared';
+import { collectionTier, LOOK_CANVAS, layerDataAttributes, lookDataAttributes, type LookMood, type LookRenderLayer, type LookView, type ResolvedLook } from '@polski-go/shared';
 import { motion, useInView, useReducedMotion } from '../lib/motion';
 import { lookAssetUrl, lookDeliveryWidth } from '../lib/assets';
+import { mountBobek, rigFor } from '../lib/bobek/motion';
 import { useLook } from '../lib/look';
 
 /**
@@ -72,8 +73,24 @@ const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 type AssetResolver = (key: string, width: number) => string | null;
 
 /** Один шар: `canvas` — позиція й розмір у відсотках полотна 1024; `contain` — на все полотно. */
-function LayerImg({ layer, width, resolve, lazy }: { layer: LookRenderLayer; width: number; resolve: AssetResolver; lazy?: boolean }) {
+function LayerImg({ layer, width, resolve, lazy, live, gesture }: { live?: boolean; gesture?: number; layer: LookRenderLayer; width: number; resolve: AssetResolver; lazy?: boolean }) {
   const src = resolve(layer.asset, width);
+  const image = useRef<HTMLImageElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const player = useRef<ReturnType<typeof mountBobek>>();
+  const rig = live ? rigFor(layer.asset) : null;
+  useEffect(() => {
+    if (!rig || !image.current || !canvas.current) return;
+    const instance = mountBobek(canvas.current, image.current, rig);
+    player.current = instance;
+    return () => {
+      instance.dispose();
+      player.current = undefined;
+    };
+  }, [src, rig]);
+  useEffect(() => {
+    if (gesture) player.current?.wave();
+  }, [gesture]);
   useEffect(() => {
     if (!src && import.meta.env.DEV) console.warn(`[Beaver] немає файлу для шару «${layer.id}» (${layer.asset})`);
   }, [src, layer.id, layer.asset]);
@@ -95,7 +112,10 @@ function LayerImg({ layer, width, resolve, lazy }: { layer: LookRenderLayer; wid
     style.transformOrigin = `${pct(layer.motionOrigin.x - layer.rect.x, layer.rect.w)} ${pct(layer.motionOrigin.y - layer.rect.y, layer.rect.h)}`;
   }
   const className = layer.motion ? `look-motion-${layer.motion}` : undefined;
-  return <img {...layerDataAttributes(layer)} className={className} src={src} alt="" loading={lazy ? 'lazy' : undefined} decoding="async" draggable={false} style={style} />;
+  return <>
+    <img ref={image} {...layerDataAttributes(layer)} className={className} src={src} alt="" loading={lazy ? 'lazy' : undefined} decoding="async" draggable={false} style={style} />
+    {rig && <canvas ref={canvas} className="bobek-rig" width={Math.min(512, width)} height={Math.min(512, width)} data-rig={layer.asset} />}
+  </>;
 }
 
 type ViewProps = {
@@ -105,6 +125,7 @@ type ViewProps = {
   animate?: boolean;
   /** Картинки вантажити ліниво (довгі списки, напр. образи гардероба). */
   lazy?: boolean;
+  gesture?: number;
 };
 
 /** Малює ResolvedLook. Корінь має атрибути data-look-*, кожен шар — data-look-layer/slot/owner. */
@@ -114,40 +135,44 @@ export const BeaverLook = memo(function BeaverLook({
   className,
   animate = true,
   lazy,
+  gesture,
   resolveAsset = lookAssetUrl,
 }: ViewProps & { look: ResolvedLook; /** URL ассета шару; за замовчуванням — src/assets (прототип передає свій). */ resolveAsset?: AssetResolver }) {
   const reduce = useReducedMotion();
   const anim = animate && !reduce;
   const root = useRef<HTMLDivElement>(null);
-  const inView = useInView(root, { margin: '80px' });
+  const inView = useInView(root, { margin: '0px' });
   const loops = useLoopSlot(anim && inView && size >= LOOP_MIN_SIZE, size);
   const width = lookDeliveryWidth(size);
+  const owner = look.layers[0]?.owner ?? '';
+  const tier = collectionTier(owner);
+  const asset = look.layers[0]?.asset;
+  const liveRig = loops && look.layers.length === 1 && !!rigFor(asset);
+  const glow = tier === 'legendary' || tier === 'epic';
   return (
     <div
       ref={root}
+      data-collection-tier={tier}
       {...lookDataAttributes(look)}
       className={['beaver-look', loops ? 'is-live' : '', className ?? ''].filter(Boolean).join(' ')}
       style={{ position: 'relative', display: 'inline-block', width: size, height: size * BEAVER_BOX_RATIO, lineHeight: 0, flexShrink: 0, pointerEvents: 'none' }}
       aria-hidden="true"
     >
-      <motion.div
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: size }}
-        animate={loops ? { y: [0, -4, 0] } : { y: 0 }}
-        transition={loops ? { repeat: Infinity, duration: 2.6, ease: 'easeInOut' } : { duration: 0.2 }}
-      >
+      <div className={liveRig ? "bobek-body" : "bobek-body unrigged"}>
         {/* Зміна пози чи образу — коротке «перевтілення» (opacity + scale), без зміни розміру блока. */}
         <motion.div
           key={look.key}
           style={{ position: 'absolute', inset: 0 }}
-          initial={anim ? { opacity: 0.35, scale: 0.94 } : false}
+          initial={anim ? { opacity: 0.35, scale: tier === 'legendary' ? 0.75 : 0.94 } : false}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
         >
+          {glow && size >= 96 && <span className="bobek-aura" />}
           {look.layers.map((l) => (
-            <LayerImg key={l.id} layer={l} width={width} resolve={resolveAsset} lazy={lazy} />
+            <LayerImg key={l.id} layer={l} width={width} resolve={resolveAsset} lazy={lazy} live={liveRig} gesture={gesture} />
           ))}
         </motion.div>
-      </motion.div>
+      </div>
     </div>
   );
 });

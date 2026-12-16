@@ -19,7 +19,7 @@ function blocked(target: EventTarget | null, zone: HTMLElement): boolean {
   return false;
 }
 
-type Handlers = { onLeft?: () => void; onRight?: () => void };
+type Handlers = { onLeft?: () => void; onRight?: () => void; onDrag?: (dx: number) => void; onRelease?: () => void };
 
 /**
  * Горизонтальний свайп по зоні. Напрям фіксується після 10 px руху: якщо палець іде вертикально, це прокрутка, і свайп
@@ -34,24 +34,32 @@ export function useSwipe(handlers: Handlers, min = 56) {
     if (!el) return;
     el.setAttribute('data-swipe-zone', '');
     let g: { x: number; y: number; t: number; axis: 'x' | 'y' | null } | null = null;
-    const start = (e: TouchEvent) => {
+    const cancel = () => {
+      if (g?.axis === 'x') latest.current.onRelease?.();
       g = null;
+    };
+    const start = (e: TouchEvent) => {
+      cancel();
       if (e.touches.length !== 1) return;
       const p = e.touches[0];
       if (p.clientX <= EDGE_ZONE || blocked(e.target, el)) return;
       g = { x: p.clientX, y: p.clientY, t: e.timeStamp, axis: null };
     };
     const move = (e: TouchEvent) => {
-      if (!g || g.axis) return;
+      if (!g || g.axis === 'y') return;
+      if (e.touches.length !== 1) return cancel();
       const p = e.touches[0];
       const dx = p.clientX - g.x;
       const dy = p.clientY - g.y;
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      g.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+      if (!g.axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        g.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+      }
+      if (g.axis === 'x') latest.current.onDrag?.(dx);
     };
     const end = (e: TouchEvent) => {
       const s = g;
-      g = null;
+      cancel();
       if (!s || s.axis !== 'x') return;
       const p = e.changedTouches[0];
       const dx = p.clientX - s.x;
@@ -60,9 +68,6 @@ export function useSwipe(handlers: Handlers, min = 56) {
       const quick = Math.abs(dx) >= 32 && e.timeStamp - s.t < 250;
       if (Math.abs(dx) < min && !quick) return;
       (dx < 0 ? latest.current.onLeft : latest.current.onRight)?.();
-    };
-    const cancel = () => {
-      g = null;
     };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: true });

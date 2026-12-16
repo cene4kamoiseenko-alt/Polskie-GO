@@ -2,6 +2,7 @@
  * resolveLook / tryOn (ADR-005): єдине джерело того, як виглядає Бобек.
  * Екрани не підміняють одяг за назвою: вони отримують ResolvedLook і малюють `layers`.
  */
+import { collectionTier } from './collection';
 import { LOOK_MANIFEST } from './manifest';
 import { itemsConflict, effectiveSlots, equip, equipmentFromWear, findLookItem, lookPrecedence, sortedUniqueIds, toEquipmentList, toLookItemId } from './rules';
 import { lookZ } from './spec';
@@ -188,10 +189,11 @@ export function resolveLook(inventory: LookInventory, equipment: LookEquipment |
   if (mode === 'legacy-costume' && costume?.legacy) {
     const art = costume.legacy;
     baseRef = `legacy:${costume.id}`;
-    pose = 'costume';
-    poseFallback = mood !== 'happy';
+    const celebrate = collectionTier(costume.id) && ['cheer', 'celebrate', 'gift'].includes(mood);
+    pose = celebrate ? 'open' : 'costume';
+    poseFallback = !celebrate && mood !== 'happy';
     cover = costume.id;
-    layers.push({ id: `legacy:${costume.id}`, asset: art.asset, owner: costume.id, slot: 'base', z: 0, fit: 'contain', rect: null });
+    layers.push({ id: `legacy:${costume.id}`, asset: celebrate ? `${art.asset}_open` : art.asset, owner: costume.id, slot: 'base', z: 0, fit: 'contain', rect: null });
     for (const s of effectiveSlots(costume)) shown[s] = costume.id;
     for (const [s, id] of Object.entries(art.shows) as [LookWearSlot, string][]) if (!shown[s]) shown[s] = id;
   } else if (mode === 'variant' && variant && m.variants) {

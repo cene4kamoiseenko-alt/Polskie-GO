@@ -50,3 +50,6 @@ export function useTryOn(candidate: string | null | undefined, mood: string = 'h
   const wear = useWear();
   return useMemo(() => (candidate ? tryOn(wear, candidate, { mood, view }) : null), [wear, candidate, mood, view]);
 }
+
+/** Образ на картці й у примірці: готова картинка набору речей (resolveLook сам обирає її з LOOK_VARIANTS). */
+export const outfitLook = (i: ShopItem, mood: 'happy' | 'cheer' | 'wave' = 'happy', preview = false) => resolveLook(null, i.outfit?.wear ?? {}, { mood, preview });

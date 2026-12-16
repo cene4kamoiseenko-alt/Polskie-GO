@@ -1,9 +1,9 @@
 /**
  * Бобек на банере главной — живой: по тапу подпрыгивает (подготовка → прыжок → приземление со сжатием),
- * на мгновение меняет позу и говорит короткую польскую фразу с переводом. Если фраза есть в библиотеке
+ * машет лапой и говорит короткую польскую фразу с переводом. Если фраза есть в библиотеке
  * озвучки, в облачке появляется кнопка «Послушать». Пять тапов подряд — «Łaskocze!» и праздничная поза.
  *
- * Рисунок Бобека — тот же растровый образ игрока (Beaver), анимируется только обёртка (transform),
+ * Рисунок Бобека — тот же растровый образ игрока (Beaver), для образов без суставов анимируется обёртка,
  * поэтому скины и позы владельца не подменяются. «Меньше анимаций» / prefers-reduced-motion — без прыжка.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,9 @@ import { BOBEK_SAYS } from '@polski-go/shared';
 import { useT, type TKey } from '../i18n';
 import { haptic } from '../lib/telegram';
 import { audioIdOf, speak } from '../lib/audio';
-import { Beaver, type BeaverMood } from './Beaver';
+import { useLook } from '../lib/look';
+import { rigFor } from '../lib/bobek/motion';
+import { BeaverLook, type BeaverMood } from './Beaver';
 import { Icon } from './Icon';
 
 // Польские фразы — из shared (BOBEK_SAYS): тот же список попадает в каталог озвучки сервера, и у каждой фразы есть запись.
@@ -37,6 +39,8 @@ export function HeroBeaver({ size, mood = 'happy' }: { size: number; mood?: Beav
   const body = useAnimationControls();
   const [say, setSay] = useState<{ pl: string; key: TKey; n: number } | null>(null);
   const [pose, setPose] = useState<BeaverMood>(mood);
+  const look = useLook(pose);
+  const rigged = look.layers.length === 1 && !!rigFor(look.layers[0].asset);
   const [audio, setAudio] = useState(false);
   const order = useRef(Math.floor(Math.random() * PHRASES.length));
   const taps = useRef<{ n: number; at: number }>({ n: 0, at: 0 });
@@ -62,14 +66,14 @@ export function HeroBeaver({ size, mood = 'happy' }: { size: number; mood?: Beav
     const p = tickle ? TICKLE : PHRASES[order.current++ % PHRASES.length];
     if (tickle) haptic.success();
     else haptic.tap();
-    setPose(p.mood);
+    if (!rigged) setPose(p.mood);
     setSay((s) => ({ pl: p.pl, key: p.key, n: (s?.n ?? 0) + 1 }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setSay(null);
       setPose(mood);
     }, BUBBLE_MS);
-    if (!reduce) {
+    if (!reduce && !rigged) {
       // Подготовка (присел) → прыжок (вытянулся) → приземление (сплющился) → покой. Точка опоры — у лап.
       void body.start({
         y: tickle ? [0, 2, -14, 0, -8, 0] : [0, 3, -20, 0, 0],
@@ -112,7 +116,7 @@ export function HeroBeaver({ size, mood = 'happy' }: { size: number; mood?: Beav
       <button type="button" className="hero-beaver-hit" onClick={tap} aria-label={t('bobek_tap_aria')}>
         <span className="hero-beaver-shadow" aria-hidden />
         <motion.span className="block" style={{ transformOrigin: '50% 100%' }} animate={body}>
-          <Beaver mood={pose} size={size} />
+          <BeaverLook look={look} size={size} gesture={say?.n} />
         </motion.span>
       </button>
     </div>

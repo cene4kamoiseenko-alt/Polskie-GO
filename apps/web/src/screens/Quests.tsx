@@ -138,7 +138,7 @@ export default function QuestsScreen() {
       <TopStats compact />
 
       {/* Герой-сцена: кадр владельца (Бобек-бариста на площади в Кракове), без файла — прежняя SVG-сцена */}
-      <div className="relative mx-4 h-40 overflow-hidden rounded-[28px] shadow-[var(--shadow-card)]" style={{ background: `linear-gradient(180deg, #8ED3F7 0%, #DDF2FF 60%, ${active.color}66 100%)` }}>
+      <div className="quest-hero relative mx-4 h-40 overflow-hidden rounded-[28px] shadow-[var(--shadow-card)]" style={{ background: `linear-gradient(180deg, #8ED3F7 0%, #DDF2FF 60%, ${active.color}66 100%)` }}>
         {hero ? (
           <>
             <img src={hero.src} srcSet={hero.srcSet} sizes="(min-width: 576px) 540px, 92vw" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 40%' }} decoding="async" draggable={false} data-quest-art="hero" />
@@ -147,12 +147,13 @@ export default function QuestsScreen() {
         ) : (
           <Skyline className="absolute inset-x-0 bottom-0 w-full opacity-70" height={110} sky={false} />
         )}
-        <div className="absolute left-4 top-4 max-w-[64%]">
+        <div className="quest-summary">
           <h1 className="text-3xl font-black text-ink drop-shadow-[0_2px_0_rgba(255,255,255,0.8)]">{t('quests_title')}</h1>
-          <div className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white/90 py-1 pl-1.5 pr-2.5 text-xs font-black text-ink">
+          <div className="mt-1 inline-flex items-center gap-1 text-xs font-extrabold text-ink">
             <GameIcon name="timer" size={18} /> {t('quests_resets', { t: countdown ? t('time_hm', countdown) : '' })}
           </div>
-          <div className="mt-1.5 inline-block rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-black text-ink">{t('quests_done_of', { n: finished, total: list.length })}</div>
+          <div className="mb-1.5 mt-2 text-xs font-black text-ink">{t('quests_done_of', { n: finished, total: list.length })}</div>
+          <Progress value={finished} max={list.length} color="#2555b4" height={7} />
         </div>
         {!hero && (
           <div className="absolute -bottom-2 right-1">
@@ -162,7 +163,7 @@ export default function QuestsScreen() {
       </div>
 
       {/* Вкладки */}
-      <div className="grid grid-cols-3 gap-2 px-4" role="tablist">
+      <div className="quest-tabs mx-4 grid grid-cols-3 gap-1" role="tablist">
         {tabs.map((x) => {
           const badge = claimable(lists[x.key]);
           const on = tab === x.key;
@@ -174,7 +175,6 @@ export default function QuestsScreen() {
               whileTap={{ scale: 0.95 }}
               onClick={() => { haptic.select(); setTab(x.key); }}
               className="relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 text-[12.5px] font-black"
-              style={on ? { background: x.color, color: inkOn(x.color), boxShadow: `0 4px 0 color-mix(in srgb, ${x.color} 70%, black)` } : { background: 'var(--bg-elev)', boxShadow: 'var(--shadow-card)' }}
             >
               {/* Значки владельца (плитка с рисунком, 2026-11-02): неактивная вкладка — тот же значок приглушён. */}
               <GameIcon name={x.icon} size={30} className={on ? undefined : 'opacity-65 saturate-50'} />

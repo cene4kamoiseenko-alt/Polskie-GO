@@ -49,6 +49,7 @@ export default function MapScreen() {
   const [sheet, setSheet] = useState(false);
   const [travel, setTravel] = useState<{ from: string; to: string } | null>(null);
   const [hud, hudH] = useHeight<HTMLDivElement>();
+  const routeBar = useRef<HTMLDivElement>(null);
   const [card, cardH] = useHeight<HTMLDivElement>();
 
   // Анімація подорожі після складеного іспиту міста: /map?travel=<fromId>,<toId>
@@ -77,6 +78,12 @@ export default function MapScreen() {
   };
   // Стабільний обробник: Sheet перевішує системну BackButton лише при зміні функції.
   const closeSheet = useCallback(() => setSheet(false), []);
+
+  useEffect(() => {
+    const bar = routeBar.current;
+    const active = bar?.querySelector<HTMLButtonElement>('[aria-pressed=true]');
+    if (bar && active) bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+  }, [spot, journey.data?.currentCityId]);
 
   if (journey.isLoading) return <ScreenSkeleton />;
   if (journey.error) return <ErrorState error={journey.error} onRetry={() => journey.refetch()} />;
@@ -156,7 +163,18 @@ export default function MapScreen() {
       )}
 
       {/* Компактная карточка выбранного города (не на полэкрана): название, реальный прогресс, переход в урок */}
-      <div ref={card} className="absolute inset-x-3 bottom-3 z-[3]">
+      <div ref={card} className="map-tray absolute inset-x-3 bottom-3 z-[3]">
+        <div ref={routeBar} className="map-route no-scrollbar" aria-label={t('map_journey')} role="group">
+          {sorted.map((stop, index) => {
+            const id = keyForCity(stop.slug);
+            if (!id) return null;
+            return <button type="button" key={id} lang="pl" aria-pressed={key === id}
+              onClick={() => { haptic.select(); setSpot(id); map.current?.focus(id); }}>
+              <span>{stop.completed ? <Icon name="check" size={13} /> : !stop.unlocked ? <Icon name="lock" size={12} /> : index + 1}</span>
+              {stop.namePl}
+            </button>;
+          })}
+        </div>
         {sel && (
           <div className="map-card flex items-center gap-3 p-2.5" data-map-card={key ?? ''} data-state={city ? (city.id === j.currentCityId ? 'current' : city.completed ? 'done' : city.unlocked ? 'open' : 'locked') : 'none'}>
             {city ? (

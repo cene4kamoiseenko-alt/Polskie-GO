@@ -61,12 +61,12 @@ export default function GrammarScreen() {
 
   return (
     <div className="space-y-4 pb-8">
-      <ScreenHeader title={t('grammar_title')} subtitle={t('grammar_subtitle', { n: topics.length, m: mastered })} right={<GameIcon name="grammar" size={40} />} />
-      <div className="mx-4 flex items-center gap-3 rounded-3xl bg-elev p-3 shadow-[var(--shadow-card)]">
-        <Beaver mood="learn" size={70} animate={false} />
+      <ScreenHeader title={t('grammar_title')} right={<GameIcon name="grammar" size={40} />} />
+      <div className="grammar-summary mx-4 flex items-center gap-3 rounded-3xl p-4">
+        <Beaver mood="learn" size={84} animate={false} />
         <div className="flex-1">
-          <Progress value={mastered} max={topics.length} color="var(--color-xp)" />
-          <div className="muted mt-1 text-xs font-bold">{t('grammar_subtitle', { n: topics.length, m: mastered })}</div>
+          <Progress value={mastered} max={topics.length} height={9} color="#ffc953" />
+          <div className="mt-2 text-sm font-black text-white">{t('grammar_subtitle', { n: topics.length, m: mastered })}</div>
         </div>
       </div>
       <div className="space-y-3 px-4">
@@ -75,10 +75,10 @@ export default function GrammarScreen() {
             key={topic.slug}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.03 }}
+            transition={{ delay: Math.min(i, 4) * .024, duration: .18 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => { haptic.tap(); setOpen(topic); }}
-            className="card relative flex w-full items-center gap-3 p-3 text-left"
+            className="topic-row card relative flex w-full items-center gap-3 p-3 text-left"
           >
             <TopicArt topic={topic} />
             <div className="min-w-0 flex-1">
@@ -91,7 +91,6 @@ export default function GrammarScreen() {
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="rounded-lg px-2 py-0.5 text-[11px] font-black" style={{ background: topic.color, color: inkOn(topic.color) }}>{topic.cefr}</span>
-              {topic.state === 'new' && <span className="rounded-lg bg-pl-red px-2 py-0.5 text-[10px] font-black text-white">NEW</span>}
               {topic.state === 'mastered' && <GameIcon name="check" size={22} />}
             </div>
           </motion.button>

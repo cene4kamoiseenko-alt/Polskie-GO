@@ -9,6 +9,7 @@ import { installErrorReporting } from './lib/errorReport';
 import { isStandalone } from './lib/platform';
 import { preloadLastCity } from './lib/lastCity';
 import './index.css';
+import './journey.css';
 
 installErrorReporting();
 initTelegram();

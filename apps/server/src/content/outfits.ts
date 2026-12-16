@@ -10,7 +10,7 @@
  * Цены — моё решение по словам владельца; доход активного игрока — примерно 80–100 Złotki в день (уроки, задания дня, миссии), то есть Osiedle — 2–3 дня,
  * Starówka — около недели, Wawel — 1,5–2 недели. Менять — здесь (и для уже выложенного на прод — охраняемым UPDATE в seed).
  */
-import { LOOK_VARIANTS } from '@polski-go/shared';
+import { BOBEK_COLLECTION, LOOK_VARIANTS } from '@polski-go/shared';
 
 export type OutfitTier = 'rare' | 'epic' | 'legendary';
 
@@ -93,7 +93,7 @@ export const STARTER_OUTFIT = 'outfit-hoodie-pack';
  * (готовые образы и костюмы вместе), цены — здесь. Активный игрок зарабатывает ~900–1000 zł в неделю: Osiedle ≈ неделя, Starówka ≈ 2–2,5,
  * Wawel ≈ 4–5 недель. Всё остальное, что раньше продавалось, — в архиве (`RETIRED_LOOKS`): у купивших остаётся и надевается.
  */
-export const SHOP_PRICES: ReadonlyMap<string, number> = new Map([
+export const PREVIOUS_SHOP_PRICES: ReadonlyMap<string, number> = new Map([
   // Osiedle
   ['outfit-hoodie-cap', 900], ['outfit-hoodie-glasses', 900], ['outfit-hoodie-scarf', 900], ['outfit-hoodie-cap-pack', 1000], ['outfit-denim', 1100], ['outfit-rain', 1100],
   // Starówka
@@ -102,8 +102,13 @@ export const SHOP_PRICES: ReadonlyMap<string, number> = new Map([
   ['outfit-rain-beanie-glasses-pack', 4000], ['outfit-hoodie-cap-glasses-scarf-pack', 4200], ['costume-street', 4500], ['costume-puffer', 4500], ['costume-duffle', 4800], ['costume-dragon', 5000],
 ]);
 
-/** Уровень образа магазина 6 × 3 — по порядку `SHOP_PRICES`: первые 6 — Osiedle, следующие 6 — Starówka, последние 6 — Wawel. */
-export const SHOP_TIERS: ReadonlyMap<string, OutfitTier> = new Map([...SHOP_PRICES.keys()].map((slug, i): [string, OutfitTier] => [slug, i < 6 ? 'rare' : i < 12 ? 'epic' : 'legendary']));
+// Preserve the collection score of the original 6 + 6 + 6 shop after retirement.
+export const PREVIOUS_SHOP_TIERS: ReadonlyMap<string, OutfitTier> = new Map(
+  [...PREVIOUS_SHOP_PRICES.keys()].map((slug, i) => [slug, i < 6 ? 'rare' : i < 12 ? 'epic' : 'legendary']),
+);
+
+export const SHOP_PRICES: ReadonlyMap<string, number> = new Map(BOBEK_COLLECTION.map((s) => [s.slug, s.price]));
+export const SHOP_TIERS: ReadonlyMap<string, OutfitTier> = new Map(BOBEK_COLLECTION.map((s) => [s.slug, s.tier]));
 
 /** Шесть костюмов-наград (2026-11-30): сирена, гном, обважанек, бариста, повар, пилот. */
 export const REWARD_LOOKS: readonly string[] = ['costume-syrenka', 'costume-krasnal', 'obwarzanek', 'costume-barista', 'costume-chef', 'costume-conductor'];
@@ -112,7 +117,7 @@ export const OUTFITS: readonly Outfit[] = [
   { slug: STARTER_OUTFIT, variant: 'hoodie-pack', name: 'Podróżnik', tier: 'common', price: 0, items: variantItems('hoodie-pack'), hoodie: true, starter: true },
   ...ROWS.map(([variant, name, tier, price]): Outfit => {
     const slug = `outfit-${variant}`;
-    return { slug, variant, name, tier, price: SHOP_PRICES.get(slug) ?? raiseSkinPrice(price), items: variantItems(variant), hoodie: variant.startsWith('hoodie') };
+    return { slug, variant, name, tier, price: PREVIOUS_SHOP_PRICES.get(slug) ?? raiseSkinPrice(price), items: variantItems(variant), hoodie: variant.startsWith('hoodie') };
   }),
 ];
 
@@ -127,6 +132,7 @@ export const OUTFIT_COMPONENTS: ReadonlySet<string> = new Set(OUTFITS.flatMap((o
  * В магазине их нет; кто уже купил — видит и надевает как раньше. Покупка — 409 `retired`.
  */
 export const RETIRED_LOOKS: ReadonlySet<string> = new Set([
+  ...[...PREVIOUS_SHOP_PRICES.keys()].filter((slug) => !SHOP_PRICES.has(slug)),
   'costume-street-red', 'costume-puffer-stripes', 'costume-sherpa',
   // Архив магазина 6 × 3 (2026-11-30): готовые образы не из `SHOP_PRICES`.
   ...ROWS.map(([variant]) => `outfit-${variant}`).filter((slug) => !SHOP_PRICES.has(slug)),

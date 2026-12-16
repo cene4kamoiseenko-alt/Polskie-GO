@@ -1,3 +1,4 @@
+import { BOBEK_COLLECTION } from '../src/look';
 import { describe, expect, it } from 'vitest';
 import {
   LOOK_BASE_VERSION,
@@ -47,9 +48,10 @@ describe('образ: маніфест поточного стану', () => {
     expect(LOOK_MANIFEST.legacyBase.includes).toEqual({ top: 'hoodie-red', backpack: 'backpack-travel' });
     const legacyCostumes = LOOK_MANIFEST.items.filter((i) => i.legacy).map((i) => i.id).sort();
     expect(legacyCostumes).toEqual([
+      ...BOBEK_COLLECTION.map((s) => s.slug).filter((slug) => slug !== 'costume-dragon'),
       'costume-artist', 'costume-barista', 'costume-chef', 'costume-conductor', 'costume-dragon', 'costume-duffle', 'costume-krasnal', 'costume-puffer', 'costume-puffer-stripes', 'costume-sherpa',
       'costume-street', 'costume-street-red', 'costume-syrenka', 'costume-winter', 'hat-krasnal', 'obwarzanek', 'vest-krakowiak',
-    ]);
+    ].sort());
     for (const id of ['costume-syrenka', 'hat-krasnal', 'vest-krakowiak', 'obwarzanek']) expect(by(id)).toMatchObject({ status: 'legacy-whole-look', catalogSlot: 'COSTUME' });
     for (const id of ['cap-green', 'glasses-sun', 'scarf-ua', 'sneakers-white']) expect(by(id).status, id).toBe('pending');
     for (const id of ['jacket-denim', 'jacket-rain']) expect(by(id).status, id).toBe('prerendered');
@@ -447,4 +449,12 @@ describe('образ: шаровий режим (синтетична база)'
     const look = resolveLook(null, [], { manifest: M });
     expect(Object.keys(look.slots).sort()).toEqual([...LOOK_WEAR_SLOTS].sort());
   });
+});
+
+it('все 18 костюмов меняют позу при праздновании', () => {
+  for (const { slug } of BOBEK_COLLECTION) {
+    const asset = 'costumes/' + slug.slice(8);
+    expect(resolveLook([slug], [slug], { mood: 'happy' }).layers[0].asset).toBe(asset);
+    expect(resolveLook([slug], [slug], { mood: 'celebrate' }).layers[0].asset).toBe(asset + '_open');
+  }
 });
