@@ -120,7 +120,7 @@ describe('запас канала', () => {
     expect(new Set(questions).size).toBe(questions.length);
   });
 
-  it('картинки постов (стиль 2026-12-16): файлы есть, подписи есть, сцена — у 5–10 постов, карточка «Міні-правило» — у своего одного', () => {
+  it('картинки постов (стиль 2026-12-16): файлы есть, подписи есть, сцена — у 2–6 постов, карточка «Міні-правило» — у своего одного', () => {
     for (const a of CHANNEL_ART) {
       expect(existsSync(resolve(POST_ART, `${a}.jpg`)), a).toBe(true);
       expect(CHANNEL_ART_LABELS[a], a).toBeTruthy();
@@ -134,8 +134,8 @@ describe('запас канала', () => {
         continue;
       }
       if (CHANNEL_ART_MANUAL.has(a)) continue;
-      expect(used.get(a) ?? 0, a).toBeGreaterThanOrEqual(5);
-      expect(used.get(a) ?? 0, a).toBeLessThanOrEqual(10);
+      expect(used.get(a) ?? 0, a).toBeGreaterThanOrEqual(2);
+      expect(used.get(a) ?? 0, a).toBeLessThanOrEqual(6);
     }
     expect(CHANNEL_ART_MANUAL.has('jarmark')).toBe(true);
     // Имена не совпадают со сценами бота: по ним старые правки (сцена бота) отличаются от новых.

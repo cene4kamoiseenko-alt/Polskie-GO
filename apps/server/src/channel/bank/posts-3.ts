@@ -24,7 +24,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до лікаря звертайтеся «Panie doktorze» чи «Pani doktor» — це звучить ввічливо й природно.',
   ]),
-  p('ch-p-rule-rozkaz', 'rule', 'segregacja', [
+  p('ch-p-rule-rozkaz', 'rule', 'ksiegarnia', [
     '<b>📏 Правило: наказовий спосіб</b>',
     '',
     'Наказ чи прохання до «ти» утворюють від форми «вони» — відкидаємо закінчення:',
@@ -40,7 +40,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до незнайомих замість наказу кажіть «Proszę» + інфінітив: <b>Proszę usiąść</b> — сідайте, будь ласка.',
   ]),
-  p('ch-p-rule-stopniowanie', 'rule', 'salon-gsm', [
+  p('ch-p-rule-stopniowanie', 'rule', 'muzeum', [
     '<b>📏 Правило: кращий, найкращий</b>',
     '',
     'Вищий ступінь — суфікс <b>-szy</b>, найвищий — ще й <b>naj-</b> на початку:',
@@ -90,7 +90,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: у формах на -śmy і -ście наголос на третьому складі від кінця — [би́лісьми]. Це один із небагатьох винятків.',
   ]),
-  p('ch-p-rule-ktory', 'rule', 'sprzatanie', [
+  p('ch-p-rule-ktory', 'rule', 'ksiegarnia', [
     '<b>📏 Правило: który, która, które</b>',
     '',
     '«Який» у підрядному реченні змінюється за родом і числом, як прикметник:',
@@ -121,7 +121,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: покажіть перукарю фото в телефоні й скажіть «Chciałbym tak» — так надійніше, ніж описувати словами.',
   ]),
-  p('ch-p-niche-dentysta', 'niche', 'weterynarz', [
+  p('ch-p-niche-dentysta', 'niche', 'dentysta', [
     '<b>🦷 Нішеві слова: у стоматолога</b>',
     '',
     '• <b>dentysta</b> [денти́ста] — стоматолог;',
@@ -134,7 +134,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: боїтеся болю — скажіть одразу: <b>Poproszę ze znieczuleniem</b> — будь ласка, зі знеболенням.',
   ]),
-  p('ch-p-niche-magazyn', 'niche', 'poczta', [
+  p('ch-p-niche-magazyn', 'niche', 'poczta-2', [
     '<b>📦 Нішеві слова: робота на складі</b>',
     '',
     '• <b>magazyn</b> [мага́зин] — склад (а магазин — <b>sklep</b>);',
@@ -199,7 +199,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: голе «Nie!» без «dziękuję» звучить різко. Додайте подяку чи «niestety» — і відмова не образить.',
   ]),
-  p('ch-p-native-pocieszanie', 'native', 'pralnia', [
+  p('ch-p-native-pocieszanie', 'native', 'stadion', [
     '<b>💬 Як кажуть поляки: підтримати друга</b>',
     '',
     '• <b>Głowa do góry!</b> [гво́ва до гу́ри] — вище голову!;',
@@ -211,7 +211,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Trzymaj się!» [тши́май сє] — і «бувай», і «тримайся». Скажіть це на прощання тому, кому зараз важко.',
   ]),
-  p('ch-p-native-weekend', 'native', 'park', [
+  p('ch-p-native-weekend', 'native', 'gory', [
     '<b>💬 Як кажуть поляки: як минули вихідні?</b>',
     '',
     'У понеділок у польському офісі це питання звучить ледь не від кожного:',
@@ -225,7 +225,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: довгі вихідні на початку травня поляки звуть <b>majówka</b> [маю́вка] — тоді міста пустіють, а всі їдуть на природу.',
   ]),
-  p('ch-p-native-prosby', 'native', 'sprzatanie', [
+  p('ch-p-native-prosby', 'native', 'gory', [
     '<b>💬 Як кажуть поляки: ввічливе прохання</b>',
     '',
     '• <b>Masz chwilę?</b> [маш хві́ле] — маєш хвилинку?;',
@@ -237,7 +237,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Czy mógłbyś…» звучить м’якше, ніж «Możesz…». Із незнайомими так і кажіть.',
   ]),
-  p('ch-p-native-zachwyt', 'native', 'kino', [
+  p('ch-p-native-zachwyt', 'native', 'kregle', [
     '<b>💬 Як кажуть поляки: у захваті</b>',
     '',
     '• <b>Super!</b> [су́пер] — супер!;',
@@ -313,7 +313,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: напис «Okazja!» у магазині — це вигідна ціна. Саме час придивитися уважніше.',
   ]),
-  p('ch-p-ff-ciasto', 'false-friends', 'obiad', [
+  p('ch-p-ff-ciasto', 'false-friends', 'kuchnia', [
     '<b>⚠️ Фальшиві друзі: тісто, салат, розсіл</b>',
     '',
     '• <b>ciasto</b> [ця́сто] — і тісто, і пиріг чи торт: <b>kawa i ciasto</b> — кава з тістечком;',
@@ -324,7 +324,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Zapraszam na ciasto» — це запрошення на солодке, а не допомогти місити тісто.',
   ]),
-  p('ch-p-ff-pamiatka', 'false-friends', 'biletomat', [
+  p('ch-p-ff-pamiatka', 'false-friends', 'muzeum', [
     '<b>⚠️ Фальшиві друзі: у подорожі</b>',
     '',
     '• <b>pamiątka</b> [памйо́нтка] — сувенір (а пам’ятка — <b>zabytek</b> [заби́тек]);',
@@ -339,7 +339,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-trz-drz', 'pronunciation', 'kino', [
+  p('ch-p-pron-trz-drz', 'pronunciation', 'kino-2', [
     '<b>🗣 Вимова: trz і drz</b>',
     '',
     'Після <b>t</b> і <b>d</b> поєднання <b>rz</b> не стає окремим «ж», а зливається з приголосним:',
@@ -368,7 +368,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: скажіть таксистові «Łódź» як [лодзь] — і він, мабуть, перепитає. Тренуйте ł!',
   ]),
-  p('ch-p-pron-imiona', 'pronunciation', 'praca-zdalna', [
+  p('ch-p-pron-imiona', 'pronunciation', 'poczta', [
     '<b>🗣 Вимова: польські імена</b>',
     '',
     '• <b>Grzegorz</b> [гже́гош] — Григорій;',
@@ -382,7 +382,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до старшої колеги кажуть «pani» з ім’ям у кличному відмінку: <b>pani Agnieszko</b>.',
   ]),
-  p('ch-p-pron-zbitki', 'pronunciation', 'pralnia', [
+  p('ch-p-pron-zbitki', 'pronunciation', 'segregacja', [
     '<b>🗣 Вимова: збіги приголосних</b>',
     '',
     'Польська любить кілька приголосних поспіль. Не вставляйте між ними голосних:',
@@ -397,7 +397,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «W Szczebrzeszynie…» уже вмієте? Тоді «pszczoła» для вас — дрібниця.',
   ]),
-  p('ch-p-pron-pary', 'pronunciation', 'segregacja', [
+  p('ch-p-pron-pary', 'pronunciation', 'hotel', [
     '<b>🗣 Вимова: sz чи ś, cz чи ć</b>',
     '',
     'Тверді й м’які пари легко сплутати — а від них залежить значення:',
@@ -410,7 +410,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «proszę» з м’яким «ś» звучить як «порося» — тож тренуйте тверде «sz»!',
   ]),
-  p('ch-p-pron-au-eu', 'pronunciation', 'biletomat', [
+  p('ch-p-pron-au-eu', 'pronunciation', 'autobus', [
     '<b>🗣 Вимова: au і eu</b>',
     '',
     'У запозиченнях «u» після голосного звучить коротко, як «ў»:',

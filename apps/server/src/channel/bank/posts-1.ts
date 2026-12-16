@@ -9,7 +9,7 @@ const p = (id: string, rubric: ChannelRubric, image: ChannelArt, lines: string[]
 
 export const CHANNEL_POSTS_1: ChannelPost[] = [
   // ───────────── правило ─────────────
-  p('ch-p-rule-pan-pani', 'rule', 'poczta', [
+  p('ch-p-rule-pan-pani', 'rule', 'poczta-2', [
     '<b>📏 Правило: ввічливе «ви» польською</b>',
     '',
     'Польською до незнайомих звертаються не на «ви», а через <b>pan</b> (пан) і <b>pani</b> (пані) — і дієслово стоїть у 3-й особі:',
@@ -22,7 +22,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «wy» до незнайомої людини звучить грубо. Краще «pan» чи «pani» — і нікого не образите.',
   ]),
-  p('ch-p-rule-oni-one', 'rule', 'weterynarz', [
+  p('ch-p-rule-oni-one', 'rule', 'sprzatanie', [
     '<b>📏 Правило: oni чи one?</b>',
     '',
     'У польській два «вони»:',
@@ -34,7 +34,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: бачите в групі хоч одного пана — беріть «oni» і закінчення <b>-li</b>.',
   ]),
-  p('ch-p-rule-isc-chodzic', 'rule', 'biletomat', [
+  p('ch-p-rule-isc-chodzic', 'rule', 'autobus', [
     '<b>📏 Правило: iść чи chodzić?</b>',
     '',
     'Польською рух «зараз, в один бік» і рух «регулярно, туди-сюди» — це різні дієслова:',
@@ -198,7 +198,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: якщо поляк на ваше запитання відповів «no», найчастіше він погодився.',
   ]),
-  p('ch-p-native-wiesz', 'native', 'pralnia', [
+  p('ch-p-native-wiesz', 'native', 'kregle', [
     '<b>💬 Як кажуть поляки: слова-паразити</b>',
     '',
     '• <b>wiesz</b> [вєш] — знаєш (Wiesz, wczoraj…);',
@@ -211,7 +211,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «w sumie» — найпростіший спосіб виграти секунду на роздуми.',
   ]),
-  p('ch-p-native-zyczenia', 'native', 'kwiaciarnia', [
+  p('ch-p-native-zyczenia', 'native', 'kwiaciarnia-2', [
     '<b>💬 Як кажуть поляки: побажання</b>',
     '',
     '• <b>Sto lat!</b> [сто лат] — з днем народження (і пісня за столом);',
@@ -238,7 +238,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
   ]),
 
   // ───────────── фальшиві друзі ─────────────
-  p('ch-p-ff-dom', 'false-friends', 'segregacja', [
+  p('ch-p-ff-dom', 'false-friends', 'wynajem', [
     '<b>⚠️ Фальшиві друзі: удома</b>',
     '',
     '• <b>dywan</b> [ди́ван] — килим, а не диван;',
@@ -250,7 +250,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Siadaj na kanapie, a buty zostaw na dywanie» — сідай на диван, а взуття залиш на килимі.',
   ]),
-  p('ch-p-ff-pismo', 'false-friends', 'poczta', [
+  p('ch-p-ff-pismo', 'false-friends', 'ksiegarnia', [
     '<b>⚠️ Фальшиві друзі: газети й листи</b>',
     '',
     '• <b>dziennik</b> [дзє́ннік] — щоденна газета (і щоденник: dziennik ucznia);',
@@ -297,7 +297,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-rz-z', 'pronunciation', 'pralnia', [
+  p('ch-p-pron-rz-z', 'pronunciation', 'basen', [
     '<b>🗣 Вимова: rz і ż</b>',
     '',
     'Польські <b>rz</b> і <b>ż</b> звучать однаково — як українське «ж»:',
@@ -325,7 +325,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Mleko bez łyżki» — молоко без ложки. Скажіть уголос і почуєте різницю між l і ł.',
   ]),
-  p('ch-p-pron-o-u', 'pronunciation', 'segregacja', [
+  p('ch-p-pron-o-u', 'pronunciation', 'gory', [
     '<b>🗣 Вимова: ó і u</b>',
     '',
     'Польські <b>ó</b> і <b>u</b> звучать однаково — як українське «у»:',

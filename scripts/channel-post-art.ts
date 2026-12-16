@@ -23,35 +23,54 @@ import { CHANNEL_ART, CHANNEL_ART_MANUAL, type ChannelArt } from '../apps/server
  * Польские и украинские формы: в постах польские примеры и украинское объяснение.
  */
 const TOPICS: Record<ChannelArt, string[]> = {
+  autobus: ['autobus', 'tramwaj', 'przystan', 'jechać', 'jadę', 'jedzie', 'jeżdż', 'jeździ', 'pasażer', 'wysiad', 'wsiad', 'ustąp', 'miejsce', 'przesiad', 'linia=', 'linii', 'автобус', 'трамва', 'зупинк', 'їхати', 'їду', 'пасажир'],
   bankomat: ['bankomat', 'pieniądz', 'pieniędzy', 'gotówk', 'złot', 'zł=', 'grosz', 'konto', 'bank=', 'banku', 'kredyt', 'pożycz', 'rachun', 'wypłac', 'płacić', 'płacę', 'zapłac', 'reszt', 'drobn', 'karta=', 'kartą', 'kartę', 'гроші', 'грош', 'банк', 'готівк', 'картк', 'рахун'],
-  biletomat: ['bilet', 'autobus', 'tramwaj', 'przystan', 'pociąg', 'dworzec', 'dworc', 'peron', 'jechać', 'jadę', 'jedzie', 'jeżdż', 'jeździ', 'skasow', 'przesiad', 'linia=', 'linii', 'kontroler', 'квиток', 'автобус', 'трамва', 'зупинк', 'поїзд', 'вокзал', 'їхати', 'їду'],
+  basen: ['basen', 'pływa', 'woda', 'wody', 'kąpiel', 'ręcznik', 'plaż', 'morze', 'morza', 'lato', 'latem', 'upał', 'ciało', 'басейн', 'плава', 'вода', 'пляж', 'море', 'літо', 'спек', 'тіло'],
+  biletomat: ['bilet', 'pociąg', 'dworzec', 'dworc', 'peron', 'skasow', 'kontroler', 'квиток', 'поїзд', 'вокзал'],
   budka: ['hot dog', 'zapiekan', 'jedzeni', 'zjeść', 'jeść', 'jem=', 'głodn', 'kanapk', 'na wynos', 'smaczn', 'pyszn', 'frytk', 'kebab', 'chleb', 'bułk', 'kawa', 'kawę', 'herbat', 'їж', 'їсти', 'смачн', 'кав'],
+  dentysta: ['dentyst', 'stomatolog', 'ząb', 'zęb', 'plomb', 'szczotecz', 'uśmiech', 'зуб', 'стоматолог', 'пломб', 'усміш'],
   fotobudka: ['zdjęci', 'dokument', 'paszport', 'dowód', 'dowodu', 'urząd', 'urzęd', 'urzędzie', 'wniosek', 'wniosk', 'karta pobytu', 'karty pobytu', 'pesel', 'formularz', 'zameldow', 'okienk', 'podpis', 'pieczątk', 'фото', 'документ', 'паспорт', 'уженд', 'заяв', 'анкет'],
+  gory: ['gór', 'góry', 'szlak', 'wędr', 'tatr', 'zakopan', 'schronisk', 'wycieczk', 'wakacj', 'podróż', 'natur', 'las=', 'lesie', 'гор', 'гори', 'похід', 'подорож', 'канікул', 'природ'],
+  hotel: ['hotel', 'recepcj', 'pokój', 'pokoju', 'nocleg', 'rezerw', 'walizk', 'bagaż', 'śniadani', 'doba', 'готел', 'бронюван', 'валіз', 'багаж', 'сніданок'],
   jarmark: ['święt', 'wigili', 'choink', 'boże narodzenie', 'gwiazdk', 'mikołaj', 'piernik', 'jarmark', 'grudni', 'grudzień', 'opłat', 'kolęd', 'sylwest', 'nowy rok', 'prezent', 'życzeni', 'різдв', 'свят', 'ялинк', 'подарун', 'грудн'],
   kino: ['kino', 'kina=', 'kinie', 'film', 'seans', 'serial', 'aktor', 'oglądać', 'ogląda', 'bajk', 'premier', 'кіно', 'фільм', 'серіал', 'дивит'],
+  'kino-2': [],
+  kregle: ['kręgl', 'grać', 'gramy', 'gra=', 'zabaw', 'wygra', 'przegra', 'impreza', 'imprez', 'rozrywk', 'super', 'fajn', 'гра=', 'грати', 'вигра', 'розваг', 'клас'],
+  ksiegarnia: ['książk', 'książek', 'czyta', 'księgar', 'bibliotek', 'gazet', 'czasopism', 'słownik', 'powieść', 'autor', 'zdanie', 'zdaniem', 'книж', 'книг', 'чита', 'бібліотек', 'газет', 'журнал', 'словник', 'думк'],
+  kuchnia: ['kuchni', 'kuchnia', 'gotow', 'gotuj', 'garn', 'przepis', 'zup', 'warzyw', 'ziemniak', 'kroi', 'piec', 'ciasto', 'ciasta', 'sałat', 'ogór', 'кухн', 'готува', 'варит', 'рецепт', 'суп', 'овоч', 'тісто', 'салат'],
+  kwiaciarnia: ['kwiat', 'kwiaciar', 'bukiet', 'róż', 'tulip', 'imienin', 'urodzin', 'gratul', 'wszystkiego najlepszego', 'kocham', 'randk', 'квіт', 'букет', 'день народження', 'іменин', 'вітаю'],
+  'kwiaciarnia-2': [],
   'mini-byc': [],
   'mini-gdzie-dokad': [],
   'mini-miec': [],
   'mini-musze-moge-chce': [],
-  obiad: ['obiad', 'pierog', 'zup', 'barszcz', 'mięs', 'ziemniak', 'kotlet', 'restaurac', 'bar=', 'stołówk', 'kelner', 'zamów', 'danie', 'deser', 'smacznego', 'kuchni', 'gotow', 'talerz', 'обід', 'вареник', 'борщ', 'ресторан', 'їдальн', 'кухн', 'замов', 'страв'],
-  kwiaciarnia: ['kwiat', 'kwiaciar', 'bukiet', 'róż', 'tulip', 'imienin', 'urodzin', 'gratul', 'wszystkiego najlepszego', 'kocham', 'randk', 'квіт', 'букет', 'день народження', 'іменин', 'вітаю'],
+  muzeum: ['muzeum', 'muzeów', 'zabyt', 'histori', 'król', 'zamek', 'zamku', 'wystaw', 'obraz', 'zwiedza', 'przewodnik', 'pomnik', 'pamiątk', 'музей', 'історі', 'король', 'замок', 'виставк', 'екскурс', 'пам’ят'],
+  obiad: ['obiad', 'pierog', 'zup', 'barszcz', 'mięs', 'ziemniak', 'kotlet', 'restaurac', 'bar=', 'stołówk', 'kelner', 'zamów', 'danie', 'deser', 'smacznego', 'talerz', 'обід', 'вареник', 'борщ', 'ресторан', 'їдальн', 'замов', 'страв'],
   park: ['park', 'spacer', 'kaczk', 'ławk', 'słońc', 'pogod', 'weekend', 'odpoczyw', 'odpocząć', 'jezior', 'przyjaci', 'koleżank', 'kolega=', 'znajom', 'парк', 'прогулян', 'погод', 'вихідн', 'друз', 'подруг'],
   poczta: ['poczt', 'przesyłk', 'paczk', 'paczkomat', 'list=', 'listu', 'listy=', 'znaczek', 'kurier', 'adres', 'koperta', 'kopert', 'wysłać', 'wysyła', 'odebrać', 'odbior', 'пошт', 'посилк', 'лист=', 'листа', 'адрес', 'кур\'єр'],
+  'poczta-2': [],
   'praca-zdalna': ['prac', 'biur', 'szef', 'spotkani', 'zebrani', 'mail', 'komputer', 'laptop', 'zdaln', 'projekt', 'umow', 'urlop', 'wypłat', 'pensj', 'firm', 'klient', 'kawiar', 'робот', 'офіс', 'начальник', 'колег'],
   pralnia: ['pral', 'prać', 'pranie', 'pierz', 'proszek', 'brudn', 'czyst', 'susz', 'żelazk', 'prasow', 'pościel', 'ręcznik', 'skarpet', 'plam', 'прал', 'прання', 'брудн', 'чист', 'білизн', 'рушник', 'шкарпет'],
+  'pralnia-2': [],
   'rower-miejski': ['rower', 'ścieżk', 'kask', 'sport', 'trening', 'trenuj', 'biega', 'ulic', 'przejść', 'skrzyżow', 'miasto', 'mieście', 'centrum', 'велосипед', 'спорт', 'тренуван', 'вулиц', 'місто', 'міст'],
   'salon-gsm': ['telefon', 'sim=', 'internet', 'abonament', 'zadzwo', 'dzwoni', 'dzwonię', 'sms', 'wiadomoś', 'aplikacj', 'smartfon', 'numer', 'doładow', 'operator', 'wifi', 'wi-fi', 'ładowar', 'телефон', 'дзвон', 'інтернет', 'номер', 'повідомлен', 'застосун'],
   segregacja: ['śmieci', 'segreg', 'odpad', 'butelk', 'plastik', 'szkło', 'szkła', 'makulatur', 'kosz=', 'kosza', 'koszu', 'wyrzuc', 'recykl', 'ekolog', 'сміт', 'пляшк', 'сортув', 'викин'],
   'sklep-odziezowy': ['ubra', 'ubiór', 'kurtk', 'buty', 'butów', 'sweter', 'swetr', 'rozmiar', 'przymierz', 'czapk', 'szalik', 'rękawicz', 'spodni', 'koszul', 'sukienk', 'zimno', 'zimą', 'zima=', 'mróz', 'mroz', 'ciepł', 'sklep', 'kupić', 'kupuj', 'kupię', 'kasa=', 'kasie', 'promocj', 'одяг', 'куртк', 'взутт', 'розмір', 'холод', 'магазин', 'купит'],
-  sprzatanie: ['sąsiad', 'sprząt', 'porządk', 'pomóc', 'pomoc', 'pomagam', 'wolontar', 'podwórk', 'blok=', 'bloku', 'osiedl', 'mieszkani', 'mieszkam', 'wspóln', 'babci', 'babcia', 'dziadek', 'dziadk', 'rodzin', 'dzieci', 'dziecko', 'сусід', 'прибира', 'допомог', 'квартир', 'бабус', 'дідус', 'родин', 'діт'],
+  sprzatanie: ['sąsiad', 'sprząt', 'porządk', 'pomóc', 'pomoc', 'pomagam', 'wolontar', 'podwórk', 'blok=', 'bloku', 'osiedl', 'wspóln', 'babci', 'babcia', 'dziadek', 'dziadk', 'rodzin', 'dzieci', 'dziecko', 'сусід', 'прибира', 'допомог', 'бабус', 'дідус', 'родин', 'діт'],
+  stadion: ['mecz', 'stadion', 'kibic', 'piłk', 'gol=', 'bramk', 'drużyn', 'reprezentac', 'wygrali', 'kibicuj', 'głowa do góry', 'dasz radę', 'матч', 'стадіон', 'вболів', 'футбол', 'команд'],
   szkola: ['szkoł', 'szkol', 'lekcj', 'nauczyciel', 'uczeń', 'ucznia', 'uczniów', 'klas', 'zeszyt', 'egzamin', 'nauk', 'uczyć', 'uczę', 'studi', 'uczelni', 'liter', 'alfabet', 'przedszkol', 'школ', 'вчител', 'урок', 'учн', 'іспит', 'навчан', 'літер', 'садоч'],
+  'szkola-2': [],
   taksowka: ['taksówk', 'taxi', 'kierowc', 'samochod', 'samochód', 'auto=', 'auta=', 'podwieźć', 'podwiez', 'zawieźć', 'lotnisk', 'parking', 'prawo jazdy', 'korek', 'korki', 'skręć', 'prosto', 'w lewo', 'w prawo', 'таксі', 'водій', 'машин', 'аеропорт', 'праворуч', 'ліворуч'],
   weterynarz: ['weteryn', 'zwierz', 'pies', 'psa=', 'psem', 'psy=', 'kot=', 'kota', 'koty=', 'kotek', 'chory', 'chora', 'boli', 'bolą', 'lekarz', 'lekarstw', 'zdrow', 'przychodni', 'apteka', 'apteki', 'aptece', 'szczepi', 'тварин', 'собак', 'кіт', 'кішк', 'ветерин', 'лікар', 'хвор', 'болить', 'аптек', 'здоров'],
+  wynajem: ['wynaj', 'najm', 'mieszkani', 'mieszkam', 'czynsz', 'kaucj', 'właściciel', 'klucz', 'przeprowadz', 'umeblow', 'kawalerk', 'dywan', 'kanapa', 'оренд', 'квартир', 'власник', 'ключ', 'переїзд'],
 };
 
 /** Посты, у которых уже стоит ручная картинка (своя карточка «Міні-правило», ярмарка), её сохраняют. */
 const KEEP = CHANNEL_POSTS.filter((p) => CHANNEL_ART_MANUAL.has(p.image));
 const AUTO_ART = CHANNEL_ART.filter((a) => !CHANNEL_ART_MANUAL.has(a));
+/** Второй вариант сцены («-2») — те же слова темы, что у первого. */
+for (const a of CHANNEL_ART) if (a.endsWith('-2')) TOPICS[a] = TOPICS[a.slice(0, -2) as ChannelArt];
+
 const CAP = Math.ceil((CHANNEL_POSTS.length - KEEP.length) / AUTO_ART.length) + 2;
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase();
@@ -88,31 +107,31 @@ const scored = CHANNEL_POSTS.map((p) => {
 
 /**
  * Посты, у которых тема видна по заголовку, — картинка вручную (ключевые слова здесь ошибаются: «у ресторані» с ценами
- * ушёл бы на банкомат). Врач, аптека и стоматолог — пока ветеринар: картинок врача и аптеки в новом стиле ещё нет.
+ * ушёл бы на банкомат). Врач и аптека — пока ветеринар: картинок врача и аптеки в новом стиле ещё нет.
  */
 const OVERRIDES: Record<string, ChannelArt> = {
   'ch-p-niche-bank': 'bankomat', 'ch-p-pron-liczby': 'bankomat', 'ch-p-niche-podatki': 'bankomat',
-  'ch-p-niche-pociag': 'biletomat', 'ch-p-rule-isc-chodzic': 'biletomat', 'ch-p-ff-pamiatka': 'biletomat',
-  'ch-p-niche-restauracja': 'obiad', 'ch-p-native-przy-stole': 'obiad', 'ch-p-ff-kuchnia': 'obiad', 'ch-p-ff-ciasto': 'obiad',
+  'ch-p-niche-pociag': 'biletomat', 'ch-p-rule-isc-chodzic': 'autobus', 'ch-p-ff-pamiatka': 'muzeum', 'ch-p-native-zachwyt': 'kregle',
+  'ch-p-niche-restauracja': 'obiad', 'ch-p-native-przy-stole': 'obiad', 'ch-p-ff-kuchnia': 'kuchnia', 'ch-p-ff-ciasto': 'kuchnia',
   'ch-p-niche-urzad': 'fotobudka', 'ch-p-ff-rzad': 'fotobudka', 'ch-p-niche-zus': 'fotobudka',
-  'ch-p-native-gratulacje': 'kwiaciarnia', 'ch-p-ff-slub': 'kwiaciarnia', 'ch-p-native-komplementy': 'kwiaciarnia',
-  'ch-p-native-zaproszenie': 'kwiaciarnia', 'ch-p-native-zyczenia': 'kwiaciarnia',
-  'ch-p-native-pogoda': 'park', 'ch-p-native-weekend': 'park', 'ch-p-ff-mecz': 'park',
-  'ch-p-niche-poczta': 'poczta', 'ch-p-ff-pismo': 'poczta', 'ch-p-niche-magazyn': 'poczta',
+  'ch-p-native-gratulacje': 'kwiaciarnia-2', 'ch-p-ff-slub': 'kwiaciarnia', 'ch-p-native-komplementy': 'kwiaciarnia',
+  'ch-p-native-zaproszenie': 'kwiaciarnia-2', 'ch-p-native-zyczenia': 'kwiaciarnia-2',
+  'ch-p-native-pogoda': 'park', 'ch-p-native-weekend': 'gory', 'ch-p-ff-mecz': 'stadion', 'ch-p-native-pocieszanie': 'stadion',
+  'ch-p-niche-poczta': 'poczta', 'ch-p-ff-pismo': 'ksiegarnia', 'ch-p-native-opinia': 'ksiegarnia', 'ch-p-niche-magazyn': 'poczta-2',
   'ch-p-niche-umowa': 'praca-zdalna', 'ch-p-ff-praca': 'praca-zdalna', 'ch-p-niche-praca-szukam': 'praca-zdalna',
   'ch-p-niche-it': 'praca-zdalna',
   'ch-p-ff-lustro': 'pralnia',
-  'ch-p-niche-silownia': 'rower-miejski', 'ch-p-rule-przedrostki': 'rower-miejski',
-  'ch-p-ff-szkola': 'szkola', 'ch-p-niche-szkola': 'szkola', 'ch-p-niche-przedszkole': 'szkola', 'ch-p-pron-alfabet': 'szkola',
+  'ch-p-niche-silownia': 'basen', 'ch-p-ff-cialo': 'basen', 'ch-p-rule-przedrostki': 'rower-miejski',
+  'ch-p-ff-szkola': 'szkola-2', 'ch-p-niche-szkola': 'szkola', 'ch-p-niche-przedszkole': 'szkola-2', 'ch-p-pron-alfabet': 'szkola',
   'ch-p-native-telefon': 'salon-gsm',
-  'ch-p-ff-dom': 'segregacja',
+  'ch-p-ff-dom': 'wynajem',
   'ch-p-ff-zakupy': 'sklep-odziezowy', 'ch-p-ff-zywnosc': 'sklep-odziezowy', 'ch-p-ff-ubrania': 'sklep-odziezowy',
   'ch-p-ff-uroda': 'sklep-odziezowy', 'ch-p-niche-fryzjer': 'sklep-odziezowy',
-  'ch-p-ff-osiedle': 'sprzatanie', 'ch-p-niche-awaria': 'sprzatanie', 'ch-p-niche-wynajem': 'sprzatanie',
+  'ch-p-ff-osiedle': 'sprzatanie', 'ch-p-niche-awaria': 'sprzatanie', 'ch-p-niche-wynajem': 'wynajem',
   'ch-p-niche-budowa': 'sprzatanie',
-  'ch-p-niche-auto': 'taksowka', 'ch-p-niche-lotnisko': 'taksowka', 'ch-p-ff-wypadek': 'taksowka', 'ch-p-niche-hotel': 'taksowka',
+  'ch-p-niche-auto': 'taksowka', 'ch-p-niche-lotnisko': 'taksowka', 'ch-p-ff-wypadek': 'taksowka', 'ch-p-niche-hotel': 'hotel',
   'ch-p-niche-weterynarz': 'weterynarz', 'ch-p-niche-przychodnia': 'weterynarz', 'ch-p-niche-apteka': 'weterynarz',
-  'ch-p-niche-dentysta': 'weterynarz',
+  'ch-p-niche-dentysta': 'dentysta',
 };
 
 const count = new Map<ChannelArt, number>(CHANNEL_ART.map((a) => [a, 0]));

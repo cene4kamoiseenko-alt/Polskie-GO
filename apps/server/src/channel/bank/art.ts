@@ -1,7 +1,8 @@
 /**
  * Картинки постов канала @polskigoo — свой набор, отдельно от сцен вопроса дня в боте (bot/quiz/scenes.ts) и картинок
  * карточек бота и приложения (public/channel/*.jpg). Стиль владельца 2026-12-16: яркий рисованный Бобек в городских
- * сценах, кадр 16:9 (1672×941), и квадратные карточки «Міні-правило» (1254×1254) — каждая к своему посту.
+ * сценах, кадр 16:9 (1672×941), и квадратные карточки «Міні-правило» (1254×1254) — каждая к своему посту. «-2» — второй
+ * вариант той же сцены: постов на тему больше, а картинка повторяется реже.
  * Файлы — apps/web/public/channel/posts/<имя>.jpg.
  *
  * Новая картинка: положить JPG в public/channel/posts/, добавить имя и подпись сюда, переназначить посты
@@ -11,60 +12,92 @@
 import type { QuizScene } from '../../bot/quiz/scenes';
 
 export const CHANNEL_ART = [
+  'autobus',
   'bankomat',
+  'basen',
   'biletomat',
   'budka',
+  'dentysta',
   'fotobudka',
+  'gory',
+  'hotel',
   'jarmark',
   'kino',
+  'kino-2',
+  'kregle',
+  'ksiegarnia',
+  'kuchnia',
   'kwiaciarnia',
+  'kwiaciarnia-2',
   'mini-byc',
   'mini-gdzie-dokad',
   'mini-miec',
   'mini-musze-moge-chce',
+  'muzeum',
   'obiad',
   'park',
   'poczta',
+  'poczta-2',
   'praca-zdalna',
   'pralnia',
+  'pralnia-2',
   'rower-miejski',
   'salon-gsm',
   'segregacja',
   'sklep-odziezowy',
   'sprzatanie',
+  'stadion',
   'szkola',
+  'szkola-2',
   'taksowka',
   'weterynarz',
+  'wynajem',
 ] as const;
 
 export type ChannelArt = (typeof CHANNEL_ART)[number];
 
 /** Подписи для админки (выбор картинки при правке поста). */
 export const CHANNEL_ART_LABELS: Record<ChannelArt, string> = {
+  autobus: 'Автобус у Вавеля, Краков',
   bankomat: 'Банкомат, Краков',
+  basen: 'Бассейн',
   biletomat: 'Билетный автомат на остановке, Варшава',
   budka: 'Хот-дог в киоске, Краков',
+  dentysta: 'Стоматолог',
   fotobudka: 'Фотобудка: фото на документы',
+  gory: 'Горы: поход в Татрах',
+  hotel: 'Гостиница: ресепшен, Краков',
   jarmark: 'Рождественская ярмарка, Краков',
   kino: 'Кино: билет и попкорн',
+  'kino-2': 'Кино: попкорн в баре (второй вариант)',
+  kregle: 'Боулинг с друзьями',
+  ksiegarnia: 'Книжный магазин',
+  kuchnia: 'Домашняя кухня: варим суп',
   kwiaciarnia: 'Цветочный магазин',
+  'kwiaciarnia-2': 'Цветочный магазин (второй вариант)',
   'mini-byc': 'Карточка «Міні-правило: być» (к своему посту)',
   'mini-gdzie-dokad': 'Карточка «Міні-правило: gdzie / dokąd» (к своему посту)',
   'mini-miec': 'Карточка «Міні-правило: mieć» (к своему посту)',
   'mini-musze-moge-chce': 'Карточка «Міні-правило: muszę / mogę / chcę» (к своему посту)',
+  muzeum: 'Музей: корона и доспехи',
   obiad: 'Обед в столовой: пироги и борщ',
   park: 'Парк: кормит уток',
   poczta: 'Почта: посылка и письмо',
+  'poczta-2': 'Почта: посылка (второй вариант)',
   'praca-zdalna': 'Кафе с ноутбуком: работа и учёба',
   pralnia: 'Прачечная',
+  'pralnia-2': 'Прачечная (второй вариант)',
   'rower-miejski': 'Городской велосипед, Варшава',
   'salon-gsm': 'Салон связи: SIM-карта',
   segregacja: 'Сортировка мусора',
   'sklep-odziezowy': 'Магазин одежды: зимняя куртка',
   sprzatanie: 'Уборка двора с соседями',
+  stadion: 'Стадион: болеем за Польшу',
   szkola: 'Урок польского в классе',
+  'szkola-2': 'Урок польского в классе (второй вариант)',
   taksowka: 'Такси',
   weterynarz: 'Ветеринар',
+  wynajem: 'Ключи от съёмной квартиры',
 };
 
 /**
@@ -85,17 +118,17 @@ export const channelArtFile = (art: ChannelArt) => `channel/posts/${art}.jpg`;
 export const ART_FOR_SCENE: Record<QuizScene, ChannelArt> = {
   'bar-mleczny': 'budka',
   biuro: 'praca-zdalna',
-  cukiernia: 'jarmark',
+  cukiernia: 'kuchnia',
   lidl: 'sklep-odziezowy',
   'lotnisko-lot': 'taksowka',
-  mieszkanie: 'sprzatanie',
+  mieszkanie: 'wynajem',
   pierniki: 'jarmark',
   pierogarnia: 'budka',
   pkp: 'biletomat',
   przychodnia: 'weterynarz',
-  'recepcja-narty': 'sklep-odziezowy',
+  'recepcja-narty': 'hotel',
   'stop-cafe': 'praca-zdalna',
-  tramwaj: 'biletomat',
+  tramwaj: 'autobus',
   urzad: 'fotobudka',
   'warszawa-starowka': 'park',
   zapiekanki: 'budka',
