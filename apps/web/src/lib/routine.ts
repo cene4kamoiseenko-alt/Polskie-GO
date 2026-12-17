@@ -10,6 +10,7 @@ export type Life = {
   needs: Needs;
   seed: number;
   recent: Activity[];
+  castles?: Record<string, number>;
   home: string;
 };
 export const walkMs = 2400;
@@ -51,6 +52,12 @@ function decide(start: number, world: World, needs: Needs, seed: number, previou
     return seed / 4294967296;
   };
   const last = previous?.scene;
+  let castles = previous?.castles;
+  // A finished model stays in the home where it was built, including after a move.
+  if (previous?.scene === 'bricks' && previous.end <= start && previous.end - previous.start >= walkMs + 9000) {
+    const level = castles?.[previous.home] ?? 0;
+    castles = { ...castles, [previous.home]: Math.min(3, level + 1) };
+  }
   const recent = previous ? [previous.scene, ...previous.recent].slice(0, 4) : [];
   const hour = new Date(start).getHours();
   const morning = hour < 10;
@@ -93,6 +100,7 @@ function decide(start: number, world: World, needs: Needs, seed: number, previou
     needs,
     home: world.home,
     recent,
+    castles,
     from: previous?.home === world.home ? previous.scene : 'door',
   };
 }
@@ -109,6 +117,10 @@ export function validLife(value: unknown): value is Life {
     Number.isFinite(v.seed) &&
     Array.isArray(v.recent) &&
     v.recent.every((task) => activities.includes(task)) &&
+    (v.castles === undefined ||
+      (v.castles !== null &&
+        typeof v.castles === 'object' &&
+        Object.values(v.castles).every((n) => Number.isInteger(n) && n >= 1 && n <= 3))) &&
     [v.needs?.energy, v.needs?.fullness, v.needs?.joy].every((n) => Number.isFinite(n) && n >= 0 && n <= 100)
   );
 }
@@ -118,7 +130,8 @@ export function advance(now: number, world: World, seed: number, previous?: Life
   if (!previous || previous.start > now || now - previous.end > 1800_000) {
     const hour = new Date(now).getHours();
     const start = night(hour) ? now - walkMs : now;
-    return decide(start, world, { energy: hour < 12 ? 84 : 62, fullness: 58, joy: 57 }, seed);
+    const fresh = decide(start, world, { energy: hour < 12 ? 84 : 62, fullness: 58, joy: 57 }, previous?.seed ?? seed, previous);
+    return { ...fresh, from: 'door' };
   }
   let life = previous;
   while (life.end <= now) life = decide(life.end, world, needsAt(life, life.end), life.seed, life);

@@ -155,6 +155,30 @@ function brick(c: Ctx, x: number, y: number, color: string) {
   box(x - 11, y + 1, 22, 3, 1, '#fff6');
 }
 const bricks = ['#ffbe27', '#e13a49', '#15ba88', '#4d91fd'];
+// Local coordinates are relative to the base of the model on the rug or sill.
+const courses: Point[] = [
+  [-22, 0],
+  [0, 0],
+  [22, 0],
+  [-11, -12],
+  [11, -12],
+  [-22, -24],
+  [22, -24],
+  [0, -24],
+];
+function castle(c: Ctx, count: number, level: number) {
+  const { stroke, path, box } = paint(c);
+  courses.slice(0, count).forEach(([x, y], i) => brick(c, x, y, bricks[(i + level) % 4]));
+  if (count < courses.length) return;
+  box(-6, -1, 12, 13, 4, '#792e23');
+  for (const x of [-22, 22]) {
+    if (level > 1) brick(c, x, -36, '#ffb833');
+    const y = level > 1 ? -39 : -27;
+    path([x - 14, y, x, y - 18, x + 14, y], level > 2 ? '#167dbb' : '#db2a4b', '#682635', 1.5);
+  }
+  stroke([0, -27, 0, -57], '#693024', 2);
+  path([0, -57, 19, -51, 0, -45], '#fd3447');
+}
 function dumbbell(c: Ctx, x: number, y: number) {
   const { box, vertical } = paint(c);
   box(x - 22, y - 4, 44, 8, 3, '#deeffc', '#142846', 2);
@@ -167,18 +191,31 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
   const task = phase === 1 ? life.scene : null;
   const t = (now - life.start) / 1000,
     breathe = sin(t * 3.1);
-  const step = sin(stride) * walk;
+  const energy = unit(life.needs.energy / 80);
+  const step = sin(stride) * walk * (0.68 + 0.32 * energy);
+  const model = life.castles?.[life.home] ?? 0;
+  if (model) {
+    c.save();
+    c.translate(202, 196);
+    c.scale(0.62, 0.62);
+    castle(c, courses.length, model);
+    c.restore();
+  }
   const back = task === 'window' && !react;
   const pc = task === 'work' || task === 'game';
   const sleep = rest > 0.6;
-  const lean = task === 'bricks' ? 0.5 + 0.5 * sin(t * 3) : 0;
+  const cycle = Math.max(0, (now - life.start - walkMs) / 1100);
+  const progress = cycle % 1;
+  const count = Math.min(courses.length, Math.floor(cycle));
+  const building = task === 'bricks' && count < courses.length;
+  const lean = building ? 0.35 * (1 + Math.cos(progress * Math.PI * 2)) : 0;
   const wave = task === 'tree' ? 0.5 + 0.5 * sin(t * 3) : 0;
   const lift = task === 'sport' ? 0.5 + 0.5 * sin(t * 4) : 0;
   const snack = task === 'meal' || task === 'tea' ? smooth((sin(t * 2.3) + 0.25) * 1.25) : 0;
   const angle = react ? 0 : pc || task === 'meal' || task === 'tree' || task === 'tea' ? 1 : walk * 0.9;
   const typing = task === 'work';
   const seated = task === 'read' || task === 'bricks' || task === 'game';
-  const squash = (seated ? 12 : 0) + lean * 14 + lift * 6;
+  const squash = (seated ? 12 : 0) + lean * 14 + lift * 6 + walk * 5 * (1 - energy);
   const edge = '#733119',
     shirt = santa ? '#bb152e' : '#d42137',
     outline = '#83142a';
@@ -225,7 +262,7 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
   head(c, t, angle, sleep, back, santa, react, task === 'read' || task === 'bricks' ? 1 : pc ? 0.4 : 0);
   c.restore();
 
-  const swing = sin(t * 2.1);
+  const swing = Math.cos(Math.PI * smooth((((t + 0.3) % 3) - 0.25) / 0.85));
   const book = task === 'read',
     gaming = task === 'game';
   let left: Point = [-42 + step * 20, -49 + step * 6],
@@ -248,13 +285,17 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
     left = [-65, -57 - lift * 73];
     right = [65, -57 - lift * 73];
   }
-  const cycle = (t - walkMs / 1000) / 2.1;
-  const count = Math.floor(cycle) % 5;
-  const progress = cycle % 1;
-  const stacking = smooth(progress / 0.82);
-  if (task === 'bricks') {
-    right = [mix(2, 56, stacking), mix(-43, -45 - 12 * count, stacking) - sin(stacking * Math.PI) * 29];
-    left = [-39, -53 + Math.cos(t * 3) * 6];
+  // Keep the blocks planted on the rug while the torso leans and breathes.
+  const floorX = 53 - lean * 10,
+    floorY = -8 - squash - 2 * breathe;
+  if (building) {
+    const [dx, dy] = courses[count];
+    const stacking = progress < 0.72 ? smooth(progress / 0.72) : 1 - smooth((progress - 0.72) / 0.28);
+    right = [mix(-12 - lean * 10, floorX + dx, stacking), floorY - 13 + dy * stacking - 26 * sin(Math.PI * stacking)];
+    left = [-42, -53 + Math.cos(t * 3) * 6];
+  } else if (task === 'bricks') {
+    left = [-58, -88 + sin(t * 8) * 11];
+    right = [58, -88 + sin(t * 8) * 11];
   }
   if (task === 'tree') right = [63, -77 - wave * 34];
   if (task === 'meal' || task === 'tea') right = [56 - snack * 36, -56 - snack * 39];
@@ -290,9 +331,14 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
     dumbbell(c, ...right);
   }
   if (task === 'bricks') {
-    for (let i = 0; i < 3; i++) brick(c, -48 + i * 28, -31, bricks[i]);
-    for (let i = 0; i < count; i++) brick(c, 56, -32 - 12 * i, bricks[i % 4]);
-    brick(c, right[0], right[1] + 13, bricks[count % 4]);
+    c.save();
+    c.translate(floorX, floorY);
+    const level = Math.min(3, model + 1);
+    castle(c, count + (building && progress >= 0.72 ? 1 : 0), level);
+    c.restore();
+    for (let i = 1; i <= Math.min(3, courses.length - count - 1); i++)
+      brick(c, -11 - lean * 10 - i * 23, floorY, bricks[(i + count + level) % 4]);
+    if (building && progress < 0.72) brick(c, right[0], right[1] + 13, bricks[(count + level) % 4]);
   }
   if (task === 'tea') {
     oval(right[0] + 7, right[1] - 8, 12, 10, '#f4c578', edge, 3);

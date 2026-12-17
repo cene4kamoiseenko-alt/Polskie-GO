@@ -80,3 +80,17 @@ test('Walking paths start where the last activity ended and stay in the room', (
       if (from !== scene) assert.ok(last.x !== origin.x || last.y !== origin.y);
     }
 });
+
+test('A complete castle stays at the address where it was built', () => {
+  const build: Life = { ...initial, scene: 'bricks', end: initial.start + 18000 };
+  const moved = { ...home, home: 'housing-krakow' };
+  const interrupted = advance(build.start + 3000, moved, 2, build);
+  assert.equal(interrupted.castles, undefined);
+  const completed = advance(build.end, home, 2, build);
+  assert.equal(completed.castles?.[home.home], 1);
+  const fresh = advance(time(17), moved, 2, completed);
+  assert.equal(fresh.castles?.[home.home], 1);
+  assert.equal(fresh.castles?.[moved.home], undefined);
+  assert.ok(validLife(fresh));
+  assert.ok(!validLife({ ...fresh, castles: null }));
+});
