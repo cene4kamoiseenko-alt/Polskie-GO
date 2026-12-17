@@ -1,0 +1,87 @@
+import { memo, useEffect, useRef } from 'react';
+import { useReducedMotion } from '../lib/motion';
+import { useWear } from '../lib/look';
+import { bobek } from '../lib/room/bobek';
+import { facing, height, interior, lights, roomFor, width } from '../lib/room/interior';
+import { walkMs, type Life } from '../lib/routine';
+
+type Props = { home: string; winter: boolean; life?: Life; reaction?: number; dark?: boolean };
+
+// Keep the architecture and the city in one cached layer. The active room
+// repaints just the character and the lights, without a React update per frame.
+export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark = false }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const reduced = useReducedMotion();
+  const santa = useWear().COSTUME === 'costume-mikolaj';
+  const actor = useRef({ life, reaction, santa });
+  actor.current = { life, reaction, santa };
+  const paintFrame = useRef<() => void>(() => {});
+  const preview = !life;
+  useEffect(() => {
+    const canvas = ref.current!;
+    const c = canvas.getContext('2d', { alpha: false });
+    if (!c) return;
+    const bg = document.createElement('canvas');
+    const layer = bg.getContext('2d');
+    if (!layer) return;
+    const ratio = preview ? 0.64 : Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    canvas.width = bg.width = Math.round(width * ratio);
+    canvas.height = bg.height = Math.round(height * ratio);
+    layer.scale(ratio, ratio);
+    const room = roomFor(home);
+    const city = new Image();
+    let frame = 0,
+      last = -100,
+      visible = true;
+    function draw() {
+      if (!visible || document.hidden) return;
+      c!.drawImage(bg, 0, 0);
+      c!.save();
+      c!.scale(ratio, ratio);
+      c!.lineJoin = c!.lineCap = 'round';
+      facing(c!, room.mirror);
+      const { life, reaction, santa } = actor.current;
+      const now = reduced && life ? life.start + walkMs + 900 : Date.now();
+      lights(c!, reduced ? 0 : now / 1000, winter);
+      if (life) bobek(c!, life, now, santa, !!reaction, room.mirror);
+      c!.restore();
+    }
+    function loop(ms: number) {
+      if (ms - last >= 39) {
+        draw();
+        last = ms;
+      }
+      frame = requestAnimationFrame(loop);
+    }
+    function refresh() {
+      cancelAnimationFrame(frame);
+      if (!visible || document.hidden) return;
+      draw();
+      if (!preview && !reduced) frame = requestAnimationFrame(loop);
+    }
+    function build() {
+      interior(layer!, home, winter, dark, city);
+      draw();
+    }
+    paintFrame.current = draw;
+    build();
+    city.onload = build;
+    city.src = room.view;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      refresh();
+    });
+    observer.observe(canvas);
+    document.addEventListener('visibilitychange', refresh);
+    refresh();
+    return () => {
+      paintFrame.current = () => {};
+      city.onload = null;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [home, winter, dark, preview, reduced]);
+  useEffect(() => paintFrame.current(), [life, reaction, santa]);
+  return <canvas ref={ref} className="room-canvas" data-interior={home} aria-hidden />;
+});

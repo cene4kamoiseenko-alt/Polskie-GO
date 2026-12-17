@@ -3,15 +3,7 @@
  *
  *   node --import tsx scripts/house-screens.ts   → test-results/house-screens/*.png
  *
- * 1. Новый игрок: выбрана бесплатная комната в Ополе, сцена загружена и закрывает квадратный кадр (Бобёр нарисован в картинке, поверх ничего не рисуется), четыре карточки
- *    с обложками, остальные закрыты («Не хватает N»), нет горизонтальной прокрутки; 320 / 390 / 430.
- * 2. Игрок с деньгами: «Купить» открывает подтверждение с ценой и остатком, «Отмена» ничего не меняет, подтверждение списывает ровно цену и переселяет Бобра
- *    (фон меняется, карточка «Выбрано»), после перезагрузки выбор сохраняется; вернуться в бесплатную комнату и обратно можно без повторной покупки.
- * 3. Домашний бонус (2026-11-03): без цели дня — «Бобек ждёт урок», полоска XP и «К уроку»; цель выполнена — отдых, «Забрать +5» → +5 Złotki ровно один раз,
- *    затем «Бонус получен»; у каждой квартиры подпись «+N в день за цель».
- * 4. Занятия во всех квартирах и возврат к распорядку. В Ополе нет рабочего стола.
- * 5. Главная: карточка домика — фото квартиры, статус дня, значок бонуса, когда его можно забрать, прогресс накопления на следующую квартиру; нажатие ведёт в домик.
- * Интерьера в домике больше нет (владелец 2026-11-03).
+ * Проверяем жильё, покупки, автоматическое поведение в квартире и бонус за день.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -59,13 +51,12 @@ async function main() {
     const id = String(++devUser);
     const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, locale: 'ru-RU' });
     const page = await context.newPage();
-    // A fixed local time makes the initial slot independent of test duration.
-    await page.clock.setFixedTime(new Date(2026, 11, 12, 9, 0, 0));
+    await page.clock.install({ time: new Date(2026, 11, 12, 9, 0, 0) });
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.addInitScript(({ token, id }) => localStorage.setItem('pg_auth', JSON.stringify({ token, owner: `dev:${id}`, exp: Date.now() + 86_400_000 })), { token: u.token, id });
     const open = async () => {
       await page.goto(`${stand.base}/house?devUser=${id}`);
-      await page.locator('.living-picture > img').waitFor({ timeout: 30_000 });
+      await page.locator('.living-picture > canvas').waitFor({ timeout: 30_000 });
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(900);
     };
@@ -77,7 +68,6 @@ async function main() {
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
     });
-  const loaded = (p: import('playwright').Page, sel: string) => p.locator(sel).first().evaluate((el: HTMLImageElement) => ({ ok: el.complete && el.naturalWidth > 0, src: el.currentSrc.split('/').pop() || '' }));
   const home = (p: import('playwright').Page) => p.locator('[data-house-room]').first().getAttribute('data-house-room');
   const states = (p: import('playwright').Page) => p.locator('[data-housing]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-housing')}:${e.getAttribute('data-state')}`));
 
@@ -87,19 +77,15 @@ async function main() {
       const tag = `${w}px /house`;
       const u = await userPage([w, h]);
       check((await home(u.page)) === 'housing-opole', `${tag}: выбрана бесплатная комната в Ополе`);
-      const im = await loaded(u.page, '.living-picture > img');
-      check(im.ok && /housing-opole-tea/.test(im.src), `${tag}: сцена комнаты загружена (${im.src})`);
+      const canvas = u.page.locator('.living-picture canvas');
+      check(await canvas.getAttribute('data-interior') === 'housing-opole', tag + ': интерьер Ополе');
       const room = await box(u.page, '.living-picture');
-      const bg = await box(u.page, '.living-picture > img');
+      const bg = await box(u.page, '.living-picture > canvas');
       check(bg.w >= room.w - 1 && bg.h >= room.h - 1 && Math.abs(room.w / room.h - 1) < 0.06, `${tag}: фон закрывает квадратный кадр (${Math.round(room.w)}×${Math.round(room.h)})`);
-      check((await u.page.locator('[data-house-bobek]').count()) === 0, `${tag}: поверх картинки Бобёр не рисуется (он уже в кадре)`);
-      const want = 'tea';
-      check((await u.page.locator('[data-house-room]').getAttribute('data-house-scene')) === want, `${tag}: сцена дня — ${want}`);
-      check((await u.page.locator('[data-house-interior], [data-house-things]').count()) === 0, `${tag}: интерьера больше нет`);
-      await u.page.locator('[data-housing]').last().scrollIntoViewIfNeeded();
-      await u.page.waitForTimeout(700);
-      const thumbs = await u.page.locator('[data-housing] img[loading="lazy"]').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth > 0));
-      check(thumbs.length === 4 && thumbs.every(Boolean), `${tag}: у четырёх карточек обложки загружены (${thumbs.length})`);
+      check(await u.page.locator('[data-need]').count() === 3, tag + ': видны три потребности');
+      await u.page.locator('[data-homes-open]').click();
+      const thumbs = await u.page.locator('[data-housing] canvas').evaluateAll((els) => els.map(el => el.getAttribute('data-interior')));
+      check(new Set(thumbs).size === 4, tag + ': четыре разных интерьера');
       const st = await states(u.page);
       check(st.join() === 'housing-opole:selected,housing-lodz:locked,housing-krakow:locked,housing-warszawa:locked', `${tag}: четыре карточки, остальные закрыты (${st.join(', ')})`);
       const need = await u.page.locator('[data-housing="housing-lodz"]').innerText();
@@ -138,8 +124,7 @@ async function main() {
       await u.page.locator('[data-housing-confirm]').click();
       await u.page.waitForFunction(() => document.querySelector('[data-house-room]')?.getAttribute('data-house-room') === 'housing-lodz', null, { timeout: 15_000 });
       await u.page.waitForTimeout(700);
-      const im = await loaded(u.page, '.living-picture > img');
-      check(im.ok && /housing-lodz-tea/.test(im.src), `${tag}: Бобёр переехал, сцена сменилась (${im.src})`);
+      check(await u.page.locator('.living-picture canvas').getAttribute('data-interior') === 'housing-lodz', tag + ': переезд в Лодзь');
       check((await states(u.page)).join() === 'housing-opole:owned,housing-lodz:selected,housing-krakow:locked,housing-warszawa:locked', `${tag}: состояния после покупки (${(await states(u.page)).join(', ')})`);
       const left = (await db.select().from(gameWallets).where(eq(gameWallets.userId, u.user.id)))[0].balance;
       check(left >= 500 && left <= 560, `${tag}: списано ровно 2 500 (осталось ${left}; до +50 за достижение «Модник»)`);
@@ -166,8 +151,7 @@ async function main() {
       const bonus = u.page.locator('[data-house-bonus]');
       await bonus.waitFor({ timeout: 10_000 });
       check((await bonus.getAttribute('data-house-bonus')) === 'ready', `${tag}: цель дня выполнена — бонус можно забрать`);
-      const want = 'game';
-      check((await u.page.locator('[data-house-room]').getAttribute('data-house-scene')) === want, `${tag}: сцена дня — ${want} (Бобек отдыхает)`);
+      check(await u.page.locator('[data-house-room]').getAttribute('data-house-scene') !== 'work', tag + ': после выполнения цели Бобек отдыхает');
       await u.page.screenshot({ path: `${OUT}/bonus-ready-390.png`, fullPage: true });
       await u.page.locator('[data-house-claim]').evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
       await u.page.waitForFunction(() => document.querySelector('[data-house-bonus]')?.getAttribute('data-house-bonus') === 'claimed', null, { timeout: 15_000 });
@@ -179,51 +163,23 @@ async function main() {
       await u.context.close();
     }
 
-    // ── 4. Сцены ──
+    // ── 4. Автономное поведение в одной комнате ──
     {
-      const base = ['read', 'game', 'window', 'sport', 'meal', 'bricks', 'tea', 'tree'];
-      const full = [...base, 'work', 'sleep'];
-      const SCENES_OF: Record<string, string[]> = { 'housing-opole': [...base, 'sleep'], 'housing-lodz': full, 'housing-krakow': full, 'housing-warszawa': full };
-      const LABEL: Record<string, string> = { read: 'Читает', sleep: 'Спит', work: 'Работает', tea: 'Пьёт чай' };
-      for (const [w, h] of SIZES) {
-        const tag = `${w}px сцены`;
-        const u = await userPage([w, h], { balance: 20_000 });
-        const shop = (await u.call('GET', '/api/shop')).body as { items: { id: string; slug: string }[] };
-        const idOf = (slug: string) => shop.items.find((i) => i.slug === slug)!.id;
-        for (const slug of ['housing-lodz', 'housing-krakow', 'housing-warszawa']) {
-          const r = await u.call('POST', '/api/shop/buy', { itemId: idOf(slug) });
-          if (r.status !== 200) throw new Error(`покупка ${slug}: ${r.status} ${JSON.stringify(r.body)}`);
-        }
-
-        const sceneOf = (p: import('playwright').Page) => p.locator('[data-house-room]').getAttribute('data-house-scene');
-        const waitScene = (p: import('playwright').Page, slug: string, scene: string) =>
-          p.waitForFunction(({ slug, scene }) => { const i = document.querySelector('.living-picture > img') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0 && i.currentSrc.includes(`${["read","sleep","work","tea"].includes(scene) ? slug : "activity"}-${scene}`); }, { slug, scene }, { timeout: 15_000 });
-
-        let okAll = true;
-        const seen: string[] = [];
-        for (const slug of Object.keys(SCENES_OF)) {
-          check((await u.call('POST', '/api/inventory/equip', { itemId: idOf(slug), equipped: true })).status === 200, `${tag}: ${slug}: выбор принят сервером`);
-          await u.open();
-          const chips = await u.page.locator('[data-house-scenes] [data-scene]').evaluateAll((els) => els.map((e) => e.getAttribute('data-scene')));
-          check(chips.join() === SCENES_OF[slug].join(), `${tag}: ${slug}: переключатель показывает ${SCENES_OF[slug].join('/')} (${chips.join('/')})`);
-          for (const scene of SCENES_OF[slug]) {
-            await u.page.locator(`[data-house-scenes] [data-scene="${scene}"]`).click();
-            try { await waitScene(u.page, slug, scene); } catch { okAll = false; }
-            const pressed = await u.page.locator(`[data-house-scenes] [data-scene="${scene}"]`).getAttribute('aria-pressed');
-            if ((await sceneOf(u.page)) !== scene || pressed !== 'true') okAll = false;
-            seen.push(`${slug}-${scene}`);
-          }
-          await u.page.locator('[data-auto]').click();
-          check(await u.page.locator('[data-auto]').isDisabled() && await sceneOf(u.page) === 'tea', tag + ': возврат к распорядку');
-          if (w === 390) await u.page.screenshot({ path: `${OUT}/scenes-${slug}-${w}.png`, fullPage: true });
-          check(await u.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: ${slug}: нет горизонтальной прокрутки`);
-        }
-        check(okAll && seen.length === 39, `${tag}: все ${seen.length} сцен открываются, кнопка и кадр соответствуют выбору`);
-
-        // подпись у выбранной кнопки видна на русском
-        check(/Работает/.test(await u.page.locator('[data-house-scenes] [data-scene="work"]').innerText()), `${tag}: подпись «${LABEL.work}» видна`);
-        await u.context.close();
-      }
+      const u = await userPage([390,844]);
+      const stage = u.page.locator('[data-house-room]');
+      const canvas = await stage.locator('canvas').elementHandle();
+      const scene = () => stage.getAttribute('data-house-scene');
+      const first = await scene();
+      for (let i=0; i<35 && first===await scene(); i++) await u.page.clock.fastForward(1000);
+      check(first !== await scene(), 'Занятие меняется самостоятельно');
+      check(await canvas!.evaluate(el => el.isConnected), 'Между занятиями сохраняется тот же холст');
+      await u.page.clock.fastForward(3000);
+      await stage.locator('.living-picture').click();
+      await stage.locator('.room-phrase').waitFor();
+      check(await stage.locator('.room-phrase [lang=pl]').count() === 1,'Бобек отвечает по-польски');
+      await u.page.clock.fastForward(14 * 3600_000);
+      await u.page.waitForFunction(() => document.querySelector('[data-house-room]')?.getAttribute('data-house-scene') === 'sleep');
+      await u.context.close();
     }
 
     // ── 5. Карточка домика на главной ──
@@ -235,8 +191,7 @@ async function main() {
       await card.waitFor({ timeout: 30_000 });
       await card.scrollIntoViewIfNeeded();
       await u.page.waitForTimeout(1200);
-      const im = await card.locator('img').first().evaluate((el: HTMLImageElement) => ({ ok: el.complete && el.naturalWidth > 0, src: el.currentSrc.split('/').pop() || '' }));
-      check(im.ok && /activity-game/.test(im.src), `${tag}: в карточке фото квартиры (${im.src})`);
+      check(await card.locator('canvas[data-interior="housing-opole"]').count() === 1, tag + ': на главной тот же интерьер');
       check((await card.locator('[data-home-house-bonus]').count()) === 1 && /\+5/.test(await card.locator('[data-home-house-bonus]').innerText()), `${tag}: значок «+5» — бонус можно забрать`);
       const txt = (await card.innerText()).replace(/\s+/g, ' ');
       check(/Pokój w Opolu/.test(txt) && /Копим на Kawalerka w Łodzi: 1 200 \/ 2 500/.test(txt.replace(/ /g, ' ')), `${tag}: название квартиры и накопление (${txt.slice(0, 110)})`);

@@ -1,51 +1,63 @@
 import { useEffect, useState } from 'react';
-import { houseRoom, type HouseState } from './house';
-import { activities, schedule, type Activity } from './routine';
+import { advance, needsAt, validLife, walkMs, type Life, type World } from './routine';
 import { store } from './storage';
 import { scenery } from './winter';
+import type { HouseState } from './house';
 
-type Choice = { scene: Activity; until: number };
-function readChoice(key: string): Choice | null {
+function load(key: string, world: World, now: number) {
+  let saved: unknown;
   try {
-    const saved = JSON.parse(store.get(key) ?? 'null') as Choice | null;
-    return saved && activities.includes(saved.scene) && Number.isFinite(saved.until) && saved.until > Date.now() ? saved : null;
-  } catch { return null; }
+    saved = JSON.parse(store.get(key) ?? 'null');
+  } catch {
+    /* Start afresh. */
+  }
+  const seed = Array.from(key + new Date(now).toDateString()).reduce((v, ch) => (Math.imul(v, 31) + ch.charCodeAt(0)) | 0, 1);
+  return advance(now, world, seed, validLife(saved) ? saved : undefined);
 }
 
-export function useRoutine(userId: string, slug: string, st?: HouseState) {
-  const key = 'pg:activity:' + userId + ':' + slug;
-  const [now, setNow] = useState(Date.now);
-  const [selection, setSelection] = useState(() => ({ key, choice: readChoice(key) }));
-  const desk = !!houseRoom(slug, 'work');
-  const choice = selection.key === key ? selection.choice : readChoice(key);
-  const manual = !!choice && choice.until > now && (choice.scene !== 'work' || desk);
+export function useRoutine(userId: string, home: string, st?: HouseState) {
+  const key = 'pg:life:v2:' + userId;
   const winter = scenery() !== 'normal';
-  const next = schedule(manual ? choice.until : now, !!st?.goalDone, desk, winter);
-  const wake = manual ? choice.until : next.nextAt;
-  const scene = manual ? choice.scene : next.current;
+  const goalDone = !!st?.goalDone;
+  const world = { home, winter, goalDone };
+  const [clock, setClock] = useState(Date.now);
+  const [state, setState] = useState(() => ({ key, life: load(key, world, clock) }));
+  const life = state.key === key ? state.life : load(key, world, clock);
+
   useEffect(() => {
+    if (!userId || !home) return;
+    let active: Life = state.key === key ? state.life : load(key, { home, winter, goalDone }, Date.now());
     let timer: ReturnType<typeof setTimeout>;
-    const refresh = () => {
+    let saved: Life | undefined;
+    function tick() {
       clearTimeout(timer);
       if (document.hidden) return;
-      const time = Date.now();
-      setNow(time);
-      // Also update the displayed local clock once per minute.
-      timer = setTimeout(refresh, Math.max(100, Math.min(wake - time, 60000 - time % 60000) + 10));
+      const now = Date.now();
+      active = advance(now, { home, winter, goalDone }, active.seed, active);
+      if (active !== saved) {
+        saved = active;
+        setState({ key, life: active });
+        store.set(key, JSON.stringify(active));
+      }
+      setClock(now);
+      const arrival = active.start + walkMs;
+      const next = arrival > now ? arrival : Math.min(active.end, now + 2000);
+      timer = setTimeout(tick, Math.max(40, next - now + 5));
+    }
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
     };
-    refresh();
-    document.addEventListener('visibilitychange', refresh);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [wake, key]);
+  }, [key, userId, home, winter, goalDone]);
 
-  function choose(action: Activity | null) {
-    const time = Date.now();
-    const value = action ? { scene: action, until: time + 300_000 } : null;
-    if (value) store.set(key, JSON.stringify(value));
-    else store.remove(key);
-    setNow(time);
-    setSelection({ key, choice: value });
-  }
-  const changesOnResume = manual && scene !== next.current;
-  return { scene, manual, choose, now, next: changesOnResume ? next.current : next.next, nextAt: changesOnResume ? wake : next.nextAt };
+  return {
+    life,
+    scene: life.scene,
+    now: clock,
+    moving: clock < life.start + walkMs && life.from !== life.scene,
+    needs: needsAt(life, clock),
+    winter,
+  };
 }
