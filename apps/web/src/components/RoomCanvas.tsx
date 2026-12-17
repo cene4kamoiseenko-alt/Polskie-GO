@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { useReducedMotion } from '../lib/motion';
 import { useWear } from '../lib/look';
 import { bobek } from '../lib/room/bobek';
-import { facing, height, interior, lights, roomFor, width } from '../lib/room/interior';
+import { height, interior, lights, loadRoom, roomFor, width } from '../lib/room/interior';
 import { walkMs, type Life } from '../lib/routine';
 
 type Props = { home: string; winter: boolean; life?: Life; reaction?: number; dark?: boolean };
@@ -19,7 +19,7 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
   const preview = !life;
   useEffect(() => {
     const canvas = ref.current!;
-    const c = canvas.getContext('2d', { alpha: false });
+    const c = canvas.getContext('2d');
     if (!c) return;
     const bg = document.createElement('canvas');
     const layer = bg.getContext('2d');
@@ -28,22 +28,21 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
     canvas.width = bg.width = Math.round(width * ratio);
     canvas.height = bg.height = Math.round(height * ratio);
     layer.scale(ratio, ratio);
-    const room = roomFor(home);
-    const city = new Image();
+    let art: Awaited<ReturnType<typeof loadRoom>> | undefined;
+    let disposed = false;
     let frame = 0,
       last = -100,
       visible = true;
     function draw() {
-      if (!visible || document.hidden) return;
+      if (!art || !visible || document.hidden) return;
       c!.drawImage(bg, 0, 0);
       c!.save();
       c!.scale(ratio, ratio);
       c!.lineJoin = c!.lineCap = 'round';
-      facing(c!, room.mirror);
       const { life, reaction, santa } = actor.current;
       const now = reduced && life ? life.start + walkMs + 900 : Date.now();
-      lights(c!, reduced ? 0 : now / 1000, winter);
-      if (life) bobek(c!, life, now, santa, !!reaction, room.mirror);
+      lights(c!, reduced ? 0 : now / 1000, winter, home);
+      if (life) bobek(c!, life, now, santa, !!reaction, art);
       c!.restore();
     }
     function loop(ms: number) {
@@ -55,18 +54,21 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
     }
     function refresh() {
       cancelAnimationFrame(frame);
-      if (!visible || document.hidden) return;
+      if (!art || !visible || document.hidden) return;
       draw();
       if (!preview && !reduced) frame = requestAnimationFrame(loop);
     }
-    function build() {
-      interior(layer!, home, winter, dark, city);
-      draw();
-    }
     paintFrame.current = draw;
-    build();
-    city.onload = build;
-    city.src = room.view;
+    loadRoom(home, preview)
+      .then((images) => {
+        if (disposed) return;
+        art = images;
+        interior(layer!, winter, dark, images);
+        refresh();
+      })
+      .catch(() => {
+        // The room photograph remains visible if an atlas fails to decode.
+      });
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       refresh();
@@ -76,12 +78,20 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
     refresh();
     return () => {
       paintFrame.current = () => {};
-      city.onload = null;
+      disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [home, winter, dark, preview, reduced]);
   useEffect(() => paintFrame.current(), [life, reaction, santa]);
-  return <canvas ref={ref} className="room-canvas" data-interior={home} aria-hidden />;
+  return (
+    <canvas
+      ref={ref}
+      className="room-canvas"
+      style={{ backgroundImage: `url(${roomFor(home).view})` }}
+      data-interior={home}
+      aria-hidden
+    />
+  );
 });
