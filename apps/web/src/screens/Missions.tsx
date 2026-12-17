@@ -1,6 +1,5 @@
 /** «Польська в житті»: список місій-історій з реальних ситуацій у Польщі. */
 import { useQuery } from '@tanstack/react-query';
-import { motion } from '../lib/motion';
 import { Fragment, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT, type TKey } from '../i18n';
@@ -12,7 +11,7 @@ import { MissionCard, missionHref, missionsQuery } from '../components/MissionCa
 import { ChannelSheet } from '../components/ChannelSheet';
 import { Scene } from '../components/Illustrations';
 import { PassCard, TopStats } from './Home';
-import { questLifeThumb } from '../lib/screenArt';
+import { CityScene } from '../components/CityScene';
 
 const CATS: { id: string; key: TKey }[] = [
   { id: 'all', key: 'life_cat_all' },
@@ -42,28 +41,20 @@ export default function MissionsScreen() {
   // Миссия канала — первой во «Все»: это и реклама канала, и самая длинная история.
   const list = missions.filter((m) => cat === 'all' || m.category === cat).sort((a, b) => (cat === 'all' ? Number(!!b.channel) - Number(!!a.channel) : 0));
   const done = missions.filter((m) => m.completions > 0).length;
-  const lifeArt = questLifeThumb();
+  const suggested = list.find((m) => !m.locked && m.inProgress != null)
+    ?? list.find((m) => !m.locked && !m.completions) ?? list.find((m) => !m.locked);
   return (
     <div ref={swipe.ref} className="space-y-0 pb-6" data-tab-swipe="life">
       <ChannelSheet open={channelOpen} onClose={() => setParams({}, { replace: true })} />
-      {/* Вкладка нижней панели (2026-11-15): без кнопки «Назад», шапка как у остальных вкладок.
-          Герой — кадр владельца «Sklep 24h» (раньше миниатюра входа в миссии на экране квестов): Бобек слева, текст — на небе справа. */}
       <TopStats compact />
-      <div className="flex items-end justify-between gap-3 px-4 pb-2.5 pt-1">
-        <h1 className="screen-title">{t('life_title')}</h1>
-        <span className="life-progress-chip shrink-0" aria-label={t('life_progress', { n: done, total: missions.length })}>
-          <Icon name="check" size={14} strokeWidth={3} /> {done}/{missions.length}
-        </span>
-      </div>
-      {/* Кадр без текста поверх: на нём своя вывеска «SKLEP 24h», заголовок над ним (раньше ложился на вывеску). */}
-      <div className="life-hero relative mx-4 aspect-[16/8] overflow-hidden rounded-[28px]" style={{ background: 'linear-gradient(180deg,#8ED3F7,#DDF2FF)' }}>
-        {lifeArt ? (
-          <img src={lifeArt} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '0% 70%' }} decoding="async" draggable={false} data-quest-art="life" />
-        ) : (
-          <Scene name="shop-corner" className="absolute inset-0 h-full w-full" />
-        )}
-      </div>
-      <p className="muted mx-4 mt-2.5 text-sm font-semibold leading-snug">{t('life_subtitle')}</p>
+      <CityScene scene="square" className="mission-scene">
+        <span className="scene-count"><Icon name="check" size={15} strokeWidth={3} />{done} / {missions.length}</span>
+        <h1>{t('life_title')}</h1>
+        {suggested && <button className="scene-start" onClick={() => { haptic.tap(); nav(missionHref(suggested)); }}>
+          {suggested.inProgress ? t('quests_resume') : t('life_start')} <Icon name="arrow-right" size={16} />
+        </button>}
+      </CityScene>
+      <p className="muted mx-4 mt-3 text-sm font-bold leading-snug">{t('life_subtitle')}</p>
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {CATS.map((c) => (
           <button key={c.id} onClick={() => { haptic.select(); setCat(c.id); }} className={cx('chip shrink-0 !py-1.5 transition-colors', cat === c.id && 'chip-on')} aria-pressed={cat === c.id}>

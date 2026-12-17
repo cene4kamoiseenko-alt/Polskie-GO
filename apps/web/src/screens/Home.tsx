@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT, type TKey } from '../i18n';
 import { api, apiEarly } from '../lib/api';
+import { Snow } from '../components/Snow';
+import { markets, saveScenery, scenery, type Scenery } from '../lib/winter';
 import square from '../assets/home/square.webp';
 import { brandAsset } from '../lib/assets';
 import { useJourney, useMe, useQuests, useRefreshAll } from '../lib/queries';
@@ -102,7 +104,7 @@ export const TASK_ART: Record<string, ArtName> = {
 function heroBeaverFor(width: number) {
   // Leave space for the location, a jump and a two-line speech bubble.
   const height = typeof window === 'undefined' ? 844 : window.innerHeight;
-  return Math.round(Math.max(174, Math.min(308, width * .7, height * .32)));
+  return Math.round(Math.max(208, Math.min(385, width * .89, height * .409)));
 }
 function useHeroBeaverSize() {
   const [size, setSize] = useState(() => heroBeaverFor(typeof window === 'undefined' ? 390 : window.innerWidth));
@@ -428,6 +430,9 @@ export function HomeScreen() {
   }, [current?.slug, current?.color, current?.namePl]); // eslint-disable-line react-hooks/exhaustive-deps
   const rank = rankFor(me.progress.level);
   const heroBeaver = useHeroBeaverSize();
+  const [backdrop, setBackdrop] = useState<Scenery>(() => scenery());
+  const [marketOpen, setMarketOpen] = useState(false);
+  const winter = backdrop !== 'normal';
   const active = me.activeLesson;
   const lesson = active
     ? journey.data?.cities.flatMap(c => c.routes.flatMap(r => r.lessons)).find(l => l.id === active.lessonId)
@@ -446,10 +451,13 @@ export function HomeScreen() {
       <ChannelInvite blocked={comebackOpen} />
 
       <section className="home-hero">
-        <div className="home-square" style={{ height: heroBeaver + 139 }}>
-          {slug === 'warszawa'
+        <div className="home-square" data-scenery={backdrop} style={{ height: heroBeaver + 145 }}>
+          {winter ? (
+            <img key={backdrop} className="market-picture absolute inset-0 h-full w-full object-cover" alt={t(backdrop === 'day' ? 'winter_day' : 'winter_night')} src={markets[backdrop]} decoding="async" />
+          ) : slug === 'warszawa'
             ? <img className="absolute inset-0 h-full w-full object-cover" alt="" src={square} decoding="async" />
-            : <CityHero slug={slug} color={shown?.color ?? '#36B9FF'} sign={false} name={city} height={heroBeaver + 139} eager />}
+            : <CityHero slug={slug} color={shown?.color ?? '#36B9FF'} sign={false} name={city} height={heroBeaver + 145} eager />}
+          {winter && <Snow />}
           <TopStats />
           <div className="home-hero-info">
             <button onClick={() => { haptic.tap(); nav('/map'); }} aria-label={t('home_cur_city') + ' · ' + city}>
@@ -461,8 +469,29 @@ export function HomeScreen() {
               <span className="truncate">{rank}</span>
             </button>
           </div>
+          <div className="market-actions">
+            <button type="button" aria-label={t('winter_change')} aria-haspopup="dialog" onClick={() => { haptic.tap(); setMarketOpen(true); }}>
+              <Icon name="image" size={22} />
+            </button>
+            <button type="button" className="market-present" aria-label={t('winter_skin')} onClick={() => { haptic.tap(); nav('/shop?gift=mikolaj'); }}>
+              <Art name="gift" size={35} />
+            </button>
+          </div>
           <div className="home-hero-beaver"><HeroBeaver size={heroBeaver} mood="wave" /></div>
         </div>
+        <Sheet open={marketOpen} onClose={() => setMarketOpen(false)} label={t('winter_change')}>
+          <h2 className="screen-title">{t('winter_change')}</h2>
+          <div className="market-picker">
+            {(['day', 'night', 'normal'] as const).map((theme) => (
+              <button key={theme} type="button" data-market={theme} aria-pressed={backdrop === theme}
+                onClick={() => { haptic.select(); saveScenery(theme); setBackdrop(theme); setMarketOpen(false); }}>
+                <img alt="" src={theme === 'normal' ? square : markets[theme]} />
+                <span>{t(theme === 'normal' ? 'winter_normal' : theme === 'day' ? 'winter_day' : 'winter_night')}</span>
+                {theme === backdrop && <Icon name="check" size={20} />}
+              </button>
+            ))}
+          </div>
+        </Sheet>
         <div className="lesson-ticket">
           <div className="lesson-caption">
             <span>{lesson?.cefr ?? current?.cefr ?? me.progress.languageLevel} · {number ? t('stage_lesson_n', { n: number, total: lessons.length }) : city}</span>
@@ -632,20 +661,17 @@ export function PassCard() {
   );
 }
 
-/**
- * «Сьогодні»: три щоденні завдання й скриня. Кожен стан окремий — завантаження, немає зв'язку,
- * помилка з повтором, порожній день, усе виконано, — щоб на головній не висіли вічні скелетони.
- */
-function TodayTasks({ lessonId }: { lessonId?: string }) {
-  const { t, tr } = useT();
+export function DailyChest({ chest, dailyCount, inQuests = false }: {
+  chest: NonNullable<ReturnType<typeof useQuests>['data']>['chest'];
+  dailyCount: number;
+  inQuests?: boolean;
+}) {
+  const { t } = useT();
   const nav = useNavigate();
   const toast = useToast();
   const refresh = useRefreshAll();
-  const quests = useQuests();
   const [claiming, setClaiming] = useState(false);
-  const taskAction = (slug: string) =>
-    slug === 'd-listening-5' || slug === 'd-reviews-15' ? '/practice/FIVE_MIN' : slug === 'd-dialogue-1' ? '/life' : lessonId ? `/lesson/${lessonId}` : '/learn';
-
+  const ready = chest?.ready && !chest.claimed;
   const claimChest = async () => {
     if (claiming) return;
     setClaiming(true);
@@ -655,13 +681,53 @@ function TodayTasks({ lessonId }: { lessonId?: string }) {
       sfx.win();
       toast(t('home_chest_got', { xp: r.xp, zl: r.zlotki }), '🎁');
       await refresh();
-    } catch {
+    } catch (error) {
+      toast(t('toast_error', { msg: (error as Error).message }), '⚠️');
       await refresh();
     } finally {
       setClaiming(false);
     }
   };
 
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.18 }}
+      disabled={claiming || (inQuests && !ready)}
+      onClick={() => ready ? void claimChest() : nav('/quests')}
+      className={cx('chest-card flex w-full items-center gap-3 text-left', ready && 'is-ready')}
+      aria-label={t('home_big_reward')}
+    >
+      <motion.span className="shrink-0" animate={ready ? { rotate: [0, -8, 8, -4, 0], scale: [1, 1.08, 1] } : undefined} transition={{ repeat: Infinity, duration: 1.6, repeatDelay: 0.6 }}>
+        <Art name="gift" size={44} />
+      </motion.span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-black leading-tight text-white">{t('home_big_reward')}</span>
+        <span className="mt-0.5 block text-[12px] font-bold leading-snug text-mist">
+          {chest?.claimed ? `✓ ${t('home_claimed')}` : `${chest?.done ?? 0}/${chest?.total ?? dailyCount} · ${t('home_big_reward_d')}`}
+        </span>
+      </span>
+      {ready && <span className="btn btn-xp shrink-0 !min-h-[36px] !px-3 text-sm">{t('home_claim')}</span>}
+    </motion.button>
+  );
+}
+
+export function taskAction(slug: string, lessonId?: string) {
+  if (slug === 'w-city-1') return '/map';
+  if (slug.includes('listening') || slug.includes('reviews')) return '/practice/FIVE_MIN';
+  if (slug.includes('dialogue')) return '/life';
+  return lessonId ? '/lesson/' + lessonId : '/learn';
+}
+
+/**
+ * «Сьогодні»: три щоденні завдання й скриня. Кожен стан окремий — завантаження, немає зв'язку,
+ * помилка з повтором, порожній день, усе виконано, — щоб на головній не висіли вічні скелетони.
+ */
+function TodayTasks({ lessonId }: { lessonId?: string }) {
+  const { t, tr } = useT();
+  const nav = useNavigate();
+  const quests = useQuests();
   const data = quests.data;
   const daily = data?.daily.slice(0, 3) ?? [];
   const chest = data?.chest;
@@ -702,7 +768,7 @@ function TodayTasks({ lessonId }: { lessonId?: string }) {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.05 * i }}
-                onClick={() => { haptic.tap(); nav(done ? '/quests' : taskAction(q.slug)); }}
+                onClick={() => { haptic.tap(); nav(done ? '/quests' : taskAction(q.slug, lessonId)); }}
                 className={cx('task-card flex w-full items-center gap-3 text-left', done && 'is-done')}
               >
                 {/* Стикеры владельца (2026-11-28) с белой обводкой: плашка под ними не нужна. */}
@@ -722,25 +788,7 @@ function TodayTasks({ lessonId }: { lessonId?: string }) {
               </motion.button>
             );
           })}
-          <motion.button
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.18 }}
-            onClick={() => (chest?.ready && !chest.claimed ? void claimChest() : nav('/quests'))}
-            className={cx('chest-card flex w-full items-center gap-3 text-left', chest?.ready && !chest.claimed && 'is-ready')}
-            aria-label={t('home_big_reward')}
-          >
-            <motion.span className="shrink-0" animate={chest?.ready && !chest.claimed ? { rotate: [0, -8, 8, -4, 0], scale: [1, 1.08, 1] } : undefined} transition={{ repeat: Infinity, duration: 1.6, repeatDelay: 0.6 }}>
-              <Art name="gift" size={44} />
-            </motion.span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-black leading-tight text-white">{t('home_big_reward')}</span>
-              <span className="mt-0.5 block text-[12px] font-bold leading-snug text-mist">
-                {chest?.claimed ? `✓ ${t('home_claimed')}` : `${chest?.done ?? 0}/${chest?.total ?? daily.length} · ${t('home_big_reward_d')}`}
-              </span>
-            </span>
-            {chest?.ready && !chest.claimed && <span className="btn btn-xp shrink-0 !min-h-[36px] !px-3 text-sm">{t('home_claim')}</span>}
-          </motion.button>
+          <DailyChest chest={chest} dailyCount={daily.length} />
         </div>
         {allDone && (
           <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-bold leading-tight" role="status">

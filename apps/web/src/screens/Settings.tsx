@@ -9,6 +9,7 @@
  * проявляется из размытия, отметка выбора перетекает между вариантами (layoutId), тема меняется круговым раскрытием
  * от места нажатия (View Transitions). Выбор применяется сразу (оптимистично), сервер догоняет. «Меньше анимаций» — без движения.
  */
+import { CityScene } from '../components/CityScene';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon, type LineIconName } from '../components/Icon';
 import type { StudyLevel, UiLang } from '@polski-go/shared';
@@ -27,7 +28,6 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from '../lib/m
 import { speak, type SpeechOutcome } from '../lib/audio';
 import { PronHint } from '../components/PronHint';
 import { CopyCode } from '../components/CopyCode';
-import { Beaver } from '../components/Beaver';
 
 /**
  * Значки только этого экрана — здесь, а не в общем Icon: экран грузится отдельным чанком, общий набор — в JS холодного старта
@@ -329,28 +329,20 @@ export default function SettingsScreen() {
   const levelName = (v: 'base' | StudyLevel) => (v === 'base' ? t('set_study_base') : v);
 
   return (
-    <div className="space-y-5 px-4 pb-10">
+    <div className="preferences space-y-5 px-4 pb-10">
       <ScreenHeader title={t('set_title')} />
 
-      {/* Строка аккаунта, как в настройках телефона (владелец 2026-11-25: шапка с показателями выглядела как профиль): Бобек игрока
-          в круге, имя, имя Бобека; вся строка открывает шторку профиля. */}
-      <button type="button" className="set-account" data-settings-hero data-edit-profile aria-label={t('set_profile_edit')} onClick={() => { haptic.tap(); setSheet('profile'); }}>
-        <span className="set-account-avatar" data-hero-avatar aria-hidden>
-          <span className="set-account-beaver">
-            <Beaver mood="happy" size={74} animate={false} />
-          </span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[19px] font-black leading-tight">{me.profile.displayName || t('set_player')}</span>
-          <span className="mt-0.5 block truncate text-[13.5px] font-bold text-[var(--text-muted)]">{t('set_hero_bobek', { name: me.profile.beaverName })}</span>
-        </span>
-        <span className="set-account-edit" aria-hidden>
-          <SetIcon name="pencil" size={16} strokeWidth={2.4} />
-        </span>
+      <button type="button" className="settings-person" data-settings-hero data-edit-profile
+        aria-label={t('set_profile_edit')} onClick={() => { haptic.tap(); setSheet('profile'); }}>
+        <CityScene scene="evening">
+          <strong>{me.profile.displayName || t('set_player')}</strong>
+          <span>{t('set_hero_bobek', { name: me.profile.beaverName })}</span>
+          <span className="scene-edit"><SetIcon name="pencil" size={15} strokeWidth={2.4} />{t('set_profile_edit')}</span>
+        </CityScene>
       </button>
 
       {/* Плитки: текущее значение, тап — шторка выбора. */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="preferences-grid grid grid-cols-2 gap-3">
         <Tile k="lang" icon="globe" tone="sky" label={t('set_tile_lang')} value={LANGS.find(([v]) => v === s.uiLanguage)?.[1] ?? ''} onOpen={() => setSheet('lang')} />
         <Tile k="theme" icon="palette" tone="violet" label={t('set_theme')} value={themeName(s.theme)} onOpen={() => setSheet('theme')} />
         <Tile k="goal" icon="target" tone="orange" label={t('set_tile_goal')} value={t('set_min', { n: s.dailyGoalMinutes })} sub={goalKey ? t(goalKey) : ''} onOpen={() => setSheet('goal')} />

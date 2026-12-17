@@ -17,9 +17,9 @@ import { disposeEnv, login } from './helpers';
 afterAll(disposeEnv);
 
 describe('награды-костюмы', () => {
-  it('их ровно 6: сирена, гном, обважанек, бариста, повар, пилот', () => {
+  it('шесть наград и рождественский подарок', () => {
     const rewards = ITEMS.filter((i) => i.slot === 'COSTUME' && i.rewardOnly && !RETIRED_LOOKS.has(i.slug)).map((i) => i.slug).sort();
-    expect(rewards).toEqual(['costume-barista', 'costume-chef', 'costume-conductor', 'costume-krasnal', 'costume-syrenka', 'obwarzanek']);
+    expect(rewards).toEqual(['costume-barista', 'costume-chef', 'costume-conductor', 'costume-krasnal', 'costume-mikolaj', 'costume-syrenka', 'obwarzanek']);
   });
 
   it('прежние награды сохраняются, новые предметы магазина не выдаются за города и миссии', () => {

@@ -1,9 +1,10 @@
+import { useRoutine } from '../lib/useRoutine';
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '../i18n';
 import { useInView } from '../lib/motion';
-import { HOMES, houseQuery, houseRoom, isNight, num, stateScene } from '../lib/house';
+import { HOMES, houseQuery, houseRoom, num } from '../lib/house';
 import { useMe } from '../lib/queries';
 import { haptic } from '../lib/telegram';
 import { Art } from './GameArt';
@@ -20,13 +21,14 @@ export function HouseCard() {
   const me = useMe().data!;
   const st = useQuery(houseQuery).data;
   const slug = st?.home ?? me.outfit.home ?? 'housing-opole';
-  const art = houseRoom(slug, stateScene(slug, st));
+  const { scene } = useRoutine(me.id, slug, st);
+  const art = houseRoom(slug, scene);
   // Фото — узкий вариант (@640) и только когда карточка на экране: на главной она ниже первого экрана и не должна грузиться со стартом (бюджет картинок, scripts/perf.ts).
   const small = art?.srcSet?.split(' ')[0] ?? art?.src;
   const box = useRef<HTMLSpanElement>(null);
   const seen = useInView(box, { once: true });
   const left = Math.max(0, (st?.goalXp ?? me.today.goalXp) - (st?.xp ?? me.today.xp));
-  const status = isNight() ? t('house_state_night') : st?.goalDone ? t('house_state_done') : t('house_state_wait', { n: left });
+  const status = scene === 'sleep' ? t('house_state_night') : st?.goalDone ? t('house_state_done') : t('house_state_wait', { n: left });
   const bonusReady = !!st && st.goalDone && !st.claimed;
   // Дом откликается на серию: с серией — тёплый свет, серия прервалась — дом «остыл» (приглашение вернуться, а не упрёк).
   const streak = me.progress.streak;

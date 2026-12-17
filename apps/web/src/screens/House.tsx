@@ -1,29 +1,37 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT } from '../i18n';
+import { useRoutine } from '../lib/useRoutine';
+import { Snow } from '../components/Snow';
+import { useT, type TKey } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { sfx } from '../lib/audio';
-import { HOMES, houseQuery, houseRoom, isNight, num, stateScene, type HouseScene, type HouseState } from '../lib/house';
+import { HOMES, houseQuery, houseRoom, num, type HouseScene, type HouseState } from '../lib/house';
 import { haptic } from '../lib/telegram';
 import { useMe, useRefreshAll, useShop } from '../lib/queries';
 import type { ShopItem } from '../lib/types';
 import { Art } from '../components/GameArt';
 import { Icon } from '../components/Icon';
-import { Progress, ScreenHeader, ScreenSkeleton, Sheet, cx, useToast } from '../components/ui';
+import { ErrorState, Progress, ScreenHeader, ScreenSkeleton, Sheet, cx, useToast } from '../components/ui';
 
-/**
- * Домик Бобека (2026-11-02, переработан 2026-11-03 — docs/HOUSING.md). Квартиры (Opole бесплатно, Łódź, Kraków, Warszawa) покупаются за Złotki и переключаются
- * (сервер: `/shop/buy`, `/inventory/equip`, слот HOUSING). Сцена — готовая картинка с Бобром — показывает день игрока: ночью спит, цель дня выполнена — пьёт чай,
- * иначе ждёт урок (кнопки сцен — посмотреть другие, выбор живёт до ухода с экрана). Смысл домика — «домашний бонус»: за выполненную цель дня квартира даёт Złotki,
- * чем лучше квартира, тем больше (`/house`, `/house/bonus`, services/house.ts). Интерьер убран (владелец: «он никак не меняется»).
- */
-const SCENES: { key: HouseScene; label: 'house_scene_read' | 'house_scene_sleep' | 'house_scene_work' | 'house_scene_tea'; icon: string }[] = [
+const SCENES: { key: HouseScene; label: TKey; icon: string }[] = [
   { key: 'read', label: 'house_scene_read', icon: '📖' },
-  { key: 'sleep', label: 'house_scene_sleep', icon: '🌙' },
-  { key: 'work', label: 'house_scene_work', icon: '💻' },
+  { key: 'game', label: 'house_game', icon: '🎮' },
+  { key: 'window', label: 'house_window', icon: '🪟' },
+  { key: 'sport', label: 'house_sport', icon: '🏋️' },
+  { key: 'meal', label: 'house_meal', icon: '🥟' },
+  { key: 'bricks', label: 'house_bricks', icon: '🧱' },
   { key: 'tea', label: 'house_scene_tea', icon: '☕' },
+  { key: 'tree', label: 'house_tree', icon: '🎄' },
+  { key: 'work', label: 'house_scene_work', icon: '💻' },
+  { key: 'sleep', label: 'house_scene_sleep', icon: '🌙' },
 ];
+const phrases: Record<HouseScene, string> = {
+  read: 'Czytam książkę.', game: 'Gram na komputerze.', window: 'Patrzę przez okno.',
+  sport: 'Ćwiczę!', meal: 'Jem pierogi.', bricks: 'Buduję zamek z klocków.',
+  tea: 'Piję herbatę.', tree: 'Ubieram choinkę.', work: 'Pracuję.', sleep: 'Dobranoc!',
+};
+const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
 /** Обложка квартиры в списке: читающий Бобёр, а если такой сцены нет — первая из имеющихся. */
 const cover = (slug: string) => {
@@ -49,7 +57,7 @@ function SceneImage({ art, alt, sizes }: { art: { src: string; srcSet?: string }
       alive = false;
     };
   }, [art.src, art.srcSet, shown.src, sizes]); // art собирается заново на каждом рендере — в зависимостях только его адреса
-  return <img src={shown.src} srcSet={shown.srcSet} sizes={sizes} alt={alt} className="absolute inset-0 h-full w-full object-cover" decoding="async" draggable={false} />;
+  return <img src={shown.src} srcSet={shown.srcSet} sizes={sizes} alt={alt} className="absolute inset-0 h-full w-full object-cover" decoding="sync" {...{ fetchpriority: 'high' }} draggable={false} />;
 }
 
 export default function HouseScreen() {
@@ -64,22 +72,29 @@ export default function HouseScreen() {
   const [confirm, setConfirm] = useState<ShopItem | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const [chosen, setChosen] = useState<HouseScene | null>(null);
-  if (!me || shop.isLoading) return <ScreenSkeleton />;
+  const [reaction, react] = useState(0);
 
   const balance = shop.data?.balance ?? 0;
   const st: HouseState | undefined = house.data;
   const homes = (shop.data?.items ?? []).filter((i) => i.slot === 'HOUSING');
-  const current = homes.find((h) => h.equipped) ?? homes.find((h) => h.slug === me.outfit.home) ?? homes[0];
+  const current = homes.find((h) => h.equipped) ?? homes.find((h) => h.slug === me?.outfit.home) ?? homes[0];
   const currentHome = current ? HOMES[current.slug] : undefined;
-  /** Сцены, для которых есть картинка у выбранной квартиры. По умолчанию — сцена дня (stateScene); нажатая кнопка показывает другую до ухода с экрана. */
+  const routine = useRoutine(me?.id ?? '', current?.slug ?? 'housing-opole', st);
+  useEffect(() => {
+    if (!reaction) return;
+    const timeout = setTimeout(() => react(0), 4200);
+    return () => clearTimeout(timeout);
+  }, [reaction]);
+  useEffect(() => { react(0); }, [routine.scene]);
+  if (!me || shop.isLoading) return <ScreenSkeleton />;
+  if (shop.error) return <ErrorState error={shop.error} onRetry={() => shop.refetch()} />;
   const available = current ? SCENES.filter((x) => houseRoom(current.slug, x.key)) : [];
-  const auto: HouseScene = current ? stateScene(current.slug, st) : 'read';
-  const scene: HouseScene | null = (chosen && available.some((x) => x.key === chosen) ? chosen : available.some((x) => x.key === auto) ? auto : available[0]?.key) ?? null;
-  const pickScene = (v: HouseScene) => {
-    setChosen(v);
-    sfx.tap();
+  const { scene } = routine;
+  const pickScene = (value: HouseScene | null) => {
+    routine.choose(value);
+    react(0);
     haptic.select();
+    sfx.tap();
   };
 
   /** Запрос к серверу; после ответа обновляем всё, что могло измениться (профиль, магазин, баланс, бонус). */
@@ -120,18 +135,42 @@ export default function HouseScreen() {
     <div className="pb-6">
       <ScreenHeader title={t('house_title')} subtitle={me.profile.beaverName} />
 
-      <div className="relative mx-4 aspect-[3/2] overflow-hidden rounded-[28px] border-4 border-xp-dark bg-muted shadow-[var(--shadow-card)]" data-house-room={current?.slug} data-house-scene={scene ?? undefined}>
-        {hero && <SceneImage art={hero} alt={currentHome ? `${currentHome.pl} — ${sceneLabel}` : sceneLabel} sizes="(min-width: 576px) 544px, calc(100vw - 32px)" />}
-      </div>
-      {available.length > 1 && (
-        <div className="mx-4 mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(130px,1fr))]" role="group" aria-label={t('house_scene_t')} data-house-scenes>
-          {available.map((x) => (
-            <button key={x.key} type="button" className={cx('chip-tab justify-center', scene === x.key && 'is-active')} aria-pressed={scene === x.key} data-scene={x.key} onClick={() => pickScene(x.key)}>
-              <span aria-hidden="true">{x.icon}</span> {t(x.label)}
-            </button>
-          ))}
+      <section className="living-room mx-4" data-house-room={current?.slug} data-house-scene={scene}>
+        <button type="button" className="living-picture" aria-label={t('house_tap')} onClick={() => { haptic.tap(); react((r) => r + 1); }}>
+          {hero && <SceneImage art={hero} alt={currentHome ? currentHome.pl + ' · ' + sceneLabel : sceneLabel} sizes="(min-width: 576px) 544px, calc(100vw - 32px)" />}
+          {scene === 'window' && <span className="room-snow"><Snow /></span>}
+          <span key={scene} className={'room-effect room-' + scene} aria-hidden>
+            {[0, 1, 2].map((i) => <i key={i}>{scene === 'sleep' ? 'z' : scene === 'sport' ? '♪' : '✦'}</i>)}
+          </span>
+          {reaction > 0 && <>
+            <span className="room-love" key={reaction} aria-hidden>♥</span>
+            <span className="room-phrase" role="status">
+              <strong lang="pl">{phrases[scene]}</strong>
+              {t(`house_say_${scene}` as TKey)}
+            </span>
+          </>}
+          {!reaction && <span className="room-talk" aria-hidden>PL <Icon name="chat" size={16} /></span>}
+          <span className="room-clock">{clock(routine.now)}</span>
+        </button>
+        <div className="living-status">
+          <div className="min-w-0 flex-1">
+            <strong>{sceneLabel}</strong>
+            <span>{t('house_activity_next')} · {clock(routine.nextAt)} · {t(SCENES.find((x) => x.key === routine.next)!.label)}</span>
+          </div>
+          <button type="button" data-auto aria-pressed={!routine.manual} disabled={!routine.manual} onClick={() => pickScene(null)}>
+            <Icon name={routine.manual ? 'refresh' : 'check'} size={15} />
+            {t(routine.manual ? 'house_resume' : 'house_auto')}
+          </button>
         </div>
-      )}
+      </section>
+      <div className="house-activities mx-4" role="group" aria-label={t('house_choose')} data-house-scenes>
+        {available.map((x) => (
+          <button key={x.key} type="button" aria-pressed={scene === x.key} data-scene={x.key} onClick={() => pickScene(x.key)}>
+            <span aria-hidden>{x.icon}</span>{t(x.label)}
+          </button>
+        ))}
+      </div>
+      {house.error && <ErrorState error={house.error} onRetry={() => house.refetch()} />}
       {currentHome && (
         <div className="mx-4 mt-3">
           <h2 className="text-[22px] font-black leading-tight" lang="pl">{currentHome.pl}</h2>
@@ -147,7 +186,7 @@ export default function HouseScreen() {
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-black leading-tight">{t('house_bonus_t')}: +{st.bonus}</div>
               <div className="muted text-[12.5px] font-bold leading-snug">
-                {st.claimed ? t('house_bonus_claimed') : st.goalDone ? t('house_bonus_ready_d', { n: st.bonus }) : isNight() ? t('house_state_night') : t('house_state_wait', { n: left })}
+                {st.claimed ? t('house_bonus_claimed') : st.goalDone ? t('house_bonus_ready_d', { n: st.bonus }) : scene === 'sleep' ? t('house_state_night') : t('house_state_wait', { n: left })}
               </div>
             </div>
           </div>

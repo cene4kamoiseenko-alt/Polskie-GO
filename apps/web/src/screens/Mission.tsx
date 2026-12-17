@@ -114,7 +114,7 @@ function Intro({ run, onStart, onClose }: { run: MissionRun; onStart: () => void
   const library = missionLibraryImage(m.category, m.slug);
   const baked = hasBakedBobek(m.slug, m.season ?? null, m.category, library);
   return (
-    <div className="flex min-h-screen flex-col pb-32">
+    <div className="mission-brief flex min-h-screen flex-col pb-32">
       <div className="relative">
         <MissionScene slug={m.slug} scene={m.scene} season={m.season ?? null} category={m.category} library={library} lazy={false} className="block h-52 w-full" />
         <button onClick={onClose} className="absolute left-4 top-3 grid h-10 w-10 place-items-center rounded-full bg-elev shadow" aria-label="close">
@@ -123,7 +123,7 @@ function Intro({ run, onStart, onClose }: { run: MissionRun; onStart: () => void
         {/* Тимчасові кадри вже мають Бобека в картинці: другого поверх не малюємо. */}
         {!baked && (
           <motion.div className="absolute -bottom-6 right-3" data-intro-beaver initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 }}>
-            <Beaver mood={introMood(m.slug)} size={104} />
+            <Beaver mood={introMood(m.slug)} size={166} />
           </motion.div>
         )}
       </div>
@@ -131,7 +131,7 @@ function Intro({ run, onStart, onClose }: { run: MissionRun; onStart: () => void
         <div className="text-xs font-black uppercase tracking-widest text-pl-red">{t('life_title')}</div>
         <h1 className={cx('mt-1 text-[26px] font-black leading-tight', !baked && 'pr-24')}>{tr(m.title)}</h1>
         <p className="muted mt-2 font-semibold">{tr(m.intro)}</p>
-        <div className="card mt-4 flex gap-3 p-4">
+        <div className="mission-goal card mt-4 flex gap-3 p-4">
           <span className="icon-tile !h-11 !w-11 bg-brand text-white"><Icon name="target" size={22} /></span>
           <div>
             <div className="text-sm font-black uppercase tracking-wide text-brand-dark">{t('life_goal')}</div>
@@ -326,7 +326,7 @@ function Player({ run, onClose, onFinish }: { run: MissionRun; onClose: () => vo
 
   const revealed = !!feedback?.ok;
   return (
-    <div ref={swipeNext} className="flex min-h-screen flex-col pb-40" data-swipe-next={revealed ? 'ready' : undefined}>
+    <div ref={swipeNext} className="mission-play flex min-h-screen flex-col pb-40" data-swipe-next={revealed ? 'ready' : undefined}>
       {/* Вариант А: картинка места — над всеми шагами (не перезагружается), реплика — облачко на её нижнем крае. */}
       <MissionStage
         slug={run.mission.slug}
@@ -425,7 +425,7 @@ function Player({ run, onClose, onFinish }: { run: MissionRun; onClose: () => vo
                 transition={{ type: 'spring', stiffness: 380, damping: 16, delay: 0.1 }}
                 aria-hidden
               >
-                <Beaver mood={feedback.ok ? 'cheer' : 'think'} size={88} />
+                <Beaver mood={feedback.ok ? 'cheer' : 'think'} size={115} />
               </motion.div>
               <div className={cx('flex items-center gap-2 pr-24 text-lg font-black', feedback.ok ? 'text-brand-dark' : 'text-coral-dark')}>
                 <Icon name={feedback.ok ? 'check' : 'refresh'} size={22} strokeWidth={3} /> {t(feedback.ok ? 'life_correct' : 'life_wrong')}
@@ -527,7 +527,7 @@ function Summary({ run, result, onBack, onAgain }: { run: MissionRun; result: Mi
       <XpBurst from={beaverRef} target={xpRef} run={burst && result.xp > 0} onArrive={() => setPulse((p) => p + 1)} />
       <div className="text-center">
         <motion.div ref={beaverRef} className="mx-auto w-fit" initial={{ scale: 0.6, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}>
-          <Beaver mood="celebrate" size={150} />
+          <Beaver mood="celebrate" size={190} />
         </motion.div>
         <h1 className="mt-2 text-[28px] font-black leading-tight">{t('life_done_title')}</h1>
         <p className="muted font-bold">{tr(run.mission.title)}</p>

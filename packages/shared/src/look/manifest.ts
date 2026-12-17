@@ -107,6 +107,7 @@ export const LOOK_ITEMS: readonly LookItem[] = [
   pending('camera', 'ACCESSORY'),
   pending('map-paper', 'ACCESSORY'),
   // Костюми: цілісні картинки перехідного періоду
+  legacyCostume('costume-mikolaj', 'epic', SKIN_SLOTS, {}, 'Święty Mikołaj', false),
   legacyCostume('costume-barista', 'rare', ['top', 'accessory'], { backpack: 'backpack-travel' },
     'Сорочка, фартух, краватка, чашка кави (нова картинка 2026-11-07, docs/design/v21/skins): Бобер на повний зріст. Зелений рюкзак мандрівника — лише на картинці.', false),
   legacyCostume('costume-chef', 'rare', ['top', 'neck', 'accessory'], { headwear: 'hat-chef' },

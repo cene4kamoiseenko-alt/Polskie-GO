@@ -18,7 +18,13 @@ export interface Joints {
 // Coordinates in a 512 × 512 square, including the transparent margin. The
 // lower head contour follows the collar, leaving held items on the trunk.
 // Each forearm contour crosses the sleeve at the elbow, never at the fingers.
-export const joints: Record<Costume | 'wave' | 'hoodie', Joints> = {
+export const joints: Record<Costume | 'mikolaj' | 'wave' | 'hoodie', Joints> = {
+  mikolaj: {
+    neck: [311, 261], elbow: [419, 305], eyes: [[233, 149, 52, 53], [333, 141, 47, 51]],
+    head: 'M0 0H512V198L431 212L409 238Q380 263 330 275L295 277Q233 257 184 257L161 278H0Z',
+    forearm: 'M425 204L408 237L386 273Q395 314 442 329L490 300V204Z',
+    turn: .72, reach: .63,
+  },
   hoodie: {
     neck: [289, 261], elbow: [426, 290], eyes: [[260, 175, 54, 54], [357, 166, 49, 52]],
     head: 'M0 0H512V186L440 204L414 233L385 256Q346 282 297 277L197 263H0Z',

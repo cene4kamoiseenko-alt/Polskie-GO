@@ -299,7 +299,7 @@ export const LessonStage = memo(function LessonStage({ item, index, routeSlug, c
           }
           transition={{ duration: mood === 'correct' ? 0.6 : 0.4 }}
         >
-          <Beaver mood={MOOD[mood]} size={112} animate={mood === 'idle'} />
+          <Beaver mood={MOOD[mood]} size={162} animate={mood === 'idle'} />
         </motion.div>
         )}
         <AnimatePresence mode="wait">

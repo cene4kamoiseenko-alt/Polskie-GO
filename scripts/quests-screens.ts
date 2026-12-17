@@ -78,7 +78,7 @@ async function main() {
       const u = await userPage([w, h], '/quests', '[data-quest-art="hero"]');
       // ── 1. Баннер и «Польский в жизни» ──
       const hero = await loaded(u.page, '[data-quest-art="hero"]');
-      check(hero.ok, `${tag}: баннер — кадр Бобека-бариста загружен (${hero.src}, ${hero.w} px)`);
+      check(hero.ok, `${tag}: баннер — городской фон загружен (${hero.src}, ${hero.w} px)`);
       const heroBox = await box(u.page, '[data-quest-art="hero"]');
       const card = await u.page.locator('[data-quest-art="hero"]').evaluate((el) => {
         const r = (el.parentElement as HTMLElement).getBoundingClientRect();
@@ -88,14 +88,14 @@ async function main() {
       // Без именованных функций внутри evaluate: tsx оборачивает их в __name, которого нет на странице.
       const parts = await u.page.locator('[data-quest-art="hero"]').evaluate((el) => {
         const root = el.parentElement as HTMLElement, rr = root.getBoundingClientRect();
-        const rects = [root.querySelector('h1'), ...Array.from(root.querySelectorAll('.rounded-full'))].map((e) => (e ? e.getBoundingClientRect() : null));
+        const rects = [root.querySelector('h1'), ...['.scene-clock', '.scene-score', '.scene-actor'].map((selector) => root.querySelector(selector))].map((e) => (e ? e.getBoundingClientRect() : null));
         const inside = rects.map((r) => !!r && r.x >= rr.x - 0.5 && r.right <= rr.right + 0.5 && r.y >= rr.y - 0.5 && r.bottom <= rr.bottom + 0.5);
         return { title: inside[0], chips: inside.slice(1) };
       });
-      check(parts.title && parts.chips.length >= 2 && parts.chips.every(Boolean), `${tag}: заголовок и плашки внутри баннера (${parts.chips.length} плашки)`);
+      check(parts.title && parts.chips.length === 3 && parts.chips.every(Boolean), `${tag}: заголовок, таймер, прогресс и Бобек внутри баннера (${parts.chips.length} плашки)`);
       check(await u.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: нет горизонтальной прокрутки`);
 
-      // «Польский в жизни» — отдельная вкладка нижней панели (2026-11-15); кадр Sklep 24h теперь её герой, а не карточка в квестах.
+      // «Польский в жизни» — отдельная вкладка нижней панели (2026-11-15); городской фон теперь её герой, а не карточка в квестах.
       check(await u.page.locator('[data-quest-art="life"]').count() === 0, `${tag}: в квестах нет дубля входа в миссии (это вкладка «Миссии»)`);
       // Вкладки «Ежедневные / Недельные / Особые»: значки владельца (мишень, звезда, карта) 30 px над подписью, загружены, подписи целиком в своей вкладке.
       const tabImgs = await u.page.locator('[role=tab] img').evaluateAll((els) => els.map((e) => ({ ok: (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0, w: Math.round(e.getBoundingClientRect().width), src: (e as HTMLImageElement).currentSrc.split('/').pop() })));
@@ -130,12 +130,12 @@ async function main() {
       await u.page.screenshot({ path: `${OUT}/quests-special-${w}.png`, fullPage: true });
 
       if (w === 390) {
-        // «Польский в жизни» — вкладка «Миссии» нижней панели (2026-11-15); кадр Sklep 24h — в её шапке.
+        // «Польский в жизни» — вкладка «Миссии» нижней панели (2026-11-15); городской фон — в её шапке.
         await u.page.locator('nav a[data-tab="life"]').click();
         await u.page.waitForURL(/\/life$/, { timeout: 15_000 });
         await u.page.locator('[data-quest-art="life"]').waitFor({ timeout: 15_000 });
         const life = await loaded(u.page, '[data-quest-art="life"]');
-        check(life.ok, `390px: вкладка «Миссии» открывает /life, кадр Sklep 24h загружен (${life.src})`);
+        check(life.ok, `390px: вкладка «Миссии» открывает /life, городской фон загружен (${life.src})`);
       }
       await u.context.close();
     }

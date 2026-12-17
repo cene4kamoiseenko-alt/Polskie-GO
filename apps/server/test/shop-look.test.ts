@@ -309,3 +309,14 @@ describe('Надягання за ядром образу', () => {
     }
   });
 });
+
+it('Christmas gift is wearable without a purchase and does not unlock other rewards', async () => {
+  const { call, user } = await login();
+  const before = await balance(user.id);
+  const items = (await call('GET', '/api/shop')).body.items as { slug: string; owned: boolean }[];
+  expect(items.find((i) => i.slug === 'costume-mikolaj')).toMatchObject({ owned: true, price: 0 });
+  expect((await putOn(call, 'costume-mikolaj', true)).body.wear.COSTUME).toBe('costume-mikolaj');
+  expect((await putOn(call, 'costume-chef', true)).status).toBe(403);
+  expect((await putOn(call, 'costume-mikolaj', false)).body.wear.COSTUME).toBeUndefined();
+  expect(await balance(user.id)).toBe(before);
+});

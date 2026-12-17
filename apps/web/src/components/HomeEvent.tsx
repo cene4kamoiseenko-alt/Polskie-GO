@@ -1,10 +1,11 @@
+import { useRoutine } from '../lib/useRoutine';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import type { I18n } from '@polski-go/shared';
 import { useT } from '../i18n';
 import { useMe, useQuests, useRefreshAll } from '../lib/queries';
-import { houseQuery, houseRoom, stateScene } from '../lib/house';
+import { houseQuery, houseRoom } from '../lib/house';
 import { missionsQuery } from './MissionCard';
 import { SeasonCover } from './MissionScene';
 import { Art } from './GameArt';
@@ -36,7 +37,8 @@ export function HomeEvent() {
   const season = missions.data?.pass.current;
   const st = house.data;
   const home = st?.home ?? me.outfit.home;
-  const room = houseRoom(home, stateScene(home, st));
+  const { scene } = useRoutine(me.id, home, st);
+  const room = houseRoom(home, scene);
   const gift = me.premium.active && me.premium.giftReady;
   const chest = quests.data?.chest;
   const chestReady = !!chest?.ready && !chest.claimed;

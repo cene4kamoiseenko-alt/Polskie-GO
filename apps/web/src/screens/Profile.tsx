@@ -17,6 +17,8 @@ import { haptic } from '../lib/telegram';
 import { Beaver, BeaverLook } from '../components/Beaver';
 import { outfitLook, useTryOn } from '../lib/look';
 import { Art, type ArtName } from '../components/GameArt';
+import { scenery, markets } from '../lib/winter';
+import { Snow } from '../components/Snow';
 import evening from '../assets/home/evening.webp';
 import { CityHero } from '../components/CityHero';
 import { LEVEL_COLORS } from './Onboarding';
@@ -83,7 +85,7 @@ export default function ProfileScreen() {
   return (
     <div className="profile-page space-y-5 pb-4">
       <section className="profile-cover">
-        {city?.slug && city.slug !== 'warszawa'
+        {scenery() !== 'normal' ? <><img alt="" src={markets.night} className="absolute inset-0 h-full w-full object-cover" /><Snow /></> : city?.slug && city.slug !== 'warszawa'
           ? <CityHero slug={city.slug} color={cityRow?.color ?? '#394497'} name="" sign={false} evening height={255} className="absolute inset-0 !h-full" />
           : <img alt="" src={evening} className="absolute inset-0 h-full w-full object-cover" />}
         <div className="profile-shade" />

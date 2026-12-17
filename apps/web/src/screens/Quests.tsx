@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
-import { questHero, questStoryArt } from '../lib/screenArt';
+import { CityScene } from '../components/CityScene';
+import { questStoryArt } from '../lib/screenArt';
 import { useQuests, useRefreshAll } from '../lib/queries';
 import type { Quest } from '../lib/types';
 import { sfx } from '../lib/audio';
@@ -14,7 +15,7 @@ import { GameIcon, type IconName } from '../components/GameIcon';
 import { RewardModal, XPBadge, type Reward } from '../components/game';
 import { Skyline } from '../components/Scenery';
 import { EmptyState, ErrorState, Progress, ScreenSkeleton, cx, useToast } from '../components/ui';
-import { TASK_ART, TopStats } from './Home';
+import { DailyChest, TASK_ART, TopStats, taskAction } from './Home';
 import { Art } from '../components/GameArt';
 import { inkOn } from '../lib/color';
 import { useTabSwipe } from '../lib/swipe';
@@ -46,10 +47,17 @@ function questIcon(slug: string): IconName {
 /** Картка квесту: іконка, прогрес, нагорода або кнопка «Забрати». */
 export function QuestCard({ q, onClaim, busy }: { q: Quest; onClaim: (q: Quest) => void; busy: boolean }) {
   const { t, tr } = useT();
+  const nav = useNavigate();
   const done = q.status === 'COMPLETED';
   const claimed = q.status === 'CLAIMED';
   return (
-    <div className={cx('card flex items-center gap-3 p-3', done && 'ring-2 ring-xp', claimed && 'opacity-60')}>
+    <div className={cx('quest-task card relative flex items-center gap-3 p-3', done && 'ring-2 ring-xp', claimed && 'opacity-60')}>
+      {!done && !claimed && (
+        <button type="button" className="quest-open" aria-label={tr(q.title)}
+          onClick={() => { haptic.tap(); nav(taskAction(q.slug)); }}>
+          <Icon name="chevron-right" size={18} />
+        </button>
+      )}
       {/* Те же рисунки, что у этих заданий на главной: одно задание — одна картинка на всех экранах. */}
       {!claimed && TASK_ART[q.slug] ? (
         <Art name={TASK_ART[q.slug]} size={50} className="shrink-0" />
@@ -131,36 +139,21 @@ export default function QuestsScreen() {
   const claimable = (list: Quest[]) => list.filter((x) => x.status === 'COMPLETED').length;
   const list = lists[tab];
   const finished = list.filter((x) => x.status === 'COMPLETED' || x.status === 'CLAIMED').length;
-  const hero = questHero();
 
   return (
     <div ref={swipe.ref} className="space-y-4 pb-4" data-tab-swipe="quests">
       <TopStats compact />
 
-      {/* Герой-сцена: кадр владельца (Бобек-бариста на площади в Кракове), без файла — прежняя SVG-сцена */}
-      <div className="quest-hero relative mx-4 h-40 overflow-hidden rounded-[28px] shadow-[var(--shadow-card)]" style={{ background: `linear-gradient(180deg, #8ED3F7 0%, #DDF2FF 60%, ${active.color}66 100%)` }}>
-        {hero ? (
-          <>
-            <img src={hero.src} srcSet={hero.srcSet} sizes="(min-width: 576px) 540px, 92vw" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 40%' }} decoding="async" draggable={false} data-quest-art="hero" />
-            <div className="absolute inset-0 bg-gradient-to-r from-white/45 via-white/10 to-transparent" aria-hidden />
-          </>
-        ) : (
-          <Skyline className="absolute inset-x-0 bottom-0 w-full opacity-70" height={110} sky={false} />
+      <CityScene scene="harbour" className="quests-scene">
+        <h1>{t('quests_title')}</h1>
+        {tab === 'daily' && countdown && (
+          <span className="scene-clock"><Icon name="clock" size={15} />{t('quests_resets', { t: t('time_hm', countdown) })}</span>
         )}
-        <div className="quest-summary">
-          <h1 className="text-3xl font-black text-ink drop-shadow-[0_2px_0_rgba(255,255,255,0.8)]">{t('quests_title')}</h1>
-          <div className="mt-1 inline-flex items-center gap-1 text-xs font-extrabold text-ink">
-            <GameIcon name="timer" size={18} /> {t('quests_resets', { t: countdown ? t('time_hm', countdown) : '' })}
-          </div>
-          <div className="mb-1.5 mt-2 text-xs font-black text-ink">{t('quests_done_of', { n: finished, total: list.length })}</div>
-          <Progress value={finished} max={list.length} color="#2555b4" height={7} />
+        <div className="scene-score" key={tab}>
+          <div>{t('quests_done_of', { n: finished, total: list.length })}</div>
+          <Progress value={finished} max={list.length} color="#ffce58" height={8} />
         </div>
-        {!hero && (
-          <div className="absolute -bottom-2 right-1">
-            <Beaver mood="gift" size={140} />
-          </div>
-        )}
-      </div>
+      </CityScene>
 
       {/* Вкладки */}
       <div className="quest-tabs mx-4 grid grid-cols-3 gap-1" role="tablist">
@@ -191,10 +184,11 @@ export default function QuestsScreen() {
       ) : tab !== 'special' ? (
         <div className="space-y-2.5 px-4">
           {list.map((x, i) => (
-            <motion.div key={x.id ?? x.slug} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
+            <motion.div key={x.id ?? x.slug} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 4) * .045, duration: .24 }}>
               <QuestCard q={x} onClaim={claim} busy={busy} />
             </motion.div>
           ))}
+          {tab === 'daily' && q.chest && <DailyChest chest={q.chest} dailyCount={list.length} inQuests />}
         </div>
       ) : (
         <div className="space-y-4 px-4">

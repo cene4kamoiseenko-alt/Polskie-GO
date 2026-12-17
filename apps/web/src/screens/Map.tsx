@@ -14,6 +14,9 @@ import { api, ApiError } from '../lib/api';
 import { iconAsset } from '../lib/assets';
 import { CITY_ART, MAP_SPOTS, type MapSpot } from '@polski-go/shared';
 import { TopStats } from './Home';
+import { Snow } from '../components/Snow';
+import { scenery } from '../lib/winter';
+import { useSwipe } from '../lib/swipe';
 import { haptic } from '../lib/telegram';
 import { sfx } from '../lib/audio';
 
@@ -46,6 +49,8 @@ export default function MapScreen() {
   const map = useRef<MapHandle>(null);
   /** Выбранная точка карты (ключ MAP_SPOTS); по умолчанию — текущий город. */
   const [spot, setSpot] = useState<string | null>(null);
+  const [itinerary, setItinerary] = useState(false);
+  const closeItinerary = useCallback(() => setItinerary(false), []);
   const [sheet, setSheet] = useState(false);
   const [travel, setTravel] = useState<{ from: string; to: string } | null>(null);
   const [hud, hudH] = useHeight<HTMLDivElement>();
@@ -85,6 +90,20 @@ export default function MapScreen() {
     if (bar && active) bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
   }, [spot, journey.data?.currentCityId]);
 
+  const sorted = [...(journey.data?.cities ?? [])].sort((a, b) => a.order - b.order);
+  const visit = (target: JourneyCity | undefined) => {
+    const id = keyForCity(target?.slug);
+    if (!id || travel) return;
+    haptic.select();
+    setItinerary(false);
+    setSpot(id);
+    map.current?.focus(id);
+  };
+  const advance = (delta: number) => {
+    const at = sorted.findIndex((c) => spot ? c.slug === MAP_SPOTS[spot]?.city : c.id === journey.data?.currentCityId);
+    visit(sorted[at + delta]);
+  };
+  const swipeCard = useSwipe({ onLeft: () => advance(1), onRight: () => advance(-1) });
   if (journey.isLoading) return <ScreenSkeleton />;
   if (journey.error) return <ErrorState error={journey.error} onRetry={() => journey.refetch()} />;
   const j = journey.data!;
@@ -94,14 +113,13 @@ export default function MapScreen() {
   // Картка міста — завжди зі свіжих даних (після скрині чи уроку стан змінюється).
   const city = sel?.city ? j.cities.find((c) => c.slug === sel.city) : undefined;
   const completedCount = j.cities.filter((c) => c.completed).length;
-  const sorted = [...j.cities].sort((a, b) => a.order - b.order);
   const prevOf = (c: JourneyCity) => sorted[sorted.findIndex((x) => x.id === c.id) - 1];
   const stateWord: Record<SpotState, string> = { current: t('map_you_are_here'), done: t('map_completed'), open: t('map_st_open'), locked: t('map_st_locked'), none: t('map_not_in_route') };
 
   const select = (k: string) => {
     haptic.tap();
     setSpot(k);
-    map.current?.reveal(k);
+    map.current?.focus(k);
   };
 
   /** Следующий настоящий урок города: первый доступный по серверному состоянию. Карта ничего не открывает сама. */
@@ -130,6 +148,7 @@ export default function MapScreen() {
         zoomLabels={{ in: `${t('map_zoom')} +`, out: `${t('map_zoom')} −`, home: t('map_to_current') }}
       />
 
+      {scenery() !== 'normal' && <Snow />}
       {/* Шапка поверх карты: настоящие XP / серия / Złotki и прогресс путешествия */}
       {/* Одна строка поверх карты: прогресс путешествия вместо логотипа и настоящие серия / Złotki / Premium — верх карты (Гдыня) не закрыт. */}
       <div ref={hud} className="map-hud pointer-events-none absolute inset-x-0 top-0 z-[3] pb-2">
@@ -137,10 +156,11 @@ export default function MapScreen() {
           <TopStats
             compact
             left={
-              <h1 className="map-chip mr-auto min-w-0 shrink" aria-label={t('map_journey_d', { done: completedCount, total: j.cities.length })}>
+              <button type="button" className="map-chip route-index mr-auto min-w-0 shrink" aria-haspopup="dialog" aria-expanded={itinerary} onClick={() => { haptic.tap(); setItinerary(true); }} aria-label={t('map_journey_d', { done: completedCount, total: j.cities.length })}>
                 <Icon name="map" size={16} className="shrink-0 text-pl-red" />
                 <span className="truncate">{t('map_cities_short')}</span> <span className="shrink-0 text-pl-red">{completedCount}/{j.cities.length}</span>
-              </h1>
+                <Icon name="chevron-right" size={14} />
+              </button>
             }
           />
           <div className="flex justify-center px-4 pt-1.5">
@@ -164,19 +184,25 @@ export default function MapScreen() {
 
       {/* Компактная карточка выбранного города (не на полэкрана): название, реальный прогресс, переход в урок */}
       <div ref={card} className="map-tray absolute inset-x-3 bottom-3 z-[3]">
+        <div className="map-route-head">
+          <button type="button" onClick={() => setItinerary(true)} aria-haspopup="dialog" data-route-index>
+            <Icon name="map" size={17} />{t('map_journey')}<Icon name="chevron-right" size={15} />
+          </button>
+          <span>{city ? t('map_stage', { n: city.order }) + ' / ' + sorted.length : sel?.label}</span>
+        </div>
         <div ref={routeBar} className="map-route no-scrollbar" aria-label={t('map_journey')} role="group">
           {sorted.map((stop, index) => {
             const id = keyForCity(stop.slug);
             if (!id) return null;
             return <button type="button" key={id} lang="pl" aria-pressed={key === id}
-              onClick={() => { haptic.select(); setSpot(id); map.current?.focus(id); }}>
+              onClick={() => visit(stop)}>
               <span>{stop.completed ? <Icon name="check" size={13} /> : !stop.unlocked ? <Icon name="lock" size={12} /> : index + 1}</span>
               {stop.namePl}
             </button>;
           })}
         </div>
         {sel && (
-          <div className="map-card flex items-center gap-3 p-2.5" data-map-card={key ?? ''} data-state={city ? (city.id === j.currentCityId ? 'current' : city.completed ? 'done' : city.unlocked ? 'open' : 'locked') : 'none'}>
+          <div ref={swipeCard} key={key} className="map-card flex items-center gap-3 p-2.5" data-map-card={key ?? ''} data-state={city ? (city.id === j.currentCityId ? 'current' : city.completed ? 'done' : city.unlocked ? 'open' : 'locked') : 'none'}>
             {city ? (
               <>
                 <button
@@ -243,6 +269,34 @@ export default function MapScreen() {
           </div>
         )}
       </div>
+
+      <Sheet
+        open={itinerary}
+        onClose={closeItinerary}
+        label={t('map_title')}
+      >
+        <div className="itinerary" data-itinerary>
+          <h2 className="screen-title">{t('map_title')}</h2>
+          <p className="muted text-sm font-bold">{t('map_journey_d', { done: completedCount, total: sorted.length })}</p>
+          <Progress value={completedCount} max={sorted.length} height={7} className="mt-3" />
+          <ol>
+            {sorted.map((stop, i) => (
+              <li key={stop.id}>
+                <button type="button" onClick={() => visit(stop)} aria-pressed={stop.id === city?.id}>
+                  <span className="stop-index">{stop.completed ? <Icon name="check" size={16} /> : i + 1}</span>
+                  <CityBanner slug={stop.slug} color={stop.color} height={50} sizes="60px" shade={false} className="w-14 shrink-0 rounded-xl" />
+                  <span className="min-w-0 flex-1">
+                    <strong lang="pl">{stop.namePl}</strong>
+                    <span className="muted block text-xs font-bold">{stop.id === j.currentCityId ? t('map_you_are_here') : stop.completed ? t('map_completed') : stop.unlocked ? t('map_lessons', { done: stop.lessonsDone, total: stop.lessonsTotal }) : t('map_st_locked')}</span>
+                  </span>
+                  <span className="text-xs font-black">{stop.cefr}</span>
+                  <Icon name={stop.unlocked ? 'chevron-right' : 'lock'} size={15} />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Sheet>
 
       <Sheet
         open={sheet && !!city}

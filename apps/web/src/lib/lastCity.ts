@@ -3,6 +3,7 @@
  * и чтобы картинка города грузилась ещё во время заставки (preloadLastCity в main.tsx).
  */
 import { cityArtImage } from './assets';
+import { scenery } from './winter';
 import { store } from './storage';
 
 const KEY = 'pg:last-city';
@@ -39,5 +40,5 @@ export function preloadCityArt(slug: string, sizes = '100vw') {
 
 export function preloadLastCity() {
   const city = readLastCity();
-  if (city && city.slug !== 'warszawa') preloadCityArt(city.slug);
+  if (scenery() === 'normal' && city && city.slug !== 'warszawa') preloadCityArt(city.slug);
 }

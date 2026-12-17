@@ -7,11 +7,14 @@
  * блик — это всё бесконечное; при «Меньше анимации» и prefers-reduced-motion не движется ничего.
  * Используется при загрузке, при ошибке сети и на первом шаге знакомства.
  */
-import { AnimatePresence, motion, useReducedMotion } from '../lib/motion';
+import { useReducedMotion } from '../lib/motion';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type TKey } from '../i18n';
 import { iconAsset } from '../lib/assets';
 import { SPLASH_ART, splashGeometry } from '../lib/splashArt';
+import { Snow } from './Snow';
+import { markets, scenery } from '../lib/winter';
+import santa from '../assets/costumes/mikolaj.webp';
 import { Icon } from './Icon';
 import { bootState, useBootProgress, type BootStage } from '../lib/boot';
 
@@ -61,15 +64,11 @@ function LoadingUi({ onRetry }: { onRetry?: () => void }) {
     <div className="splash-card" role="status" aria-live="polite" aria-label={`${t('splash_loading')} ${pct}%`}>
       <div className="splash-row">
         <span className="splash-icon" aria-hidden>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.img key={n} src={iconAsset(MSG_ICONS[n]) ?? undefined} alt="" width={40} height={40} decoding="async" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }} />
-          </AnimatePresence>
+          <img src={iconAsset(MSG_ICONS[n]) ?? undefined} alt="" width={40} height={40} decoding="async" />
         </span>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span key={n} className="splash-title line-clamp-2 min-w-0 flex-1" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -6, opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
-            {t(`splash_msg_${n + 1}` as TKey)}
-          </motion.span>
-        </AnimatePresence>
+        <span key={n} className="splash-title line-clamp-2 min-w-0 flex-1">
+          {t(`splash_msg_${n + 1}` as TKey)}
+        </span>
         <span className="splash-pct" aria-hidden>{pct}%</span>
       </div>
       <div className="splash-bar mt-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('splash_loading')}>
@@ -85,7 +84,9 @@ function LoadingUi({ onRetry }: { onRetry?: () => void }) {
             {t('error_retry')}
           </button>
         ) : (
-          <span className="splash-brand" aria-hidden><span className="boot-pulse"><i /><i /><i /></span>Polski GO</span>
+          <span className="boot-stops" aria-hidden>
+            {Array.from({ length: boot.total }, (_, i) => <i key={i} data-active={i < boot.step} />)}
+          </span>
         )}
       </div>
     </div>
@@ -124,15 +125,17 @@ export function SplashScene({ slogan, steps, loading, error, onRetry, lift, chil
   }, []);
   const hasUi = loading || error;
   const art = SPLASH_ART;
+  const background = hasUi ? scenery() : 'normal';
+  const winter = background !== 'normal';
 
   return (
-    <div className={`splash relative min-h-[100dvh] overflow-hidden ${intro ? 'is-intro' : ''} ${lift ? 'is-lifted' : ''}`} style={splashGeometry()}>
+    <div className={`splash ${hasUi ? 'boot-scene' : ''} relative min-h-[100dvh] overflow-hidden ${intro ? 'is-intro' : ''} ${lift ? 'is-lifted' : ''}`} style={splashGeometry()}>
       <div className="splash-stage">
         {/* Сцена 941×1672: `srcset` отдаёт узкий файл только малым экранам, а на телефонах с DPR 3 — полный кадр. */}
         <img
           className="splash-bg"
-          src={art.bg}
-          srcSet={`${art.bg640} 640w, ${art.bg} 941w`}
+          src={winter ? markets[background] : art.bg}
+          srcSet={winter ? undefined : `${art.bg640} 640w, ${art.bg} 941w`}
           sizes="(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw"
           width={941}
           height={1672}
@@ -140,8 +143,8 @@ export function SplashScene({ slogan, steps, loading, error, onRetry, lift, chil
           decoding="async"
           draggable={false}
         />
-        <div className="splash-hero" aria-hidden>
-          <img className="splash-beaver" src={art.bobek} alt="" width={650} height={776} draggable={false} />
+        <div className="splash-hero" data-winter={winter} aria-hidden>
+          <img className="splash-beaver" {...{ fetchpriority: 'high' }} src={winter ? santa : art.bobek} alt="" width={650} height={776} draggable={false} />
           {error && !online && (
             <span className="splash-badge">
               <Icon name="wifi-off" size={26} strokeWidth={2.6} />
@@ -149,6 +152,7 @@ export function SplashScene({ slogan, steps, loading, error, onRetry, lift, chil
           )}
         </div>
       </div>
+      {winter && <Snow />}
       <div className="splash-shade" aria-hidden />
       {/* Логотип — группа под шапкой Telegram, масштаб по ширине экрана; те же размеры и место, что в мгновенной заставке index.html. */}
       <div className="splash-brandbar">

@@ -102,7 +102,6 @@ export async function listShop(userId: string) {
   // Житло: безкоштовна кімната є в усіх; обране — те, що позначено в інвентарі, інакше кімната за замовчуванням.
   const housing = items.filter(({ item }) => item.slot === HOUSING_SLOT);
   const pickedHousing = housing.find(({ item }) => owned.get(item.id)?.equipped)?.item.slug ?? DEFAULT_HOUSING;
-  const isFreeHousing = (i: { slot: string; price: number }) => i.slot === HOUSING_SLOT && i.price === 0;
   const unlockOf = (itemId: string, slug: string, city: { name: I18n | null } | null): Unlock | null => {
     const m = MISSIONS.find((x) => x.rewardItem === slug);
     if (m) return { kind: 'mission', title: m.title, slug: m.slug };
@@ -149,7 +148,7 @@ export async function listShop(userId: string) {
       city: citySlug ? { slug: citySlug, name: cityName } : null,
       unlock: i.rewardOnly ? unlockOf(i.id, i.slug, citySlug ? { name: cityName } : null) : null,
       ...(i.slot === OUTFIT_SLOT ? outfitView(i.slug) : {
-        owned: owned.has(i.id) || isFreeHousing(i),
+        owned: owned.has(i.id) || isFreeItem(i),
         equipped: i.slot === HOUSING_SLOT ? i.slug === pickedHousing : owned.get(i.id)?.equipped ?? false,
         visualStatus: shopVisualStatus(lookVerdict(i)),
         outfit: null,
@@ -261,10 +260,10 @@ async function equipOutfit(userId: string, item: { id: string; slug: string }, e
  * несумісні речі. Предмети `pending` надягати можна: володіння чесне, Бобек їх просто не малює.
  */
 export async function equipItem(userId: string, itemId: string, equipped: boolean) {
-  // Безкоштовне житло належить усім: при першому виборі записуємо його в інвентар, далі все працює як із купленим.
+  // Записуємо безкоштовну річ у інвентар лише при першому виборі.
   const free = await db.select({ slot: cosmeticItems.slot, slug: cosmeticItems.slug, price: cosmeticItems.price, active: cosmeticItems.isActive }).from(cosmeticItems).where(eq(cosmeticItems.id, itemId)).get();
   if (free && free.active && free.slot === OUTFIT_SLOT) return equipOutfit(userId, { id: itemId, slug: free.slug }, equipped);
-  if (free && free.active && free.slot === HOUSING_SLOT && free.price === 0) await db.insert(userInventory).values({ userId, itemId, source: 'free' }).onConflictDoNothing();
+  if (free && free.active && isFreeItem(free)) await db.insert(userInventory).values({ userId, itemId, source: 'free' }).onConflictDoNothing();
   const inv = await db
     .select({ slot: cosmeticItems.slot, assetKey: cosmeticItems.assetKey })
     .from(userInventory)
@@ -325,4 +324,9 @@ export function wearOf(rows: readonly { slot: string; assetKey: string }[]) {
     else house.push(r.assetKey);
   }
   return { wear, house, home };
+}
+
+/** Only the Christmas gift and starter housing are free. Other zero-price rewards must be earned. */
+function isFreeItem(i: { slot: string; price: number; slug: string }) {
+  return i.price === 0 && (i.slot === HOUSING_SLOT || (i.slot === 'COSTUME' && i.slug === 'costume-mikolaj'));
 }

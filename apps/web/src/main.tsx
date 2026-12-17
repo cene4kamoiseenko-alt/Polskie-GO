@@ -10,6 +10,7 @@ import { isStandalone } from './lib/platform';
 import { preloadLastCity } from './lib/lastCity';
 import './index.css';
 import './journey.css';
+import './screens.css';
 
 installErrorReporting();
 initTelegram();

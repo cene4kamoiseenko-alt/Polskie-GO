@@ -94,15 +94,12 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   const minScale = useCallback(() => {
     const el = box.current;
     if (!el) return 0.5;
-    // Сверху карта всегда доходит до края экрана (шапка лежит поверх неё), снизу — до карточки города.
+    // Allow room beneath the header to bring the Baltic coast fully into view.
     const win = Math.max(1, el.clientHeight - pads.current.bottom);
     return Math.min(MAX_SCALE, Math.max(el.clientWidth / W, win / H));
   }, []);
 
-  /**
-   * Не даём уйти за край: по ширине карта всегда закрывает экран; сверху её край не опускается ниже края экрана
-   * (никаких пустых полос под шапкой), снизу поднимается не выше карточки — чтобы Краков и Закопане можно было вывести над ней.
-   */
+  // Keep the map covering the visible area between the header and the city card.
   const clamp = useCallback(() => {
     const el = box.current;
     if (!el) return;
@@ -113,7 +110,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     const vw = el.clientWidth;
     const bottom = el.clientHeight - pads.current.bottom;
     c.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, c.x));
-    c.y = h <= bottom ? (bottom - h) / 2 : Math.min(0, Math.max(bottom - h, c.y));
+    c.y = Math.min(pads.current.top, Math.max(bottom - h, c.y));
   }, [minScale]);
 
   const lastScale = useRef(0);
@@ -141,6 +138,19 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     if (st) st.style.transition = on && !reduced ? 'transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
   }, [reduced]);
 
+  // A finger can catch the camera midway through a flight. Start panning from
+  // the displayed position, not the end of the pending CSS transition.
+  const catchCamera = useCallback(() => {
+    const el = stage.current;
+    if (!el || el.style.transition === 'none') return;
+    const transform = getComputedStyle(el).transform;
+    if (transform && transform !== 'none') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      cam.current = { x: matrix.e, y: matrix.f, s: matrix.a };
+    }
+    animated(false);
+    draw();
+  }, [animated, draw]);
   const stopInertia = () => {
     cancelAnimationFrame(inertia.current);
     inertia.current = 0;
@@ -173,6 +183,8 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     const [x0, y0, x1, y1] = mapHitRect(spot);
     const c = cam.current;
     if (opts.scale) c.s = Math.max(minScale(), Math.min(MAX_SCALE, opts.scale));
+    // Keep the whole city visible even if the previous stop was inspected at max zoom.
+    else c.s = Math.min(c.s, (el.clientWidth - 68) / (x1 - x0), (el.clientHeight - pads.current.top - pads.current.bottom - 24) / (y1 - y0));
     const [cx, cy] = windowCenter();
     c.x = cx - ((x0 + x1) / 2) * c.s;
     c.y = cy - ((y0 + y1) / 2) * c.s;
@@ -250,7 +262,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
       if ((e.target as Element).closest('[data-map-ctrl]')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       stopInertia();
-      animated(false);
+      catchCamera();
       touched.current = true;
       pts.set(e.pointerId, local(e));
       if (pts.size === 1) {
@@ -333,6 +345,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       stopInertia();
+      catchCamera();
       touched.current = true;
       const r = el.getBoundingClientRect();
       // Трекпад (ctrlKey) даёт мелкие шаги, колесо мыши — крупные: коэффициент от величины прокрутки.
@@ -359,6 +372,12 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     };
   }, [animated, draw, minScale, reduced, zoomAt]);
 
+  const reset = (key: string) => {
+    touched.current = true;
+    onSelect(key);
+    focus(key, { scale: (box.current?.clientWidth ?? 390) / 560 });
+  };
+
   const onKey = (e: React.KeyboardEvent) => {
     if (e.target !== box.current) return;
     touched.current = true;
@@ -372,7 +391,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
     else if (k === 'ArrowDown') c.y -= step;
     else if (k === '+' || k === '=') return void (e.preventDefault(), zoomAt(c.s * 1.25, cx, cy, true));
     else if (k === '-' || k === '_') return void (e.preventDefault(), zoomAt(c.s / 1.25, cx, cy, true));
-    else if ((k === '0' || k === 'Home') && currentKey) return void (e.preventDefault(), focus(currentKey));
+    else if ((k === '0' || k === 'Home') && currentKey) return void (e.preventDefault(), reset(currentKey));
     else return;
     e.preventDefault();
     animated(true);
@@ -504,7 +523,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
         <button type="button" className={ctrl} aria-label={props.zoomLabels.in} disabled={zoomState.atMax} onClick={() => { const [cx, cy] = windowCenter(); zoomAt(cam.current.s * 1.3, cx, cy, true); }}>+</button>
         <button type="button" className={ctrl} aria-label={props.zoomLabels.out} disabled={zoomState.atMin} onClick={() => { const [cx, cy] = windowCenter(); zoomAt(cam.current.s / 1.3, cx, cy, true); }}>−</button>
         {currentKey && (
-          <button type="button" className={ctrl} aria-label={props.zoomLabels.home} onClick={() => { focus(currentKey); onSelect(currentKey); }} data-map-home>
+          <button type="button" className={ctrl} aria-label={props.zoomLabels.home} onClick={() => reset(currentKey)} data-map-home>
             <Icon name="pin" size={20} filled className="text-pl-red" />
           </button>
         )}

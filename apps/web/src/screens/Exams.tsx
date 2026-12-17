@@ -21,34 +21,28 @@ export default function ExamsScreen() {
   const { exams, history } = q.data!;
   const study = homeShot('study');
   return (
-    <div className="space-y-5 pb-6">
+    <div className="exam-list space-y-4 pb-6">
       <ScreenHeader title={t('exams_title')} subtitle={t('exams_subtitle')} />
-      {/* Владелец 2026-11-02: «Бобек очень маленький» — крупное фото Бобра за учёбой (в очках, с тетрадью) шапкой карточки уровня. */}
-      <div className="mx-4 overflow-hidden rounded-3xl bg-muted" data-exams-hero>
+      <div className="exam-cover mx-4 overflow-hidden rounded-3xl" data-exams-hero>
         {study ? (
-          <div className="relative aspect-[2/1] w-full">
-            <img src={study.src} srcSet={study.srcSet} sizes="(min-width: 576px) 544px, calc(100vw - 32px)" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: study.pos }} decoding="async" draggable={false} />
-            <span className="absolute bottom-3 right-3 rounded-2xl bg-night/80 px-3 py-1.5 text-white backdrop-blur-sm">
-              <span className="text-xs font-black">{t('profile_language')}: </span>
-              <span className="text-2xl font-black text-[#FF6B78]">{me.progress.languageLevel}</span>
-            </span>
-          </div>
-        ) : (
-          <div className="flex justify-center pt-3"><Beaver size={128} mood="think" animate={false} /></div>
-        )}
-        <div className="p-4">
-          {!study && <div className="text-sm font-black">{t('profile_language')}: <span className="text-2xl text-pl-red">{me.progress.languageLevel}</span></div>}
-          <p className="muted text-xs font-bold">{t('exams_disclaimer')}</p>
+          <img src={study.src} srcSet={study.srcSet} sizes="(min-width: 576px) 544px, calc(100vw - 32px)"
+            alt="" style={{ objectPosition: study.pos }} decoding="async" draggable={false} />
+        ) : <Beaver mood="think" size={185} />}
+        <div className="exam-level">
+          <span>{t('profile_language')}</span>
+          <strong>{me.progress.languageLevel}</strong>
         </div>
       </div>
+      <p className="muted mx-5 text-[13px] font-bold leading-snug">{t('exams_disclaimer')}</p>
       <div className="space-y-3 px-4">
         {exams.map((e) => (
-          <Card key={e.id} className="flex items-center gap-3 p-4">
+          <Card key={e.id} className="exam-option flex items-center gap-3 p-4">
             {e.kind === 'PLACEMENT' ? <PictoTile spec={['compass', 'drink']} size={56} /> : <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-sky/20 text-2xl font-black text-sky-dark">{e.cefr}</div>}
             <div className="min-w-0 flex-1">
               <div className="font-black">{tr(e.title)}</div>
+              {e.exerciseCount > 0 && <div className="exam-length">{t('stage_tasks_n', { n: e.exerciseCount })}</div>}
               <div className="muted text-xs font-bold">{tr(e.topic)}</div>
-              <div className="mt-1 text-xs font-black">
+              <div className="mt-1 text-xs font-black empty:hidden">
                 {e.passed && e.kind === 'EXAM' && <span className="text-brand-dark">{t('exams_passed')} · </span>}
                 {e.bestScore !== null && t('exams_best', { n: e.bestScore })}
               </div>

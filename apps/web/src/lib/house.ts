@@ -1,12 +1,12 @@
 /**
  * Домик Бобека — общее для экрана домика и карточки на главной (2026-11-03, docs/HOUSING.md).
- * Сцена отражает день игрока: ночью Бобек спит, цель дня выполнена — пьёт чай, иначе ждёт урок за работой (если сцены «работает» нет — читает).
+ * Сцену выбирает useRoutine по местному времени, цели дня и выбору игрока.
  */
 import type { TKey } from '../i18n';
 import { api, apiEarly } from './api';
 import { artImage } from './assets';
 
-export type HouseScene = 'read' | 'sleep' | 'work' | 'tea';
+export type HouseScene = import('./routine').Activity;
 
 export const HOMES: Record<string, { pl: string; desc: TKey }> = {
   'housing-opole': { pl: 'Pokój w Opolu', desc: 'housing_opole_d' },
@@ -29,14 +29,10 @@ export type HouseState = {
 export const houseQuery = { queryKey: ['house'], queryFn: () => apiEarly<HouseState>('/house'), staleTime: 30_000 };
 
 /** Картинка сцены квартиры или null, если файла нет (`housing-opole` + `read` → `housing-opole-read`). */
-export const houseRoom = (slug: string, scene: HouseScene) => artImage('housing', HOMES[slug] ? { file: `${slug}-${scene}`, width: 1200 } : undefined);
-
-export const isNight = (hour = new Date().getHours()) => hour >= 22 || hour < 6;
-
-/** Сцена по состоянию дня; если у квартиры такой сцены нет — читает. */
-export function stateScene(slug: string, st: Pick<HouseState, 'goalDone'> | undefined, hour = new Date().getHours()): HouseScene {
-  const order: HouseScene[] = isNight(hour) ? ['sleep', 'read'] : st?.goalDone ? ['tea', 'read'] : ['work', 'read'];
-  return order.find((s) => houseRoom(slug, s)) ?? 'read';
+export function houseRoom(slug: string, scene: HouseScene) {
+  if (!HOMES[slug]) return null;
+  const local = ['read', 'work', 'sleep', 'tea'].includes(scene);
+  return artImage('housing', local ? { file: slug + '-' + scene, width: 1200 } : { file: 'activity-' + scene, width: 512 });
 }
 
 /** 2500 → «2 500» (пробел как разделитель разрядов в любом языке интерфейса). */

@@ -162,7 +162,7 @@ export default function ShopScreen() {
   // Вибрана річ — за id: після покупки картка бере свіжий стан із сервера (owned) і показує «Вдягнути».
   const fromProfile = useLocation().state?.tryOnId;
   const [pickedId, setPickedId] = useState<string | null>(() =>
-    !houseMode && typeof fromProfile === 'string' ? fromProfile : null,
+    !houseMode && params.get('gift') === 'mikolaj' ? 'i_costume-mikolaj' : !houseMode && typeof fromProfile === 'string' ? fromProfile : null,
   );
   const [busy, setBusy] = useState(false);
   // Захист від подвійного натискання: стан busy оновлюється лише з наступним рендером.
@@ -177,7 +177,7 @@ export default function ShopScreen() {
   const starter = useMemo(() => all.find((i) => i.slot === 'OUTFIT' && i.outfit?.starter) ?? null, [all]);
   const traveller = useMemo(() => travellerItem(t('wardrobe_traveller'), starter ? starter.equipped : !equippedCostume), [t, equippedCostume, starter]);
   // «Нагороди»: стартовий образ і костюми-нагороди великими картками, решта нагород — звичайними.
-  const rewardCostumes = useMemo(() => [traveller, ...all.filter((i) => i.slot === 'COSTUME' && i.rewardOnly)], [all, traveller]);
+  const rewardCostumes = useMemo(() => [traveller, ...all.filter((i) => i.slot === 'COSTUME' && i.rewardOnly).sort((a, b) => Number(b.slug === 'costume-mikolaj') - Number(a.slug === 'costume-mikolaj'))], [all, traveller]);
   const otherRewards = useMemo(() => all.filter((i) => i.rewardOnly && i.slot !== 'COSTUME' && WARDROBE_SLOTS.includes(i.slot)), [all]);
   const items = useMemo(() => all.filter((i) => i.slot === slot && (houseMode || !i.rewardOnly)), [all, slot, houseMode]);
   // Готові образи: стартовий першим, далі за рівнем і ціною (порядок каталогу — при рівній ціні).
@@ -309,6 +309,7 @@ export default function ShopScreen() {
     return (
       <motion.article
         key={i.id}
+        data-reward={i.rewardOnly ? i.slug : undefined}
         data-outfit={i.rewardOnly ? undefined : i.slug}
         data-outfit-state={i.equipped ? 'wearing' : i.owned ? 'owned' : 'buyable'}
         initial={{ opacity: 0, y: 10 }}

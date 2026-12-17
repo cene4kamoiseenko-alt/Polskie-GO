@@ -49,7 +49,7 @@ describe('образ: маніфест поточного стану', () => {
     const legacyCostumes = LOOK_MANIFEST.items.filter((i) => i.legacy).map((i) => i.id).sort();
     expect(legacyCostumes).toEqual([
       ...BOBEK_COLLECTION.map((s) => s.slug).filter((slug) => slug !== 'costume-dragon'),
-      'costume-artist', 'costume-barista', 'costume-chef', 'costume-conductor', 'costume-dragon', 'costume-duffle', 'costume-krasnal', 'costume-puffer', 'costume-puffer-stripes', 'costume-sherpa',
+      'costume-artist', 'costume-barista', 'costume-chef', 'costume-conductor', 'costume-dragon', 'costume-duffle', 'costume-krasnal', 'costume-mikolaj', 'costume-puffer', 'costume-puffer-stripes', 'costume-sherpa',
       'costume-street', 'costume-street-red', 'costume-syrenka', 'costume-winter', 'hat-krasnal', 'obwarzanek', 'vest-krakowiak',
     ].sort());
     for (const id of ['costume-syrenka', 'hat-krasnal', 'vest-krakowiak', 'obwarzanek']) expect(by(id)).toMatchObject({ status: 'legacy-whole-look', catalogSlot: 'COSTUME' });

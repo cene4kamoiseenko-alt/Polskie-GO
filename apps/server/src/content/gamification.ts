@@ -430,6 +430,7 @@ export const ITEMS: ItemSeed[] = [
   it('souvenir-dragon', 'SOUVENIR', t('Фігурка дракона', 'Фигурка дракона', 'Dragon figurine'), 0, { rewardOnly: true, city: 'krakow' }),
   it('souvenir-krasnal', 'SOUVENIR', t('Бронзовий гномик', 'Бронзовый гномик', 'Bronze gnome'), 0, { rewardOnly: true, city: 'wroclaw' }),
   // Костюми з листа «Костюми й міста» (в кінці списку: порядок наявних предметів не змінюється)
+  it('costume-mikolaj', 'COSTUME', t('Святий Миколай', 'Святой Николай', 'Święty Mikołaj'), 0, { rewardOnly: true, rarity: 'epic' }),
   it('costume-barista', 'COSTUME', t('Костюм баристи', 'Костюм бариста', 'Barista outfit'), 0, { rewardOnly: true, rarity: 'rare' }),
   it('costume-chef', 'COSTUME', t('Костюм кухаря', 'Костюм повара', 'Chef outfit'), 0, { rewardOnly: true, rarity: 'rare' }),
   it('costume-conductor', 'COSTUME', t('Костюм пілота', 'Костюм пилота', 'Pilot uniform'), 0, { rewardOnly: true, rarity: 'epic' }),

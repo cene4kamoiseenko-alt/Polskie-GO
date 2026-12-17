@@ -267,7 +267,7 @@ export default function LessonScreen() {
     const introCity = !introLib && !introScene ? session.place?.citySlug ?? null : null;
     const introPhoto = !introLib && !introScene && !introCity ? homeShot('study') : null;
     return (
-      <div className="min-h-app flex flex-col px-4 pb-6 pt-3">
+      <div className="lesson-brief min-h-app flex flex-col px-4 pb-6 pt-3">
         <TopClose onClose={onQuit} />
         <div className="flex-1 space-y-4 overflow-y-auto">
           <div className="lesson-stage mission-stage-bg relative overflow-hidden rounded-[26px]" style={{ height: 'clamp(176px, 28vh, 240px)' }} data-intro-stage data-stage-art={introLib ? 'library' : introPhoto ? 'home' : introCity ? 'city' : 'scene'}>
@@ -286,7 +286,7 @@ export default function LessonScreen() {
                 {session.place.cityName} · {tr(session.place.routeTitle)}
               </div>
             )}
-            {!introPhoto && !introLib && <div className="absolute bottom-0 left-1 -mb-3" data-stage-beaver><Beaver mood="explain" size={124} /></div>}
+            {!introPhoto && !introLib && <div className="absolute bottom-0 left-1 -mb-3" data-stage-beaver><Beaver mood="explain" size={165} /></div>}
           </div>
           <div>
             <div className="mb-1.5 flex flex-wrap gap-1.5">
@@ -303,7 +303,7 @@ export default function LessonScreen() {
               ) : null}
               <span className="rounded-full bg-elev px-2.5 py-0.5 text-[12px] font-black">{t('stage_tasks_n', { n: session.items.length })}</span>
             </div>
-            <div className="flex items-start gap-2">
+            <div className="brief-title flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <h1 className="text-[26px] font-black leading-tight">{tr(l.title)}</h1>
                 <p className="muted font-bold">{tr(l.topic)}</p>
@@ -311,7 +311,7 @@ export default function LessonScreen() {
               {/* Картинка библиотеки: Бобек нарисован в кадре — Бобек игрока (его образ, ADR-005 §10) встречает рядом с названием, не поверх картинки. */}
               {introLib && (
                 <div className="-mb-4 -mt-3 shrink-0" data-intro-player>
-                  <Beaver mood="wave" size={120} />
+                  <Beaver mood="wave" size={160} />
                 </div>
               )}
             </div>
@@ -369,7 +369,7 @@ export default function LessonScreen() {
     return (
       <div className="min-h-app grid place-items-center">
         <div className="flex flex-col items-center gap-3">
-          <Beaver mood="think" size={140} />
+          <Beaver mood="think" size={214} />
           <div className="font-black">{t('lesson_finishing')}</div>
         </div>
       </div>
@@ -392,7 +392,7 @@ export default function LessonScreen() {
   const libraryStage = !!lessonArt(session.place?.citySlug, session.place?.routeSlug, session.place?.routeIcon, session.place?.index);
 
   return (
-    <div ref={swipeNext} className="min-h-app flex flex-col" data-swipe-next={result && !speed ? 'ready' : undefined}>
+    <div ref={swipeNext} className="exercise-play min-h-app flex flex-col" data-swipe-next={result && !speed ? 'ready' : undefined}>
       <div className="flex items-center gap-3 px-4 pt-3">
         <button onClick={onQuit} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-elev text-[var(--text-muted)]" aria-label={t('close')}>
           <Icon name="x" size={20} />
@@ -449,7 +449,7 @@ export default function LessonScreen() {
             {/* Заголовок завдання мовою інтерфейсу (на сцені Бобек говорить польською). Над картинкою бібліотеки (Бобек у кадрі) —
                 Бобек гравця в його образі крупно під картинкою, поруч з інструкцією, і реагує на відповідь (варіант 2 власника, 2026-11-24). */}
             {libraryStage ? (
-              <div className="mb-3 mt-2 flex items-center gap-2">
+              <div className="exercise-prompt mb-3 mt-2 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[22px] font-black leading-tight">{t(instructionKey(item))}</h2>
                   {SUBTITLE[item.type] && <p className="muted mt-1 text-[15px] font-bold leading-snug">{t(SUBTITLE[item.type]!)}</p>}
@@ -463,7 +463,7 @@ export default function LessonScreen() {
                   transition={{ duration: stageMood === 'correct' ? 0.6 : 0.4 }}
                   aria-hidden
                 >
-                  <Beaver mood={PLAYER_MOOD[stageMood]} size={116} />
+                  <Beaver mood={PLAYER_MOOD[stageMood]} size={166} />
                 </motion.div>
               </div>
             ) : (
@@ -673,7 +673,7 @@ function ResultView({ r, session }: { r: FinishResult; session: SessionStart }) 
       <XpBurst from={beaverRef} target={xpRef} run={burst && r.xp > 0} onArrive={() => setPulse((p) => p + 1)} />
       <div className="flex flex-1 flex-col items-center gap-4 text-center">
         <div ref={beaverRef}>
-          <Beaver mood={r.passed ? 'celebrate' : 'sad'} size={170} />
+          <Beaver mood={r.passed ? 'celebrate' : 'sad'} size={202} />
         </div>
         <h1 className={cx('text-3xl font-black', r.passed ? 'text-brand-dark' : 'text-coral-dark')}>{title}</h1>
         {!r.passed && <p className="muted font-semibold">{t('res_fail_text', { n: passRatio })}</p>}
