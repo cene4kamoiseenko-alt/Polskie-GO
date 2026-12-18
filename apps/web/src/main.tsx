@@ -7,7 +7,7 @@ import { initTelegram, tg } from './lib/telegram';
 import { guessLang, lastLang, preloadLang } from './i18n';
 import { installErrorReporting } from './lib/errorReport';
 import { isStandalone } from './lib/platform';
-import { preloadLastCity } from './lib/lastCity';
+import { preloadHomeHero } from './lib/heroArt';
 import './index.css';
 import './journey.css';
 import './screens.css';
@@ -20,8 +20,8 @@ if (isStandalone && import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 // Словник мови користувача вантажиться одразу, паралельно з авторизацією: мова з минулого запуску, інакше — здогадка з Telegram.
 void preloadLang(lastLang() ?? guessLang(tg?.initDataUnsafe.user?.language_code));
-// Картинка последнего города грузится во время заставки: главная не показывает её «по кусочкам».
-preloadLastCity();
+// Фон главной (ярмарка, площадь Варшавы или город) грузится во время заставки: главная не показывает его «по кусочкам».
+preloadHomeHero();
 
 const queryClient = new QueryClient({
   // Дані кешуються на хвилину; після навчальних подій потрібні ключі інвалідовуються явно.

@@ -17,9 +17,10 @@ import { haptic } from '../lib/telegram';
 import { Beaver, BeaverLook } from '../components/Beaver';
 import { outfitLook, useTryOn } from '../lib/look';
 import { Art, type ArtName } from '../components/GameArt';
-import { scenery, markets } from '../lib/winter';
+import { scenery } from '../lib/winter';
+import { profileCoverArt } from '../lib/heroArt';
+import { ArtImage } from '../components/ArtImage';
 import { Snow } from '../components/Snow';
-import evening from '../assets/home/evening.webp';
 import { CityHero } from '../components/CityHero';
 import { LEVEL_COLORS } from './Onboarding';
 import { XpChart } from '../components/XpChart';
@@ -75,6 +76,8 @@ export default function ProfileScreen() {
   const citiesDone = journey.data?.cities.filter((c) => c.completed).length ?? 0;
   const city = me.progress.currentCity;
   const cityRow = journey.data?.cities.find((c) => c.slug === city?.slug);
+  const winter = scenery() !== 'normal';
+  const cover = profileCoverArt(city?.slug, scenery());
   const owned = (shop.data?.items ?? []).filter((i) => i.owned && !i.equipped && (i.slot === 'COSTUME' || i.slot === 'OUTFIT'));
 
   const skillValue = (groups: string[]) => {
@@ -84,10 +87,11 @@ export default function ProfileScreen() {
 
   return (
     <div className="profile-page space-y-5 pb-4">
-      <section className="profile-cover">
-        {scenery() !== 'normal' ? <><img alt="" src={markets.night} className="absolute inset-0 h-full w-full object-cover" /><Snow /></> : city?.slug && city.slug !== 'warszawa'
-          ? <CityHero slug={city.slug} color={cityRow?.color ?? '#394497'} name="" sign={false} evening height={255} className="absolute inset-0 !h-full" />
-          : <img alt="" src={evening} className="absolute inset-0 h-full w-full object-cover" />}
+      <section className="profile-cover" style={{ backgroundImage: cover?.tint }}>
+        {/* Обложка грузится заранее, в паузе после первого экрана (lib/heroArt.ts), и проявляется целиком, а не по кусочкам. */}
+        {cover && (winter || !city?.slug || city.slug === 'warszawa')
+          ? <><ArtImage src={cover.src} eager />{winter && <Snow />}</>
+          : city?.slug && <CityHero slug={city.slug} color={cityRow?.color ?? '#394497'} name="" sign={false} evening height={255} className="absolute inset-0 !h-full" eager />}
         <div className="profile-shade" />
         <TopStats compact left={<h1 className="mr-auto text-lg font-black text-white">{t('profile_title')}</h1>} />
         <div className="profile-row">

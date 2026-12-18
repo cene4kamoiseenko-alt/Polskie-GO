@@ -3,7 +3,7 @@ import { useIsFetching } from '@tanstack/react-query';
 import { SplashScene } from './components/Splash';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, MotionConfig, loadMotionFeatures, motion } from './lib/motion';
-import { I18nProvider, profileLang, rememberLang } from './i18n';
+import { I18nProvider, preloadLang, profileLang, rememberLang } from './i18n';
 import { tg, setTelegramColors, startParam } from './lib/telegram';
 import { peekLaunchRoute, takeLaunchRoute, takeLaunchSource } from './lib/launch';
 import { useMe } from './lib/queries';
@@ -11,6 +11,7 @@ import { configureAudio, setSoundEnabled, stopSpeech } from './lib/audio';
 import { ApiError, api } from './lib/api';
 import { bootFinish, bootMark, splashMin } from './lib/boot';
 import { reportStart } from './lib/metrics';
+import { homeHeroReady, preloadProfileCover } from './lib/heroArt';
 import { BottomNav, EdgeSwipeBack, ErrorState, ScreenSkeleton, ToastProvider } from './components/ui';
 import { Beaver } from './components/Beaver';
 import { ScreenBoundary } from './components/ScreenBoundary';
@@ -91,6 +92,12 @@ const PREFETCH_WAVES = [
 ];
 /** Минимум показа заставки уже выдержан в этом запуске (повторные монтирования App не ждут). */
 let minSplashDone = false;
+/**
+ * Картинки баннера главной (lib/heroArt.ts: фон, Бобек) заставка ждёт не дольше этого, считая от ответа /me: на медленной сети
+ * вход не затягивается, а фон, если не успел, проявится целиком чуть позже (ArtImage). С кешем всё готово сразу.
+ */
+const HERO_WAIT_MS = 1200;
+let heroWaitDone = false;
 let prefetched = false;
 function prefetchScreens() {
   if (prefetched) return;
@@ -102,6 +109,8 @@ function prefetchScreens() {
   const wave = (i: number) => {
     const loads = PREFETCH_WAVES[i];
     if (!loads) return;
+    // Вместе с кодом профиля — его обложка: при переходе в профиль фон уже готов, а не грузится на глазах.
+    if (i === 1) preloadProfileCover();
     // Помилку не показуємо: це лише попереднє завантаження, справжній перехід обробить ScreenBoundary.
     void Promise.allSettled(loads.map((load) => load())).then(() => idle(() => wave(i + 1)));
   };
@@ -196,6 +205,32 @@ export function App() {
     return () => clearTimeout(id);
   }, [minShown, me.data]);
 
+  // Первый экран — главная: заставка ждёт картинки её баннера — фон и Бобека (не дольше HERO_WAIT_MS), чтобы они не
+  // прорисовывались по кусочкам у всех на глазах.
+  const heroFirst = !!me.data?.onboarded && !launching && loc.pathname === '/';
+  const [heroShown, setHeroShown] = useState(() => heroWaitDone);
+  useEffect(() => {
+    if (heroShown || !me.data) return;
+    let live = true;
+    const done = () => {
+      if (!live) return;
+      heroWaitDone = true;
+      setHeroShown(true);
+    };
+    if (!heroFirst) {
+      done();
+      return;
+    }
+    // Вместе со словарём языка профиля: иначе на медленной сети подписи на миг показываются на другом языке.
+    void Promise.all([homeHeroReady(), preloadLang(lang).catch(() => undefined)]).then(done);
+    const id = setTimeout(done, HERO_WAIT_MS);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+  }, [heroShown, me.data, heroFirst]); // eslint-disable-line react-hooks/exhaustive-deps
+  const splashDone = minShown && heroShown;
+
   // Профіль не завантажився через мережу — коли зв'язок повернеться, пробуємо знову самі.
   const failed = !!me.error;
   useEffect(() => {
@@ -286,13 +321,13 @@ export function App() {
   }
 
   // Замер запуска (lib/metrics.ts): первый экран без заставки — один раз за загрузку страницы.
-  const ready = !!me.data && minShown;
+  const ready = !!me.data && splashDone;
   useEffect(() => {
     if (ready) reportStart();
   }, [ready]);
 
   // Пауза минимального показа: заставка сверху, а первый экран уже грузится под ней (скрыт и недоступен), чтобы к концу паузы быть готовым, а не начинать загрузку после неё.
-  const holding = !!me.data && !minShown;
+  const holding = !!me.data && !splashDone;
   const shown = holding ? (
     <>
       {me.data?.onboarded && (

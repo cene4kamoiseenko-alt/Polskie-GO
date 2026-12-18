@@ -32,6 +32,8 @@ import { missionsQuery } from '../components/MissionCard';
 import { Scene } from '../components/Illustrations';
 import { SeasonCover } from '../components/MissionScene';
 import { readLastCity, rememberCity } from '../lib/lastCity';
+import { homeHeroArt } from '../lib/heroArt';
+import { ArtImage } from '../components/ArtImage';
 import { todayBanner } from '../lib/premiumBanner';
 
 export const RANKS: [number, string][] = [
@@ -443,6 +445,7 @@ export function HomeScreen() {
   const number = lesson ? lessons.findIndex(l => l.id === lesson.id) + 1 : 0;
   const city = shown?.namePl ?? me.progress.currentCity?.namePl ?? 'Warszawa';
   const slug = shown?.slug ?? me.progress.currentCity?.slug ?? 'warszawa';
+  const hero = homeHeroArt(slug, backdrop);
   const lessonPath = active ? '/lesson/' + active.lessonId : next ? '/lesson/' + next.id : loadingJourney ? '/learn' : '/map';
 
   return (
@@ -453,12 +456,11 @@ export function HomeScreen() {
       <ChannelInvite blocked={comebackOpen} />
 
       <section className="home-hero">
-        <div className="home-square" data-scenery={backdrop} style={{ height: heroBeaver + 145 }}>
-          {winter ? (
-            <img key={backdrop} className="market-picture absolute inset-0 h-full w-full object-cover" alt={t(backdrop === 'day' ? 'winter_day' : 'winter_night')} src={markets[backdrop]} decoding="async" />
-          ) : slug === 'warszawa'
-            ? <img className="absolute inset-0 h-full w-full object-cover" alt="" src={square} decoding="async" />
-            : <CityHero slug={slug} color={shown?.color ?? '#36B9FF'} sign={false} name={city} height={heroBeaver + 145} eager />}
+        <div className="home-square" data-scenery={backdrop} style={{ height: heroBeaver + 145, backgroundImage: hero?.tint }}>
+          {/* Ярмарка и площадь Варшавы грузятся ещё во время заставки (lib/heroArt.ts) и проявляются целиком, а не по кусочкам. */}
+          {winter || slug === 'warszawa' ? (
+            <ArtImage key={backdrop} className="market-picture absolute inset-0 h-full w-full object-cover" alt={winter ? t(backdrop === 'day' ? 'winter_day' : 'winter_night') : ''} src={hero!.src} eager />
+          ) : <CityHero slug={slug} color={shown?.color ?? '#36B9FF'} sign={false} name={city} height={heroBeaver + 145} eager />}
           {winter && <Snow />}
           <TopStats />
           <div className="home-hero-info">
