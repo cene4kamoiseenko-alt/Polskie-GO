@@ -169,7 +169,7 @@ describe('запас канала', () => {
     expect(contentOf(post.id, { image: 'urzad' })).toMatchObject({ kind: 'post', image: post.image });
     expect(contentOf(post.id, { image: 'kino' })).toMatchObject({ image: 'kino' });
     const html = '<b>Свій пост</b>\n\nТекст';
-    expect(contentOf('own-1', { kind: 'post', html, image: 'urzad' })).toMatchObject({ image: 'fotobudka' });
+    expect(contentOf('own-1', { kind: 'post', html, image: 'urzad' })).toMatchObject({ image: 'urzad-miasta' });
     expect(contentOf('own-2', { kind: 'post', html, image: 'poczta' })).toMatchObject({ image: 'poczta' });
     expect(contentOf('own-3', { kind: 'post', html, image: 'нет такой' })).toBeNull();
     for (const s of QUIZ_SCENES) expect(isChannelArt(ART_FOR_SCENE[s]), s).toBe(true);
