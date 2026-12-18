@@ -211,7 +211,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «w sumie» — найпростіший спосіб виграти секунду на роздуми.',
   ]),
-  p('ch-p-native-zyczenia', 'native', 'kwiaciarnia-2', [
+  p('ch-p-native-zyczenia', 'native', 'urodziny', [
     '<b>💬 Як кажуть поляки: побажання</b>',
     '',
     '• <b>Sto lat!</b> [сто лат] — з днем народження (і пісня за столом);',

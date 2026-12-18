@@ -15,6 +15,7 @@ import { CHANNEL_POSTS_2 } from './posts-2';
 import { CHANNEL_POSTS_3 } from './posts-3';
 import { CHANNEL_POSTS_4 } from './posts-4';
 import { CHANNEL_POSTS_5 } from './posts-5';
+import { CHANNEL_POSTS_6 } from './posts-6';
 
 export * from './types';
 export * from './art';
@@ -23,7 +24,7 @@ export const CHANNEL_TESTS: ChannelTest[] = [
   ...CHANNEL_TESTS_1, ...CHANNEL_TESTS_2, ...CHANNEL_TESTS_3, ...CHANNEL_TESTS_4,
   ...CHANNEL_TESTS_5, ...CHANNEL_TESTS_6, ...CHANNEL_TESTS_7, ...CHANNEL_TESTS_8,
 ];
-export const CHANNEL_POSTS: ChannelPost[] = [...CHANNEL_POSTS_1, ...CHANNEL_POSTS_2, ...CHANNEL_POSTS_3, ...CHANNEL_POSTS_4, ...CHANNEL_POSTS_5];
+export const CHANNEL_POSTS: ChannelPost[] = [...CHANNEL_POSTS_1, ...CHANNEL_POSTS_2, ...CHANNEL_POSTS_3, ...CHANNEL_POSTS_4, ...CHANNEL_POSTS_5, ...CHANNEL_POSTS_6];
 export const CHANNEL_ITEMS: ChannelItem[] = [...CHANNEL_TESTS, ...CHANNEL_POSTS];
 export const CHANNEL_ITEM_BY_ID = new Map<string, ChannelItem>(CHANNEL_ITEMS.map((x) => [x.id, x]));
 

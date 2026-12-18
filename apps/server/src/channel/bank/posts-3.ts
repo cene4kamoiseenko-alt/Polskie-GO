@@ -300,7 +300,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Zepsuł się zamek w kurtce» — зламалася блискавка, а не дверний замок. Контекст вирішує все.',
   ]),
-  p('ch-p-ff-wypadek', 'false-friends', 'taksowka', [
+  p('ch-p-ff-wypadek', 'false-friends', 'warsztat', [
     '<b>⚠️ Фальшиві друзі: випадок чи аварія?</b>',
     '',
     '• <b>wypadek</b> [ви́падек] — аварія, нещасний випадок: wypadek samochodowy — ДТП;',

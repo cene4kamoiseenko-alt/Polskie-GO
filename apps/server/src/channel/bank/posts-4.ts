@@ -150,7 +150,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: набір у публічні садочки зазвичай починається взимку чи навесні. Стежте за сайтом своєї гміни заздалегідь.',
   ]),
-  p('ch-p-niche-awaria', 'niche', 'sprzatanie', [
+  p('ch-p-niche-awaria', 'niche', 'hydraulik', [
     '<b>🔧 Нішеві слова: щось зламалося вдома</b>',
     '',
     '• <b>hydraulik</b> [хидра́ўлік] — сантехнік;',
@@ -239,7 +239,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Proszę» — і «прошу», і «будь ласка», і «нема за що». Одне слово — три значення!',
   ]),
-  p('ch-p-native-niedowierzanie', 'native', 'pralnia', [
+  p('ch-p-native-niedowierzanie', 'native', 'szewc', [
     '<b>💬 Як кажуть поляки: не може бути!</b>',
     '',
     '• <b>Serio?</b> [се́рйо] — серйозно?;',
@@ -333,7 +333,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-j', 'pronunciation', 'dentysta', [
+  p('ch-p-pron-j', 'pronunciation', 'przeprowadzka', [
     '<b>🗣 Вимова: j</b>',
     '',
     'Польська <b>j</b> — це українська «й». Перед голосною вона дає наші «я», «є», «ю»:',
@@ -393,7 +393,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: потренуйтеся продиктувати своє прізвище польською заздалегідь — у банку й в установах це знадобиться.',
   ]),
-  p('ch-p-pron-intonacja', 'pronunciation', 'kregle', [
+  p('ch-p-pron-intonacja', 'pronunciation', 'urodziny', [
     '<b>🗣 Вимова: інтонація питання</b>',
     '',
     'Без слова «czy» питання тримається на мелодії — голос у кінці піднімається:',

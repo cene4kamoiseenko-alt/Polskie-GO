@@ -64,12 +64,22 @@ describe('план на 14 дней', () => {
     expect(await planRows('2027-01-10', 14)).toEqual(rows);
   });
 
-  it('новые посты к сезону (soon, зимние «Міні-правило») — первыми, но рубрика не подряд: через день с первого дня', async () => {
+  it('новые посты к сезону (soon: зимние «Міні-правило» и каток) — первыми, но рубрика и картинка не как вчера', async () => {
     const soon = CHANNEL_POSTS.filter((p) => p.soon);
-    expect(soon.length).toBeGreaterThanOrEqual(4);
+    expect(soon.length).toBeGreaterThanOrEqual(6);
     await ensureChannelPlan('2027-01-10');
-    const days = (await planRows('2027-01-10', 14)).filter((r) => r.slot === 'post' && soon.some((p) => p.id === r.itemId)).map((r) => r.day).sort();
-    expect(days).toEqual(soon.map((_, i) => `2027-01-${String(10 + 2 * i).padStart(2, '0')}`));
+    const posts = (await planRows('2027-01-10', 14)).filter((r) => r.slot === 'post').sort((a, b) => a.day.localeCompare(b.day));
+    const placed = new Set<string>();
+    posts.forEach((r, i) => {
+      const before = i ? (CHANNEL_ITEM_BY_ID.get(posts[i - 1].itemId) as ChannelPost) : null;
+      const post = CHANNEL_ITEM_BY_ID.get(r.itemId) as ChannelPost;
+      if (before) expect(post.rubric, r.day).not.toBe(before.rubric);
+      // Обычный пост — только когда каждый оставшийся сезонный совпал бы со вчерашним рубрикой или картинкой.
+      const open = soon.filter((p) => !placed.has(p.id) && (!before || (p.rubric !== before.rubric && p.image !== before.image)));
+      if (post.soon) placed.add(post.id);
+      else expect(open.map((p) => p.id), r.day).toEqual([]);
+    });
+    expect(placed.size).toBe(soon.length);
   });
 
   it('запас кончился — новые дни не планируются (повторов нет), «осталось дней» = 0', async () => {

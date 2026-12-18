@@ -176,7 +176,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: оцінки в Польщі — від 1 до 6, і «szóstka» — найкраща!',
   ]),
-  p('ch-p-niche-auto', 'niche', 'taksowka', [
+  p('ch-p-niche-auto', 'niche', 'nauka-jazdy', [
     '<b>🚗 Нішеві слова: за кермом</b>',
     '',
     '• <b>prawo jazdy</b> [пра́во я́зди] — посвідчення водія;',
