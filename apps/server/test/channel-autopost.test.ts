@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../src/db';
 import { appState, channelPosts } from '../src/db/schema';
 import { CHANNEL_ITEM_BY_ID, CHANNEL_POSTS, CHANNEL_TESTS, pollOf, type ChannelPost } from '../src/channel/bank';
-import { ensureChannelPlan, planRows, stockDays } from '../src/channel/plan';
+import { ensureChannelPlan, planRows, soonDay, stockDays } from '../src/channel/plan';
 import { runChannelTick } from '../src/channel/tick';
 import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK, replaceItem } from '../src/channel/bot';
 import { createLinkCode, readChannelSettings, slotAt, writeChannelSettings, type ChannelSlot } from '../src/channel/state';
@@ -80,6 +80,22 @@ describe('план на 14 дней', () => {
       else expect(open.map((p) => p.id), r.day).toEqual([]);
     });
     expect(placed.size).toBe(soon.length);
+  });
+
+  it('новые вечерние тесты (soon, «нішеве й корисне» 2026-12-18) — через вечер, по очереди со старыми', async () => {
+    const soon = CHANNEL_TESTS.filter((t) => t.soon);
+    expect(soon.length).toBeGreaterThanOrEqual(40);
+    for (const t of soon) expect(t.level, t.id).toBe('B2-C1');
+    await ensureChannelPlan('2027-01-10');
+    const rows = await planRows('2027-01-10', 14);
+    const evenings = rows.filter((r) => r.slot === 'test2');
+    expect(evenings.filter((r) => soonDay('test2', r.day))).toHaveLength(7);
+    for (const r of evenings) if (soonDay('test2', r.day)) expect(CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon, r.day).toBe(true);
+    // В остальные вечера — обычный порядок: старые тесты (идиомы, сленг) не пропадают.
+    const old = evenings.filter((r) => !CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon);
+    expect(old.length).toBeGreaterThanOrEqual(3);
+    // Утро — как раньше: новые тесты только вечерние.
+    for (const r of rows.filter((x) => x.slot === 'test1')) expect(CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon, r.day).toBeUndefined();
   });
 
   it('запас кончился — новые дни не планируются (повторов нет), «осталось дней» = 0', async () => {
