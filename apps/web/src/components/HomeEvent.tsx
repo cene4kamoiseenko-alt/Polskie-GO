@@ -39,7 +39,7 @@ export function HomeEvent() {
   const season = missions.data?.pass.current;
   const st = house.data;
   const home = st?.home ?? me.outfit.home;
-  const { life, winter, now } = useRoutine(me.id, home, st);
+  const { life, winter, now } = useRoutine(me.id, home, st,me.outfit.house);
   const hour = new Date(now).getHours();
   const gift = me.premium.active && me.premium.giftReady;
   const chest = quests.data?.chest;

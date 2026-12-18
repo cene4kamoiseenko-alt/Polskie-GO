@@ -3,13 +3,27 @@ import { useReducedMotion } from '../lib/motion';
 import { useWear } from '../lib/look';
 import { bobek } from '../lib/room/bobek';
 import { height, interior, lights, loadRoom, roomFor, width } from '../lib/room/interior';
-import { walkMs, type Life } from '../lib/routine';
+import { travelMs, type Life } from '../lib/routine';
 
-type Props = { home: string; winter: boolean; life?: Life; reaction?: number; dark?: boolean };
+type Props = {
+  items?: readonly string[];
+  home: string;
+  winter: boolean;
+  life?: Life;
+  reaction?: number;
+  dark?: boolean;
+};
 
 // Keep the architecture and the city in one cached layer. The active room
 // repaints just the character and the lights, without a React update per frame.
-export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark = false }: Props) {
+export default memo(function RoomCanvas({
+  home,
+  winter,
+  life,
+  items = life?.items,
+  reaction = 0,
+  dark = false,
+}: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   const santa = useWear().COSTUME === 'costume-mikolaj';
@@ -17,6 +31,7 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
   actor.current = { life, reaction, santa };
   const paintFrame = useRef<() => void>(() => {});
   const preview = !life;
+  const inventory = items?.join(',') ?? '';
   useEffect(() => {
     const canvas = ref.current!;
     const c = canvas.getContext('2d');
@@ -28,6 +43,7 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
     canvas.width = bg.width = Math.round(width * ratio);
     canvas.height = bg.height = Math.round(height * ratio);
     layer.scale(ratio, ratio);
+    layer.imageSmoothingQuality = 'high';
     let art: Awaited<ReturnType<typeof loadRoom>> | undefined;
     let disposed = false;
     let frame = 0,
@@ -40,16 +56,18 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
       c!.scale(ratio, ratio);
       c!.lineJoin = c!.lineCap = 'round';
       const { life, reaction, santa } = actor.current;
-      const now = reduced && life ? life.start + walkMs + 900 : Date.now();
+      const now = reduced && life ? life.start + travelMs(life) + 900 : Date.now();
       lights(c!, reduced ? 0 : now / 1000, winter, home);
       if (life) bobek(c!, life, now, santa, reaction > 0 && (reduced || now - reaction < 1550), art);
       c!.restore();
     }
     function loop(ms: number) {
-      const interval = 1000 / 30;
-      if (ms - last >= interval) {
+      const life = actor.current.life;
+      const asleep = life?.scene === 'sleep' && Date.now() >= life.start + travelMs(life);
+      const interval = 1000 / (asleep ? 24 : 60);
+      if (ms - last >= interval - 0.6) {
         draw();
-        last = ms - ((ms - last) % interval);
+        last = ms - (Math.max(0, ms - last - interval) % interval);
       }
       frame = requestAnimationFrame(loop);
     }
@@ -60,11 +78,12 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
       if (!preview && !reduced) frame = requestAnimationFrame(loop);
     }
     paintFrame.current = draw;
-    loadRoom(home, preview)
+    const decor = inventory.split(',').filter(Boolean);
+    loadRoom(home, preview, dark, decor)
       .then((images) => {
         if (disposed) return;
         art = images;
-        interior(layer!, winter, dark, images);
+        interior(layer!, winter, dark, images, decor);
         refresh();
       })
       .catch(() => {
@@ -84,14 +103,15 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
       observer.disconnect();
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [home, winter, dark, preview, reduced]);
+  }, [home, winter, dark, preview, reduced, inventory]);
   useEffect(() => paintFrame.current(), [life, reaction, santa]);
   return (
     <canvas
       ref={ref}
       className="room-canvas"
-      style={{ backgroundImage: `url(${roomFor(home).view})` }}
+      style={{ backgroundImage: `url(${roomFor(home)[dark ? 'view' : 'day']})` }}
       data-interior={home}
+      data-items={inventory}
       aria-hidden
     />
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
-import { objects, type RoomObject } from '../lib/room/objects';
+import { objects, visibleObject, type RoomObject } from '../lib/room/objects';
 import { store } from '../lib/storage';
 import { Icon } from './Icon';
 import { Sheet } from './ui';
@@ -15,7 +15,17 @@ function loadWords(key: string) {
   return [];
 }
 
-export function RoomWords({ user, winter, word }: { user: string; winter: boolean; word?: RoomObject }) {
+export function RoomWords({
+  user,
+  winter,
+  word,
+  items,
+}: {
+  items: readonly string[];
+  user: string;
+  winter: boolean;
+  word?: RoomObject;
+}) {
   const { t, lang } = useT();
   const key = 'pg:room-words:v1:' + user;
   const [found, setFound] = useState(() => loadWords(key));
@@ -29,7 +39,7 @@ export function RoomWords({ user, winter, word }: { user: string; winter: boolea
     setFound(updated);
   }, [word, found, key]);
 
-  const available = objects.filter((o) => winter || !('winter' in o));
+  const available = objects.filter((o) => visibleObject(o, winter, items));
   const count = available.filter((o) => found.includes(o.pl)).length;
   const complete = count === available.length;
   const title = t('house_words');

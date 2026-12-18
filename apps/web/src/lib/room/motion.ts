@@ -1,57 +1,68 @@
-import { walkMs, type Life } from '../routine';
-export type Point = [number, number];
-// Ground contacts in the room's local coordinates, shared by the four backdrops.
-const stations: Record<Life['from'], Point> = {
-  door: [244, 446],
-  read: [183, 381],
-  game: [326, 370],
-  window: [266, 324],
-  sport: [238, 414],
-  meal: [331, 430],
-  bricks: [232, 428],
-  tea: [334, 416],
-  tree: [176, 416],
-  work: [366, 333],
-  sleep: [149, 278],
-};
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export const unit = (v: number) => Math.min(1, Math.max(0, v));
-export const smooth = (v: number) => unit(v) ** 2 * (3 - 2 * unit(v));
-const sin = Math.sin;
+import { travelMs, type Life } from '../routine';
+import { route, depth, mix, smooth, unit, type Point } from './path';
+export { mix, smooth, unit, type Point } from './path';
+
+export type Foot = { x: number; y: number; scale: number; lift: number; angle: number };
 export function pose(life: Life, time: number) {
   const { scene, from } = life;
-  const [x0, y0] = stations[from],
-    [x1, y1] = stations[scene];
-  const phase = from === scene ? 1 : unit((time - life.start) / walkMs);
-  // Short trips follow the edge of the rug. Going from the desk to the
-  // bed takes a wider arc around the furniture, with more footfalls.
-  const length = Math.hypot(x1 - x0, (y1 - y0) * 1.3);
-  const arc = Math.max(0, 395 - (y0 + y1) / 2) * Math.min(1, length / 190);
-  const steps = Math.max(2, Math.round((length + arc * 0.9) / 34));
-  const travel = Math.min(0.82, 0.35 + steps * 0.065);
-  const part = smooth((phase - (1 - travel) / 2) / travel);
-  const x = mix(x0, x1, part);
-  const y = mix(y0, y1, part) + sin(Math.PI * part) * arc;
-  const walk = smooth(Math.min(part, 1 - part) * 5);
+  const { point, dx, detour, steps, leave, arrive, duration } = route(from, scene, life.needs.energy, life.aroundSofa);
+  const phase = from === scene ? 1 : unit((time - life.start) / travelMs(life));
+  const ms = phase * duration;
+  const u = duration === 0 ? 1 : unit((ms - leave) / (duration - leave - arrive));
+  const beat = u * steps;
+  const index = Math.min(steps - 1, Math.floor(beat));
+  const fraction = beat - index;
+  const stride = beat * Math.PI;
+  const walk = smooth(Math.min(beat, steps - beat));
   const rest =
     from === 'sleep' && scene === 'sleep'
       ? 1
       : from === 'sleep'
-        ? 1 - smooth(phase * 5)
+        ? 1 - smooth(ms / leave)
         : scene === 'sleep'
-          ? smooth((phase - 0.8) * 5)
+          ? smooth((ms - duration + arrive) / arrive)
           : 0;
-  const stride = part * Math.PI * steps;
-  const flip = rest === 0 && (part === 0 ? from === 'tree' : part === 1 ? scene === 'tree' : x1 < x0);
-  const scale = mix(0.91 + (y - 320) * 0.00255, 0.68, rest);
-  return { x, y, walk, stride, flip, rest, phase, scale };
+  const along = beat < 1 ? (beat * beat) / 2 : beat > steps - 1 ? steps - 1 - (steps - beat) ** 2 / 2 : beat - 0.5;
+  // Heading follows the tangent. Stance width is fixed per footprint.
+  const direction = (k: number) =>
+    detour
+      ? Math.max(-1, Math.min(1, (path(k + 0.8)[0] - path(k - 0.8)[0]) / 37))
+      : Math.sign(dx) * Math.min(1, Math.abs(dx) / 48);
+  const side = direction(along);
+  const heading = side * smooth(ms / leave) * smooth((duration - ms) / arrive);
+  const flip = scene === 'tree' && phase === 1;
+  // Arc length is sampled at footfalls. A planted paw is expressed in
+  // room coordinates, entirely independent of the moving torso and scale.
+  function path(k: number): Point {
+    const t = unit(k / (steps - 1));
+    return point(t);
+  }
+  function contact(dir: number, k: number): Point {
+    const [x, y] = path(k);
+    const width = k <= 0 || k >= steps - 1 ? 22 : 22 - Math.abs(direction(k)) * 13;
+    return [x + dir * width * depth(y), y];
+  }
+  const moving = index % 2 === 0 ? 1 : -1;
+  function foot(dir: number): Foot {
+    const [ax, ay] = contact(dir, dir === moving ? index - 1 : index);
+    const [bx, by] = contact(dir, dir === moving ? index + 1 : index);
+    const progress = smooth((fraction - 0.045) / 0.9);
+    const x = mix(ax, bx, progress),
+      y = mix(ay, by, progress);
+    const lift =
+      dir === moving ? Math.sin(Math.PI * progress) * Math.min(15, 5 + Math.hypot(bx - ax, by - ay) * 0.17) : 0;
+    return { x, y, scale: depth(y), lift, angle: side * lift * (0.5 - progress) * 0.04 };
+  }
+  const left = foot(-1),
+    right = foot(1);
+  const [x, y] = path(along);
+  const scale = mix(depth(y), 0.68, rest);
+  return { x, y, walk, stride, flip, heading, rest, phase, scale, left, right, moving, steps };
 }
 
-// Reverse the reach on departure. The same hand and object paths are used
-// in both directions, including after reloading in the middle of a pickup.
 export function handling(life: Life, time: number) {
-  const available = Math.min(time - life.start - walkMs, life.end - time);
-  const reach = smooth(available / 310);
-  const hold = smooth((available - 310) / 550);
+  const available = Math.min(time - life.start - travelMs(life), life.end - time);
+  const reach = smooth(available / 310),
+    hold = smooth((available - 310) / 550);
   return { reach, hold, bend: reach - hold };
 }

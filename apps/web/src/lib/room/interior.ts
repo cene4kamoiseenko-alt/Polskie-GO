@@ -1,3 +1,9 @@
+import furnitureUrl from '../../assets/room/furniture.webp';
+import { drawFurniture, furnish, isFurniture } from './furniture';
+import warszawaDay from '../../assets/room/warszawa-day.webp';
+import krakowDay from '../../assets/room/krakow-day.webp';
+import lodzDay from '../../assets/room/lodz-day.webp';
+import opoleDay from '../../assets/room/opole-day.webp';
 import { paint, type Ctx } from './paint';
 import { shadow, sprites, type Artwork } from './sprites';
 import opole from '../../assets/room/opole.webp';
@@ -11,10 +17,10 @@ import toys from '../../assets/room/toys.webp';
 import parts from '../../assets/room/parts.webp';
 
 const rooms = {
-  'housing-opole': { view: opole, window: [180, 43, 372, 210], lamp: [257, 222] },
-  'housing-lodz': { view: lodz, window: [162, 39, 384, 218], lamp: [236, 221] },
-  'housing-krakow': { view: krakow, window: [205, 53, 343, 218], lamp: [249, 229] },
-  'housing-warszawa': { view: warszawa, window: [154, 53, 402, 231], lamp: [217, 234] },
+  'housing-opole': { view: opole, day: opoleDay, window: [180, 43, 372, 210], lamp: [257, 222] },
+  'housing-lodz': { view: lodz, day: lodzDay, window: [162, 39, 384, 218], lamp: [236, 221] },
+  'housing-krakow': { view: krakow, day: krakowDay, window: [205, 53, 343, 218], lamp: [249, 229] },
+  'housing-warszawa': { view: warszawa, day: warszawaDay, window: [154, 53, 402, 231], lamp: [217, 234] },
 };
 export const roomFor = (slug: string) => rooms[slug as keyof typeof rooms] ?? rooms['housing-opole'];
 export const width = 500,
@@ -26,23 +32,31 @@ function load(src: string) {
   return img.decode().then(() => img);
 }
 
-export async function loadRoom(home: string, preview: boolean) {
-  const [view, props, decor, faces, extras, emotions] = await Promise.all([
-    load(roomFor(home).view),
+export async function loadRoom(home: string, preview: boolean, dark: boolean, items: readonly string[] = []) {
+  const [view, props, decor, faces, extras, emotions, furniture] = await Promise.all([
+    load(roomFor(home)[dark ? 'view' : 'day']),
     load(parts),
     load(comfort),
     preview ? undefined : load(heads),
     preview ? undefined : load(toys),
     preview ? undefined : load(expressions).catch(() => undefined),
+    items.some(isFurniture) ? load(furnitureUrl).catch(() => undefined) : undefined,
   ]);
-  return { view, parts: props, comfort: decor, heads: faces, toys: extras, expressions: emotions };
+  return { view, furniture, parts: props, comfort: decor, heads: faces, toys: extras, expressions: emotions };
 }
 
-export function interior(c: Ctx, winter: boolean, dark: boolean, art: Artwork & { view: HTMLImageElement }) {
+export function interior(
+  c: Ctx,
+  winter: boolean,
+  dark: boolean,
+  art: Artwork & { view: HTMLImageElement },
+  items: readonly string[] = [],
+) {
   const { part, item } = sprites(c, art);
   c.drawImage(art.view, 0, 0, width, height);
   // The furniture is painted once, while objects Bobek can pick up
   // are drawn by the actor layer at their resting or held positions.
+  furnish(c, art, items);
   shadow(c, 136, 262, 31, 7);
   item('rabbit', 136, 236, 39, 55);
   if (winter) {
@@ -56,29 +70,19 @@ export function interior(c: Ctx, winter: boolean, dark: boolean, art: Artwork & 
   shadow(c, 417, 456, 34, 8);
   item('lantern', 420, 423, 47, 66);
   shadow(c, 183, 390, 85, 16);
-  item('cushion', 183, 367, 135, 59);
+  if (items.includes('sofa') && art.furniture) drawFurniture(c, art, 'sofa', 183, 338, 169, 116);
+  else item('cushion', 183, 367, 135, 59);
   shadow(c, 100, 455, 51, 10);
   item('basket', 100, 426, 75, 63);
 
   const { glow } = paint(c);
   if (dark) {
-    c.fillStyle = '#100f395e';
+    c.fillStyle = '#100f393d';
     c.fillRect(0, 0, width, height);
     glow(465, 125, 99, '#ffb33849');
     glow(265, 238, 72, '#ffa83438');
-  } else {
-    // Diffuse daylight from the window and soft stripes on the rug.
-    c.save();
-    c.globalCompositeOperation = 'screen';
-    glow(281, 99, 211, '#ffd3a34a');
-    const light = c.createLinearGradient(0, 112, 0, 459);
-    light.addColorStop(0, '#ffecb820');
-    light.addColorStop(1, '#ffe39900');
-    c.fillStyle = light;
-    c.transform(1, 0, -0.55, 1, 65, 0);
-    for (const x of [198, 258, 318]) c.fillRect(x, 112, 53, 352);
-    c.restore();
   }
+  if (items.includes('lamp')) glow(378, 193, dark ? 100 : 43, dark ? '#ffbf5399' : '#ffe29260');
   glow(417, 425, 66, dark ? '#ff9b1375' : '#ffaf333b');
   if (winter) glow(50, 336, 107, '#ff951326');
 }

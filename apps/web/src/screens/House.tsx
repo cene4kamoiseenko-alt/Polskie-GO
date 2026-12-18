@@ -1,9 +1,11 @@
+import { FurnishRoom } from '../components/FurnishRoom';
+import { thoughts } from '../lib/room/thoughts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useReducedMotion } from '../lib/motion';
 import { type RoomObject, objectAt } from '../lib/room/objects';
-import { walkMs } from '../lib/routine';
+import { travelMs } from '../lib/routine';
 import { useRoutine } from '../lib/useRoutine';
 import { RoomWords } from '../components/RoomWords';
 import RoomCanvas from '../components/RoomCanvas';
@@ -19,6 +21,9 @@ import { Icon } from '../components/Icon';
 import { ErrorState, Progress, ScreenHeader, ScreenSkeleton, Sheet, cx, useToast } from '../components/ui';
 
 const labels: Record<HouseScene, TKey> = {
+  water: 'house_water',
+  lounge: 'house_lounge',
+  plan: 'house_plan',
   read: 'house_scene_read',
   game: 'house_game',
   window: 'house_window',
@@ -31,6 +36,9 @@ const labels: Record<HouseScene, TKey> = {
   sleep: 'house_scene_sleep',
 };
 const phrases: Record<HouseScene, string> = {
+  water: 'Podlewam kwiaty.',
+  lounge: 'Odpoczywam na kanapie.',
+  plan: 'Planuję podróż.',
   read: 'Czytam książkę.',
   game: 'Gram na komputerze.',
   window: 'Patrzę przez okno.',
@@ -67,7 +75,12 @@ export default function HouseScreen() {
   const homes = (shop.data?.items ?? []).filter((i) => i.slot === 'HOUSING');
   const current = homes.find((h) => h.equipped) ?? homes.find((h) => h.slug === me?.outfit.home) ?? homes[0];
   const currentHome = current ? HOMES[current.slug] : undefined;
-  const routine = useRoutine(current && me ? me.id : '', current?.slug ?? me?.outfit.home ?? 'housing-opole', st);
+  const routine = useRoutine(
+    current && me ? me.id : '',
+    current?.slug ?? me?.outfit.home ?? 'housing-opole',
+    st,
+    me?.outfit.house,
+  );
   useEffect(() => {
     if (!reaction) return;
     const timeout = setTimeout(() => react(0), 4200);
@@ -93,7 +106,7 @@ export default function HouseScreen() {
 
   /** Запрос к серверу; после ответа обновляем всё, что могло измениться (профиль, магазин, баланс, бонус). */
   const act = async (fn: () => Promise<unknown>, okText: string, move = false) => {
-    if (lock.current) return;
+    if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     try {
@@ -104,10 +117,12 @@ export default function HouseScreen() {
       await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['house'] })]);
       setConfirm(null);
       if (move) requestAnimationFrame(() => roomRef.current?.scrollIntoView({ block: 'start' }));
+      return true;
     } catch (e) {
       toast(t('toast_error', { msg: e instanceof ApiError ? e.message : (e as Error).message }), '⚠️');
       void shop.refetch();
       void house.refetch();
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -123,6 +138,15 @@ export default function HouseScreen() {
         await api('/inventory/equip', { body: { itemId: h.id, equipped: true } });
       },
       t('housing_moved'),
+      true,
+    );
+  const furnish = (item: ShopItem) =>
+    act(
+      async () => {
+        if (!item.owned) await api('/shop/buy', { body: { itemId: item.id } });
+        await api('/inventory/equip', { body: { itemId: item.id, equipped: !item.equipped } });
+      },
+      t('house_change'),
       true,
     );
   const claim = () => act(() => api('/house/bonus', { method: 'POST' }), t('house_bonus_got', { n: st?.bonus ?? 0 }));
@@ -159,7 +183,11 @@ export default function HouseScreen() {
             const now = Date.now();
             const x = ((event.clientX - rect.left) * 500) / rect.width;
             const y = ((event.clientY - rect.top) * 480) / rect.height;
-            setWord(event.detail ? objectAt(x, y, life, reduced ? life.start + walkMs + 900 : now, winter) : undefined);
+            setWord(
+              event.detail
+                ? objectAt(x, y, life, reduced ? life.start + travelMs(life) + 900 : now, winter)
+                : undefined,
+            );
             react(now);
           }}
         >
@@ -216,6 +244,12 @@ export default function HouseScreen() {
             <Icon name="home" size={17} /> {t('house_homes_t')} <Icon name="chevron-right" size={15} />
           </button>
         </div>
+        {life.motive && thoughts[life.motive]?.[lang] && (
+          <div className="room-thought">
+            <Icon name="chat" size={16} />
+            {thoughts[life.motive][lang]}
+          </div>
+        )}
         <div className="need-meters">
           {meters.map(([key, value, color]) => (
             <div key={key} data-need={key}>
@@ -233,7 +267,19 @@ export default function HouseScreen() {
           ))}
         </div>
       </section>
-      <RoomWords key={me.id} user={me.id} winter={winter} word={word} />
+      <RoomWords items={me.outfit.house} key={me.id} user={me.id} winter={winter} word={word} />
+      {current && (
+        <FurnishRoom
+          home={current.slug}
+          winter={winter}
+          dark={dark}
+          inventory={me.outfit.house}
+          items={shop.data?.items ?? []}
+          balance={balance}
+          busy={busy}
+          apply={furnish}
+        />
+      )}
       {house.error && <ErrorState error={house.error} onRetry={() => house.refetch()} />}
 
       <div ref={listRef} className="housing-market mt-5 px-4">
@@ -255,7 +301,7 @@ export default function HouseScreen() {
                   className={cx('card flex min-w-0 gap-3 overflow-hidden p-2.5', selected && 'ring-2 ring-brand')}
                 >
                   <div className="relative aspect-square w-[96px] shrink-0 self-start overflow-hidden rounded-xl min-[360px]:w-[116px]">
-                    <RoomCanvas home={h.slug} winter={winter} dark={dark} />
+                    <RoomCanvas items={me.outfit.house} home={h.slug} winter={winter} dark={dark} />
                     {!h.owned && !enough && (
                       <span className="absolute inset-0 grid place-items-center bg-ink/40">
                         <Icon name="lock" size={22} />
@@ -387,7 +433,7 @@ export default function HouseScreen() {
         {confirm && (
           <div className="px-4 pb-2 text-center">
             <div className="housing-preview">
-              <RoomCanvas home={confirm.slug} winter={winter} dark={dark} />
+              <RoomCanvas items={me.outfit.house} home={confirm.slug} winter={winter} dark={dark} />
             </div>
             <h3 className="text-xl font-black">{t('housing_confirm_t')}</h3>
             <p className="muted mt-2 font-bold leading-snug">

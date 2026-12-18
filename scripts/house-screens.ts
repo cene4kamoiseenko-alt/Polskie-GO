@@ -51,6 +51,9 @@ async function main() {
     const id = String(++devUser);
     const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, locale: 'ru-RU' });
     const page = await context.newPage();
+    // The test clock differs from account creation time. Keep the optional
+    // channel promotion from intercepting taps on the home card.
+    await page.addInitScript(()=>localStorage.setItem('pg.channelCard.closed','1'));
     await page.clock.install({ time: new Date(2026, 11, 12, 9, 0, 0) });
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.addInitScript(({ token, id }) => localStorage.setItem('pg_auth', JSON.stringify({ token, owner: `dev:${id}`, exp: Date.now() + 86_400_000 })), { token: u.token, id });
@@ -144,6 +147,35 @@ async function main() {
       await u.context.close();
     }
 
+    // ── Мебель, двойное нажатие, переезд ──
+    {
+      const u = await userPage([390, 844], { balance: 2540 });
+      const plant = u.page.locator('[data-furnish="plant"]');
+      const room = u.page.locator('.living-picture canvas');
+      const change = async (placed: boolean, doubleTap = false) => {
+        await plant.click();
+        const confirm = u.page.locator('[data-furnish-confirm]');
+        if (doubleTap) {
+          await confirm.click({ trial: true });
+          await confirm.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+        } else await confirm.click();
+        await u.page.locator('[data-sheet]').waitFor({ state: 'hidden' });
+        await u.page.waitForFunction(on => document.querySelector('.living-picture canvas')?.getAttribute('data-items')?.split(',').includes('plant') === on, placed);
+      };
+      await change(true, true);
+      await u.open();
+      check((await room.getAttribute('data-items'))?.includes('plant'), 'Купленный цветок виден после перезагрузки');
+      await change(false);
+      await change(true);
+      const wallet = (await db.select().from(gameWallets).where(eq(gameWallets.userId, u.user.id)))[0].balance;
+      check(wallet === 2500, 'Покупка, двойное нажатие, снятие и повторная установка стоят ровно 40');
+      await u.page.locator('[data-housing="housing-lodz"] button').click();
+      await u.page.locator('[data-housing-confirm]').click();
+      await u.page.locator('[data-house-room="housing-lodz"]').waitFor();
+      check((await room.getAttribute('data-items'))?.includes('plant'), 'При переезде растение остаётся в комнате');
+      await u.context.close();
+    }
+
     // ── 3. Домашний бонус ──
     {
       const tag = '390px бонус';
@@ -170,7 +202,7 @@ async function main() {
       const canvas = await stage.locator('canvas').elementHandle();
       const scene = () => stage.getAttribute('data-house-scene');
       const first = await scene();
-      for (let i=0; i<35 && first===await scene(); i++) await u.page.clock.fastForward(1000);
+      for (let i=0; i<40 && first===await scene(); i++) await u.page.clock.fastForward(5000);
       check(first !== await scene(), 'Занятие меняется самостоятельно');
       check(await canvas!.evaluate(el => el.isConnected), 'Между занятиями сохраняется тот же холст');
       await u.page.clock.fastForward(3000);

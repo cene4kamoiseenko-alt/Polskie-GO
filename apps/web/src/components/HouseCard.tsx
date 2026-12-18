@@ -19,7 +19,7 @@ export function HouseCard() {
   const me = useMe().data!;
   const st = useQuery(houseQuery).data;
   const slug = st?.home ?? me.outfit.home ?? 'housing-opole';
-  const { scene, life, winter, now } = useRoutine(me.id, slug, st);
+  const { scene, life, winter, now } = useRoutine(me.id, slug, st,me.outfit.house);
   const hour = new Date(now).getHours();
   const box = useRef<HTMLSpanElement>(null);
   const seen = useInView(box, { once: true });

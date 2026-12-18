@@ -1,6 +1,7 @@
 import type { Ctx } from './paint';
 
 export type Artwork = {
+  furniture?:HTMLImageElement;
   parts: HTMLImageElement;
   comfort: HTMLImageElement;
   expressions?: HTMLImageElement;
