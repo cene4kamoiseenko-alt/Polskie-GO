@@ -42,13 +42,14 @@ export default memo(function RoomCanvas({ home, winter, life, reaction = 0, dark
       const { life, reaction, santa } = actor.current;
       const now = reduced && life ? life.start + walkMs + 900 : Date.now();
       lights(c!, reduced ? 0 : now / 1000, winter, home);
-      if (life) bobek(c!, life, now, santa, !!reaction, art);
+      if (life) bobek(c!, life, now, santa, reaction > 0 && (reduced || now - reaction < 1550), art);
       c!.restore();
     }
     function loop(ms: number) {
-      if (ms - last >= 39) {
+      const interval = 1000 / 30;
+      if (ms - last >= interval) {
         draw();
-        last = ms;
+        last = ms - ((ms - last) % interval);
       }
       frame = requestAnimationFrame(loop);
     }

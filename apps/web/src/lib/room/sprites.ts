@@ -1,6 +1,12 @@
 import type { Ctx } from './paint';
 
-export type Artwork = { parts: HTMLImageElement; toys?: HTMLImageElement; heads?: HTMLImageElement };
+export type Artwork = {
+  parts: HTMLImageElement;
+  comfort: HTMLImageElement;
+  expressions?: HTMLImageElement;
+  toys?: HTMLImageElement;
+  heads?: HTMLImageElement;
+};
 // Source rectangles use the unscaled artist's sheets. The shipped WebPs
 // are smaller, and all joints are positioned in logical room coordinates.
 type Rect = [number, number, number, number];
@@ -20,7 +26,6 @@ const parts = {
   tree: [16, 888, 292, 357],
   cup: [344, 910, 250, 304],
   fork: [625, 930, 256, 312],
-  table: [920, 901, 322, 342],
 } satisfies Record<string, Rect>;
 const toys = {
   red: [24, 95, 373, 236],
@@ -31,6 +36,35 @@ const toys = {
   bauble: [898, 399, 290, 430],
   quilt: [380, 905, 471, 293],
 } satisfies Record<string, Rect>;
+const decor = {
+  sole: [50, 12, 324, 393],
+  cushion: [437, 85, 388, 278],
+  basket: [857, 48, 363, 330],
+  closedBook: [18, 488, 397, 297],
+  wave: [438, 425, 355, 353],
+  table: [844, 448, 395, 346],
+  gifts: [11, 832, 422, 411],
+  lantern: [490, 816, 310, 427],
+  rabbit: [880, 804, 312, 442],
+} satisfies Record<string, Rect>;
+const expressions = {
+  down: [
+    [19, 23, 416, 387],
+    [0, 439, 434, 425],
+  ],
+  laugh: [
+    [469, 12, 404, 399],
+    [444, 435, 426, 428],
+  ],
+  profile: [
+    [901, 4, 408, 407],
+    [887, 434, 430, 427],
+  ],
+  sip: [
+    [1337, 11, 422, 400],
+    [1319, 436, 445, 426],
+  ],
+} satisfies Record<string, [Rect, Rect]>;
 const faces = {
   front: [
     [20, 25, 413, 375],
@@ -57,7 +91,18 @@ export function sprites(c: Ctx, art: Artwork) {
   function part(id: keyof typeof parts, x: number, y: number, w: number, h: number) {
     draw(art.parts, 1254, parts[id], x, y, w, h);
   }
-  function face(id: keyof typeof faces, santa: boolean) {
+  function item(id: keyof typeof decor, x: number, y: number, w: number, h: number) {
+    draw(art.comfort, 1254, decor[id], x, y, w, h);
+  }
+  function face(id: keyof typeof faces | keyof typeof expressions, santa: boolean) {
+    if (id === 'down' || id === 'laugh' || id === 'profile' || id === 'sip') {
+      if (art.expressions) {
+        if (santa) draw(art.expressions, 1774, expressions[id][1], id === 'profile' ? -4 : -9, -11, 151, 143);
+        else draw(art.expressions, 1774, expressions[id][0], 0, 0, 133, 123);
+        return;
+      }
+      id = id === 'profile' || id === 'sip' ? 'right' : 'front';
+    }
     if (!art.heads) return;
     if (santa) draw(art.heads, 1774, faces[id][1], -10, -11, 155, 141);
     else draw(art.heads, 1774, faces[id][0], 0, 0, 134, 121);
@@ -65,7 +110,7 @@ export function sprites(c: Ctx, art: Artwork) {
   function toy(id: keyof typeof toys, x: number, y: number, w: number, h: number) {
     if (art.toys) draw(art.toys, 1254, toys[id], x, y, w, h);
   }
-  return { part, face, toy };
+  return { part, face, toy, item };
 }
 
 export function shadow(c: Ctx, x: number, y: number, w: number, h: number) {

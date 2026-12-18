@@ -1,7 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useReducedMotion } from '../lib/motion';
+import { type RoomObject, objectAt } from '../lib/room/objects';
+import { walkMs } from '../lib/routine';
 import { useRoutine } from '../lib/useRoutine';
+import { RoomWords } from '../components/RoomWords';
 import RoomCanvas from '../components/RoomCanvas';
 import { useT, type TKey } from '../i18n';
 import { ApiError, api } from '../lib/api';
@@ -41,7 +45,7 @@ const phrases: Record<HouseScene, string> = {
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
 export default function HouseScreen() {
-  const { t, tr } = useT();
+  const { t, tr, lang } = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -53,6 +57,8 @@ export default function HouseScreen() {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [reaction, react] = useState(0);
+  const [word, setWord] = useState<RoomObject>();
+  const reduced = useReducedMotion();
 
   const roomRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -70,6 +76,10 @@ export default function HouseScreen() {
   useEffect(() => {
     react(0);
   }, [routine.scene, routine.moving]);
+  useEffect(() => {
+    setWord(undefined);
+    react(0);
+  }, [current?.slug]);
   if (!me || shop.isLoading) return <ScreenSkeleton />;
   if (shop.error) return <ErrorState error={shop.error} onRetry={() => shop.refetch()} />;
   const { scene, moving, needs, life, winter } = routine;
@@ -143,20 +153,42 @@ export default function HouseScreen() {
           type="button"
           className="living-picture"
           aria-label={t('house_tap')}
-          onClick={() => {
+          onClick={(event) => {
             haptic.tap();
-            react((r) => r + 1);
+            const rect = event.currentTarget.getBoundingClientRect();
+            const now = Date.now();
+            const x = ((event.clientX - rect.left) * 500) / rect.width;
+            const y = ((event.clientY - rect.top) * 480) / rect.height;
+            setWord(event.detail ? objectAt(x, y, life, reduced ? life.start + walkMs + 900 : now, winter) : undefined);
+            react(now);
           }}
         >
-          {current && <RoomCanvas home={current.slug} winter={winter} life={life} dark={dark} reaction={reaction} />}
+          {current && (
+            <RoomCanvas home={current.slug} winter={winter} life={life} dark={dark} reaction={word ? 0 : reaction} />
+          )}
           {reaction > 0 && (
             <>
-              <span className="room-love" key={reaction} aria-hidden>
-                ♥
-              </span>
-              <span className="room-phrase" role="status">
-                <strong lang="pl">{moving ? 'Idę!' : phrases[scene]}</strong>
-                {moving ? t('house_say_walk') : t(`house_say_${scene}` as TKey)}
+              {word ? (
+                <span
+                  className="room-spot"
+                  key={reaction}
+                  aria-hidden
+                  style={{ left: word.x / 5 + '%', top: word.y / 4.8 + '%' }}
+                />
+              ) : (
+                !reduced && (
+                  <span className="room-love" key={reaction} aria-hidden>
+                    ♥
+                  </span>
+                )
+              )}
+              <span
+                key={'word' + reaction}
+                className={cx('room-phrase', word && word.y > 230 && 'room-phrase-top')}
+                role="status"
+              >
+                <strong lang="pl">{word ? word.pl : moving ? 'Idę!' : phrases[scene]}</strong>
+                {word ? word[lang] : moving ? t('house_say_walk') : t(`house_say_${scene}` as TKey)}
               </span>
             </>
           )}
@@ -188,13 +220,20 @@ export default function HouseScreen() {
           {meters.map(([key, value, color]) => (
             <div key={key} data-need={key}>
               <span>{t(key)}</span>
-              <div role="meter" aria-label={t(key)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}>
+              <div
+                role="meter"
+                aria-label={t(key)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(value)}
+              >
                 <div style={{ width: value + '%', background: color }} />
               </div>
             </div>
           ))}
         </div>
       </section>
+      <RoomWords key={me.id} user={me.id} winter={winter} word={word} />
       {house.error && <ErrorState error={house.error} onRetry={() => house.refetch()} />}
 
       <div ref={listRef} className="housing-market mt-5 px-4">
@@ -230,7 +269,10 @@ export default function HouseScreen() {
                       </div>
                       <div className="muted line-clamp-1 text-[12px] font-bold">{home ? t(home.desc) : tr(h.name)}</div>
                       {st?.bonuses[h.slug] !== undefined && (
-                        <div className="mt-0.5 flex items-center gap-1 text-[12px] font-black text-xp-dark" data-housing-bonus>
+                        <div
+                          className="mt-0.5 flex items-center gap-1 text-[12px] font-black text-xp-dark"
+                          data-housing-bonus
+                        >
                           <Art name="coin" size={14} /> {t('housing_bonus_day', { n: st.bonuses[h.slug] })}
                         </div>
                       )}
@@ -248,7 +290,11 @@ export default function HouseScreen() {
                           <Icon name="check" size={14} strokeWidth={3} /> {t('housing_current')}
                         </span>
                       ) : h.owned ? (
-                        <button className="btn btn-green min-h-[40px] px-4 text-[13px]" disabled={busy} onClick={() => choose(h)}>
+                        <button
+                          className="btn btn-green min-h-[40px] px-4 text-[13px]"
+                          disabled={busy}
+                          onClick={() => choose(h)}
+                        >
                           {t('housing_choose')}
                         </button>
                       ) : enough ? (

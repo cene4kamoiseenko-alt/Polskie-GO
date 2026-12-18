@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { advance, activities, needsAt, validLife, walkMs, type Life, type World } from '../apps/web/src/lib/routine';
-import { pose } from '../apps/web/src/lib/room/bobek';
+import { pose, handling } from '../apps/web/src/lib/room/motion';
+import { objects, objectAt } from '../apps/web/src/lib/room/objects';
 
 const time = (h: number, m = 0, s = 0) => new Date(2026, 11, 12, h, m, s).getTime();
 const home: World = { home: 'housing-lodz', winter: true, goalDone: false };
@@ -93,4 +94,40 @@ test('A complete castle stays at the address where it was built', () => {
   assert.equal(fresh.castles?.[moved.home], undefined);
   assert.ok(validLife(fresh));
   assert.ok(!validLife({ ...fresh, castles: null }));
+});
+
+test('Pickup reaches the object before lifting it and puts it down before departure', () => {
+  const arrive = initial.start + walkMs;
+  assert.deepEqual(handling(initial, arrive), { reach: 0, hold: 0, bend: 0 });
+  assert.deepEqual(handling(initial, arrive + 310), { reach: 1, hold: 0, bend: 1 });
+  assert.deepEqual(handling(initial, arrive + 900), { reach: 1, hold: 1, bend: 0 });
+  for (let ms = 0; ms <= 900; ms += 10) {
+    const pose = handling(initial, arrive + ms);
+    assert.deepEqual(pose, handling(initial, initial.end - ms));
+    assert.ok(pose.hold <= pose.reach && pose.bend >= 0);
+  }
+});
+
+test('Bobek takes fewer steps when the destination is nearby', () => {
+  const end = initial.start + walkMs;
+  const nearby = pose({ ...initial, from: 'tea', scene: 'meal' }, end);
+  const across = pose({ ...initial, from: 'work', scene: 'sleep' }, end);
+  assert.ok(nearby.stride < across.stride);
+  assert.equal(nearby.walk, 0);
+  assert.equal(across.walk, 0);
+});
+
+test('Object names follow visible props, including seasonal decorations and player occlusion', () => {
+  const time = initial.start + walkMs + 1500;
+  const sleep: Life = { ...initial, from: 'sleep', scene: 'sleep' };
+  const work: Life = { ...initial, from: 'work', scene: 'work' };
+  for (const obj of objects) {
+    const match = [sleep, work].some((life) => objectAt(obj.x, obj.y, life, time, true)?.pl === obj.pl);
+    assert.ok(match, obj.pl);
+    for (const lang of ['ru', 'uk', 'en'] as const) assert.ok(obj[lang].length);
+  }
+  assert.equal(objectAt(55, 338, work, time, false)?.pl, 'łóżko');
+  assert.equal(objectAt(100, 246, sleep, time, true), undefined);
+  assert.equal(objectAt(266, 135, { ...work, scene: 'window' }, time, true), undefined);
+  assert.equal(objectAt(420, 334, { ...work, scene: 'tea' }, time, true), undefined);
 });
