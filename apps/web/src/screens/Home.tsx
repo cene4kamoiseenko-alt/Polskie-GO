@@ -475,9 +475,9 @@ export function HomeScreen() {
             <button type="button" aria-label={t('winter_change')} aria-haspopup="dialog" onClick={() => { haptic.tap(); setMarketOpen(true); }}>
               <Icon name="image" size={22} />
             </button>
-            <button type="button" className="market-present" aria-label={t('winter_skin')} onClick={() => { haptic.tap(); nav('/shop?gift=mikolaj'); }}>
+            {!me.outfit.giftTaken && <button type="button" className="market-present" aria-label={t('winter_skin')} onClick={() => { haptic.tap(); nav('/shop?gift=mikolaj'); }}>
               <Art name="gift" size={35} />
-            </button>
+            </button>}
           </div>}
           <div className="home-hero-beaver"><HeroBeaver size={heroBeaver} mood="wave" /></div>
         </div>
