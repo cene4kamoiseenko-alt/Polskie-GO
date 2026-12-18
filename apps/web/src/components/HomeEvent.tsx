@@ -1,11 +1,10 @@
-import { useRoutine } from '../lib/useRoutine';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { I18n } from '@polski-go/shared';
 import { useT } from '../i18n';
 import { useMe, useQuests, useRefreshAll } from '../lib/queries';
-import { houseQuery } from '../lib/house';
+import { houseQuery, houseRoom, stateScene } from '../lib/house';
 import { missionsQuery } from './MissionCard';
 import { SeasonCover } from './MissionScene';
 import { Art } from './GameArt';
@@ -18,8 +17,6 @@ import { RewardModal, type Reward } from './game';
 import { useToast } from './ui';
 
 type Receipt = { xp?: number; zlotki?: number; granted?: number; loyaltyBonus?: number; item?: { name: I18n } | null };
-
-const RoomCanvas = lazy(() => import('./RoomCanvas'));
 
 /** One server-backed invitation. Claims use the existing idempotent reward endpoints. */
 export function HomeEvent() {
@@ -39,8 +36,7 @@ export function HomeEvent() {
   const season = missions.data?.pass.current;
   const st = house.data;
   const home = st?.home ?? me.outfit.home;
-  const { life, winter, now } = useRoutine(me.id, home, st);
-  const hour = new Date(now).getHours();
+  const room = houseRoom(home, stateScene(home, st));
   const gift = me.premium.active && me.premium.giftReady;
   const chest = quests.data?.chest;
   const chestReady = !!chest?.ready && !chest.claimed;
@@ -90,7 +86,7 @@ export function HomeEvent() {
       <AnimatePresence initial={false} mode="wait">
         <motion.article key={kind} className="home-event-card" initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -4 }} transition={{ duration: reduced ? 0 : .18 }}>
           <button type="button" className="home-event-image" aria-label={title} onClick={() => nav(path)}>
-            {kind === 'season' && season ? <SeasonCover season={season} className="absolute inset-0 h-full w-full" /> : banner ? <img src={banner.src} srcSet={banner.srcSet} alt="" /> :  <Suspense fallback={<Art name="house" size={90} />}><RoomCanvas home={home} life={life} winter={winter} dark={hour >= 19 || hour < 6} /></Suspense>}
+            {kind === 'season' && season ? <SeasonCover season={season} className="absolute inset-0 h-full w-full" /> : banner ? <img src={banner.src} srcSet={banner.srcSet} alt="" /> : room ? <img src={room.src} srcSet={room.srcSet} sizes="150px" alt="" /> : <Art name="house" size={90} />}
             {claimable && <span className="home-event-ready"><Art name={kind === 'bonus' ? 'coin' : 'gift'} size={26} /></span>}
           </button>
           <div className="home-event-copy"><span className="home-event-kicker">{t(kind === 'season' ? 'pass_title' : kind === 'house' || kind === 'bonus' ? 'house_title' : 'compact_ready')}</span><button type="button" className="home-event-title" onClick={() => nav(path)}>{title}</button><span>{subtitle}</span>

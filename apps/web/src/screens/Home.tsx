@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT, type TKey } from '../i18n';
 import { api, apiEarly } from '../lib/api';
 import { Snow } from '../components/Snow';
-import { markets, saveScenery, scenery, type Scenery } from '../lib/winter';
+import { isMarketSeason, markets, saveScenery, scenery, type Scenery } from '../lib/winter';
 import square from '../assets/home/square.webp';
 import { brandAsset } from '../lib/assets';
 import { useJourney, useMe, useQuests, useRefreshAll } from '../lib/queries';
@@ -103,8 +103,9 @@ export const TASK_ART: Record<string, ArtName> = {
 
 function heroBeaverFor(width: number) {
   // Leave space for the location, a jump and a two-line speech bubble.
+  // height − 443: кнопка «Продолжить урок» остаётся над нижним меню и на коротких экранах (320×640, iPhone SE 375×667).
   const height = typeof window === 'undefined' ? 844 : window.innerHeight;
-  return Math.round(Math.max(208, Math.min(385, width * .89, height * .409)));
+  return Math.round(Math.max(170, Math.min(385, width * .89, height * .409, height - 443)));
 }
 function useHeroBeaverSize() {
   const [size, setSize] = useState(() => heroBeaverFor(typeof window === 'undefined' ? 390 : window.innerWidth));
@@ -431,6 +432,7 @@ export function HomeScreen() {
   const rank = rankFor(me.progress.level);
   const heroBeaver = useHeroBeaverSize();
   const [backdrop, setBackdrop] = useState<Scenery>(() => scenery());
+  const season = isMarketSeason();
   const [marketOpen, setMarketOpen] = useState(false);
   const winter = backdrop !== 'normal';
   const active = me.activeLesson;
@@ -469,14 +471,14 @@ export function HomeScreen() {
               <span className="truncate">{rank}</span>
             </button>
           </div>
-          <div className="market-actions">
+          {season && <div className="market-actions">
             <button type="button" aria-label={t('winter_change')} aria-haspopup="dialog" onClick={() => { haptic.tap(); setMarketOpen(true); }}>
               <Icon name="image" size={22} />
             </button>
             <button type="button" className="market-present" aria-label={t('winter_skin')} onClick={() => { haptic.tap(); nav('/shop?gift=mikolaj'); }}>
               <Art name="gift" size={35} />
             </button>
-          </div>
+          </div>}
           <div className="home-hero-beaver"><HeroBeaver size={heroBeaver} mood="wave" /></div>
         </div>
         <Sheet open={marketOpen} onClose={() => setMarketOpen(false)} label={t('winter_change')}>

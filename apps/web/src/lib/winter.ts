@@ -1,18 +1,19 @@
+import { marketSeason, pickScenery, sceneryChoice, type MarketScene, type Scenery } from '@polski-go/shared';
 import { store } from './storage';
 import day from '../assets/winter/warsaw.webp';
 import night from '../assets/winter/krakow.webp';
 
-export const markets = { day, night };
-export type Scenery = keyof typeof markets | 'normal';
+export type { Scenery };
+export const markets: Record<MarketScene, string> = { day, night };
 const key = 'pg:market';
 
+/** Идёт ли сезон ярмарки (1 декабря — 15 января): только тогда на главной кнопки фона и подарка. */
+export const isMarketSeason = (now = new Date()) => marketSeason(now) !== null;
+
 export function scenery(now = new Date()): Scenery {
-  const saved = store.get(key);
-  if (saved === 'night' || saved === 'day' || saved === 'normal') return saved;
-  if (![11, 0, 1].includes(now.getMonth())) return 'normal';
-  return now.getHours() >= 16 || now.getHours() < 7 ? 'night' : 'day';
+  return pickScenery(store.get(key), now);
 }
 
-export function saveScenery(choice: Scenery) {
-  store.set(key, choice);
+export function saveScenery(choice: Scenery, now = new Date()) {
+  store.set(key, sceneryChoice(choice, now));
 }
