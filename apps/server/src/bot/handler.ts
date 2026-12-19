@@ -20,6 +20,8 @@ import { handleQuizCallback, sendQuizBlocked, startQuiz, type CallbackQuery } fr
 import { handleEngageCallback } from './engage/callbacks';
 import { handleNotifyCallback } from './notify';
 import { setQuizPush } from './daily/answer';
+import { INLINE_SOURCE, inlineEnabled, wordFromStart } from './inline';
+import { VOCAB } from '../content/vocab';
 
 export type BotMessage = {
   message_id?: number;
@@ -134,6 +136,12 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
   switch (command) {
     case 'start': {
       startapp = startPayload(arg);
+      // Пришёл по карточке слова из inline-режима: приветствие называет слово; в приложение — общая метка inline.
+      const word = wordFromStart(arg);
+      if (word) {
+        vars.word = { pl: word.pl, tr: word.tr[lang] ?? word.tr.uk, total: Math.floor(VOCAB.length / 100) * 100 };
+        startapp = INLINE_SOURCE;
+      }
       if (user?.onboarded && !dbDown) {
         vars.lesson = (await soft('next lesson', () => nextLessonOf(user!.id, lang), null)).value;
         card = copy.startBack(vars);
@@ -181,10 +189,11 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
     case 'map':
     case 'words':
     case 'settings':
-    case 'help':
       card = copy[command](vars);
       break;
     default:
+      // Справка (и ответ на непонятный текст): подсказка «@бот слово» — когда inline-режим уже включён в BotFather.
+      if ((await soft('inline flag', () => inlineEnabled(), false)).value) vars.inlineBot = config.botUsername;
       card = copy.help(vars);
   }
 

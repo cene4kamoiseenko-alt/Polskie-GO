@@ -26,8 +26,8 @@ const DAY_MS = 86_400_000;
 type Num = number | string | null;
 const num = (v: Num | undefined) => Number(v ?? 0) || 0;
 
-/** Метки, которые ставит само приложение и бот (кнопки, экраны, вопрос дня): человек пришёл изнутри Telegram. */
-const TELEGRAM_INTERNAL = /^(screen_|quiz$|lesson_|story_|premium$|daily|channel)/i;
+/** Метки, которые ставит само приложение и бот (кнопки, экраны, вопрос дня, карточка слова inline): человек пришёл изнутри Telegram. */
+const TELEGRAM_INTERNAL = /^(screen_|quiz$|lesson_|story_|premium$|daily|channel|inline$)/i;
 /** Начала кодов для каналов — работают и без ссылки в админке (например, владелец сам написал ?start=tt_video5). */
 const PREFIXES: [RegExp, TrafficChannel][] = [
   [/^(ads?|promo|tgads)([_-]|$)/i, 'ads'],

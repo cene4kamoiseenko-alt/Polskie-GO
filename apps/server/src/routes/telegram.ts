@@ -23,6 +23,7 @@ import { loadSecretState, safeEqual, verifyWebhookSecret } from '../bot/webhook-
 import { handlePreCheckout, handleRefund, handleSuccessfulPayment, type SuccessfulPayment } from '../services/payments';
 import { recordBotBlocked, recordBotContact, type TgFrom } from '../services/bot-audience';
 import { recordTouch } from '../services/traffic';
+import { handleChosenInline, handleInlineQuery, INLINE_SOURCE, type ChosenInlineResult, type InlineQuery } from '../bot/inline';
 
 type Update = {
   update_id: number;
@@ -33,6 +34,8 @@ type Update = {
   pre_checkout_query?: { id: string; from: { id: number }; currency: string; total_amount: number; invoice_payload: string };
   callback_query?: CallbackQuery;
   my_chat_member?: { chat: { id: number; type?: string }; from: TgFrom; new_chat_member?: { status?: string } };
+  inline_query?: InlineQuery;
+  chosen_inline_result?: ChosenInlineResult;
 };
 
 /**
@@ -60,7 +63,9 @@ async function noteContact(update: Update, now = new Date()) {
     const cmd = parseCommand(msg.text);
     const command = cmd?.name ?? (typeof msg.text === 'string' ? (commandForLabel(msg.text) ?? 'text') : msg.successful_payment ? 'payment' : null);
     // paysupport — действие уже знакомого человека (кнопка поддержки в приложении), а не источник: в «откуда пришли» не попадает.
-    const startParam = cmd?.name === 'start' && cmd.arg !== 'paysupport' && /^[A-Za-z0-9_-]{1,64}$/.test(cmd.arg) ? cmd.arg : null;
+    const raw = cmd?.name === 'start' && cmd.arg !== 'paysupport' && /^[A-Za-z0-9_-]{1,64}$/.test(cmd.arg) ? cmd.arg : null;
+    // Карточки слов из inline-режима (w_<код>) — один источник «inline», а не по метке на каждое слово.
+    const startParam = raw && /^w_[0-9a-z]{1,8}$/.test(raw) ? INLINE_SOURCE : raw;
     await recordBotContact(msg.from, { command: command?.slice(0, 32) ?? null, startParam }, now);
     // Источники трафика: /start — первое касание (с меткой ссылки, если есть). paysupport — не источник.
     if (cmd?.name === 'start' && cmd.arg !== 'paysupport') await recordTouch(msg.from.id, startParam, 'bot', now);
@@ -211,6 +216,23 @@ telegramRoutes.post('/webhook', async (c) => {
     const res = await handleRefund(msg.refunded_payment.telegram_payment_charge_id);
     if (!res.duplicate && msg.from) await botApi('sendMessage', { chat_id: msg.chat.id, text: COPY[await langOf(msg.from)].premium.refunded }).catch(() => {});
     return c.json({ ok: true });
+  }
+
+  // Слово в любом чате: ответ на запрос без защиты от дубля (повторный ответ безвреден, а запись на каждое нажатие клавиши — нет).
+  const iq = update.inline_query;
+  if (iq && typeof iq.id === 'string' && iq.from && typeof iq.from.id === 'number') {
+    try {
+      await handleInlineQuery(iq);
+    } catch (e) {
+      if (isTransient(e)) throw new HttpError(503, 'telegram_unavailable');
+      console.warn('bot: inline query not handled', (e as Error).message);
+    }
+    return c.json({ ok: true });
+  }
+  const chosen = update.chosen_inline_result;
+  if (chosen && typeof chosen.result_id === 'string') {
+    const fresh = await once(update.update_id, 'chosen inline', () => handleChosenInline(chosen));
+    return c.json(fresh ? { ok: true } : { ok: true, duplicate: true });
   }
 
   const cb = update.callback_query;

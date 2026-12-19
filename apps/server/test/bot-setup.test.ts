@@ -133,12 +133,12 @@ describe('настройка и серверный секрет', () => {
     const r = await setup(ENV_SECRET);
     expect(r.status).toBe(200);
     expect(r.body.ok).toBe(true);
-    expect(r.body.bot).toEqual(ME);
+    expect(r.body.bot).toEqual({ ...ME, inline: false });
     expect(calls.map((c) => c.method)).toEqual(['getMe', 'setMyCommands', 'setMyCommands', 'setMyCommands', 'setMyCommands', 'setChatMenuButton', 'setWebhook', 'getWebhookInfo']);
     for (const forbidden of ['setMyDescription', 'setMyShortDescription', 'setMyName', 'deleteWebhook', 'logOut', 'close']) expect(calls.some((c) => c.method === forbidden)).toBe(false);
     const hook = calls.find((c) => c.method === 'setWebhook')!;
     expect(hook.params.url).toBe(`${APP}/telegram/webhook`);
-    expect(hook.params.allowed_updates).toEqual(['message', 'callback_query', 'pre_checkout_query', 'my_chat_member']);
+    expect(hook.params.allowed_updates).toEqual(['message', 'callback_query', 'pre_checkout_query', 'my_chat_member', 'inline_query', 'chosen_inline_result']);
     expect(hook.params.drop_pending_updates).toBe(false);
     // Секрет — новый (не значение из окружения, которое могло утечь) и в формате Telegram: 1–256 знаков A–Z a–z 0–9 _ -.
     const secret = hookSecret(calls)!;
@@ -259,6 +259,17 @@ describe('настройка и серверный секрет', () => {
 });
 
 describe('что именно не так — понятная подсказка', () => {
+  it('inline-режим выключен в BotFather — подсказка про /setinline; включён — подсказки нет', async () => {
+    tg();
+    let r = await setup(ENV_SECRET, 'check');
+    expect(r.body.bot.inline).toBe(false);
+    expect(r.body.hints.join(' ')).toContain('/setinline');
+    tg((call) => (call.method === 'getMe' ? reply({ ...ME, supports_inline_queries: true }) : undefined));
+    r = await setup(ENV_SECRET, 'check');
+    expect(r.body.bot.inline).toBe(true);
+    expect(r.body.hints.join(' ')).not.toContain('/setinline');
+  });
+
   it('неверный токен (404 в getMe): отчёт останавливается и говорит про TELEGRAM_BOT_TOKEN', async () => {
     const calls = tg((call) => (call.method === 'getMe' ? tgError(404, 'Not Found') : undefined));
     const r = await setup(ENV_SECRET);

@@ -20,6 +20,10 @@ export type Vars = {
   profileUnavailable?: boolean;
   /** Реально назначенные на сегодня активные задания. */
   quests?: QuestRef[] | null;
+  /** Человек пришёл по карточке слова из inline-режима (t.me/<бот>?start=w_<код>): слово, перевод, сколько слов в словаре. */
+  word?: { pl: string; tr: string; total: number } | null;
+  /** Inline-режим включён: имя бота для подсказки «@бот слово» в /help. */
+  inlineBot?: string | null;
 };
 /**
  * Кнопка экрана Mini App, прямая ссылка (только наш канал @polskigoo в приветствии, 2026-11-23) или действие прямо в чате
@@ -60,6 +64,8 @@ const nm = (v: Vars) => {
   return n ? `, ${n}` : '';
 };
 const lines = (...parts: (string | null | undefined | false)[]) => parts.filter((p) => p !== null && p !== undefined && p !== false).join('\n');
+/** Строка приветствия о присланном слове (после «Cześć!»/«Witaj»), с пустой строкой перед ней. */
+const sentWord = (v: Vars, text: (pl: string, tr: string, total: number) => string) => (v.word ? `\n${text(`<b>${h(v.word.pl)}</b>`, h(v.word.tr), v.word.total)}` : null);
 
 /** Склонение слова «день» (серия обучения). */
 export function daysWord(lang: UiLang, n: number): string {
@@ -85,6 +91,7 @@ const ru: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
+      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, все с озвучкой.`),
       '',
       'Я Бобек! 🦫 Твой друг и проводник по Польше.',
       '',
@@ -111,6 +118,7 @@ const ru: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
+      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, все с озвучкой.`),
       '',
       'Бобек рад тебя видеть. Продолжим там, где остановились?',
       v.lesson && `📍 Следующий урок: «${h(v.lesson.title)}» — ${h(v.lesson.city)}`,
@@ -249,7 +257,7 @@ const ru: LangCopy = {
       { label: '📚 Вернуться к урокам', screen: 'learn' },
     ],
   }),
-  help: () => ({
+  help: (v) => ({
     text: lines(
       '❓ Jak grać? Бобек объяснит! 🦫',
       '',
@@ -265,6 +273,7 @@ const ru: LangCopy = {
       '/profile — прогресс и награды',
       '/settings — настройки',
       '/stop — отключить напоминания и вопрос дня',
+      v.inlineBot && `\n✍️ В любом чате напиши @${v.inlineBot} и слово — отправь другу с озвучкой.`,
       '',
       'Нужен следующий шаг? Нажми на кнопку! 🇵🇱',
     ),
@@ -343,6 +352,7 @@ const uk: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
+      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, усі з озвучкою.`),
       '',
       'Я Бобек! 🦫 Твій друг і провідник Польщею.',
       '',
@@ -369,6 +379,7 @@ const uk: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
+      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, усі з озвучкою.`),
       '',
       'Бобек радий тебе бачити. Продовжимо там, де зупинилися?',
       v.lesson && `📍 Наступний урок: «${h(v.lesson.title)}» — ${h(v.lesson.city)}`,
@@ -507,7 +518,7 @@ const uk: LangCopy = {
       { label: '📚 Повернутися до уроків', screen: 'learn' },
     ],
   }),
-  help: () => ({
+  help: (v) => ({
     text: lines(
       '❓ Jak grać? Бобек пояснить! 🦫',
       '',
@@ -523,6 +534,7 @@ const uk: LangCopy = {
       '/profile — прогрес і нагороди',
       '/settings — налаштування',
       '/stop — вимкнути нагадування й питання дня',
+      v.inlineBot && `\n✍️ У будь-якому чаті напиши @${v.inlineBot} і слово — надішли другу з озвучкою.`,
       '',
       'Потрібен наступний крок? Натисни на кнопку! 🇵🇱',
     ),
@@ -601,6 +613,7 @@ const en: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
+      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, all with audio.`),
       '',
       'I’m Bobek! 🦫 Your friend and guide around Poland.',
       '',
@@ -627,6 +640,7 @@ const en: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
+      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, all with audio.`),
       '',
       'Bobek is happy to see you. Shall we pick up where we left off?',
       v.lesson && `📍 Next lesson: “${h(v.lesson.title)}” — ${h(v.lesson.city)}`,
@@ -765,7 +779,7 @@ const en: LangCopy = {
       { label: '📚 Back to lessons', screen: 'learn' },
     ],
   }),
-  help: () => ({
+  help: (v) => ({
     text: lines(
       '❓ Jak grać? Bobek will explain! 🦫',
       '',
@@ -781,6 +795,7 @@ const en: LangCopy = {
       '/profile — progress and rewards',
       '/settings — settings',
       '/stop — turn off reminders and the daily question',
+      v.inlineBot && `\n✍️ In any chat, type @${v.inlineBot} and a word — send it to a friend with audio.`,
       '',
       'Need the next step? Tap a button! 🇵🇱',
     ),

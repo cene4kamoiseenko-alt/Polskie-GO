@@ -10,7 +10,7 @@ import { Link } from 'react-router-dom';
 import { DEFAULT_REWARDS } from '@polski-go/shared';
 import { api } from './api';
 import { useFeedback } from './feedback';
-import { Badge, Card, DataTable, Field, Kpi, LoadError, PageHeader, Skeleton, Time, cx, useLoad, type Col } from './ui';
+import { Badge, Card, DataTable, Field, Kpi, LoadError, PageHeader, Skeleton, Time, cx, fmt, useLoad, type Col } from './ui';
 
 export type Role = 'SUPERADMIN' | 'EDITOR' | 'SUPPORT';
 export const ROLE_RU: Record<Role, string> = { SUPERADMIN: 'главный администратор', EDITOR: 'редактор контента', SUPPORT: 'поддержка' };
@@ -144,7 +144,7 @@ export function Rewards() {
 type Step = { step: string; ok: boolean; code?: number; error?: string };
 type BotReport = {
   ok: boolean;
-  bot?: { username: string } | null;
+  bot?: { username: string; inline?: boolean } | null;
   webhook?: { url: string; pending: number; allowedUpdates: string[]; lastError?: string; lastErrorAt?: string } | null;
   secretGeneration?: number;
   secretConfirmed?: boolean;
@@ -181,8 +181,33 @@ function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
+/** Слово в любом чате (inline-режим): за последние days дней. */
+type InlineStats = { days: number; queries: number; picks: number; top: { pl: string; n: number }[]; enabled: boolean };
+
+function InlineCard({ stats, bot }: { stats: InlineStats; bot: BotReport['bot'] }) {
+  const name = bot?.username ? `@${bot.username}` : '@бот';
+  const on = !!bot?.inline;
+  return (
+    <Card title="Слово в любом чате" subtitle={`«${name} слово» в любой переписке — карточка с озвучкой и кнопкой в бота · за ${stats.days} дней`} data-bot-inline={on ? 'on' : 'off'}>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Kpi compact label="Режим" value={on ? 'включён' : 'выключен'} hint={on ? <Badge tone="green">работает</Badge> : 'включите: @BotFather → /setinline'} />
+        <Kpi compact label="Запросов" value={fmt(stats.queries)} hint={`набрали «${name} …»`} />
+        <Kpi compact label="Отправлено карточек" value={fmt(stats.picks)} hint={stats.picks ? 'самые частые слова — ниже' : 'считаются после /setinlinefeedback → Enabled'} />
+      </div>
+      {stats.top.length > 0 && (
+        <p className="mt-3 text-sm text-slate-700">
+          Чаще всего отправляют: {stats.top.map((t) => `${t.pl} (${fmt(t.n)})`).join(', ')}
+        </p>
+      )}
+      <p className="mt-2 text-xs text-slate-500">
+        Сколько людей пришло по карточкам — в <Link to="/traffic" className="underline">«Источниках»</Link>: метка inline, канал Telegram.
+      </p>
+    </Card>
+  );
+}
+
 export function Bot() {
-  const { data, error, loading, reload } = useLoad<{ report: BotReport; maintenance: { checkedAt: string; webhook: string; error?: string } | null }>(() => api('/bot'), []);
+  const { data, error, loading, reload } = useLoad<{ report: BotReport; maintenance: { checkedAt: string; webhook: string; error?: string } | null; inline: InlineStats | null }>(() => api('/bot'), []);
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState<BotReport | null>(null);
   const { confirm, toast } = useFeedback();
@@ -257,6 +282,7 @@ export function Bot() {
               </ul>
             </Card>
           )}
+          {data?.inline && <InlineCard stats={data.inline} bot={report.bot} />}
           {report.steps.length > 0 && (
             <Card title="Проверка">
               <Steps steps={report.steps} />
