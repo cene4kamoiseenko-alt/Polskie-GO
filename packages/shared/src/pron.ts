@@ -119,7 +119,8 @@ function shape(segs: Seg[]): Seg[] {
   }
   // Оглушення в кінці слова (уся кінцева група шумних).
   for (let i = s.length - 1; i >= 0 && isObstruent(s[i]); i--) if (s[i].p in DEVOICE) s[i].p = DEVOICE[s[i].p];
-  return s;
+  // ć/dź перед dzi/ci зливаються з ним в один звук: pięćdziesiąt [pʲjɛɲˈd͡ʑɛɕɔnt], sześćdziesiąt (czczo, dżdżownica — без змін).
+  return s.filter((x, i) => !((x.p === 'd͡ʑ' || x.p === 't͡ɕ') && s[i + 1]?.p === x.p));
 }
 
 /** Індекс першого звука наголошеного (передостаннього) складу або -1 для односкладових. */
@@ -138,19 +139,40 @@ function stressAt(s: Seg[]): number {
   return start;
 }
 
-export type PronWord = { segs: Seg[]; stress: number; parts: number[] };
+/** sep — чим кирилиця розділяє частини (parts): пробіл після прийменника, дефіс між буквами абревіатури. */
+export type PronWord = { segs: Seg[]; stress: number; parts: number[]; sep?: string };
+
+/** Назви приголосних літер — для абревіатур, що читаються по буквах (CV, NFZ, SMS, PKP). */
+const LETTER_NAMES: Record<string, string> = {
+  b: 'be', c: 'ce', ć: 'cie', d: 'de', f: 'ef', g: 'gie', h: 'ha', j: 'jot', k: 'ka', l: 'el', ł: 'eł', m: 'em', n: 'en', ń: 'eń',
+  p: 'pe', q: 'ku', r: 'er', s: 'es', ś: 'eś', t: 'te', v: 'fał', w: 'wu', x: 'iks', z: 'zet', ź: 'ziet', ż: 'żet',
+};
+/** Абревіатура без голосних (CV, SMS, NFZ) читається по буквах; з голосними (PESEL, ZUS) — як слово; XX, XV — римські числа. */
+const isSpelled = (w: string) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() && [...w.toLowerCase()].every((c) => c in LETTER_NAMES) && !/^[XVLM]+$/.test(w);
+
+/** Абревіатура: кожна літера — окремий склад зі своїми уподібненнями, наголос на останній (en-ef-ZET). */
+function spelled(word: string): PronWord {
+  const pieces = [...word.toLowerCase()].map((c) => shape(parse(LETTER_NAMES[c])));
+  const parts: number[] = [];
+  let at = 0;
+  for (const piece of pieces.slice(0, -1)) parts.push((at += piece.length));
+  return { segs: pieces.flat(), stress: at, parts, sep: '-' };
+}
 
 /** Фонетичні слова: прийменники w/z приєднуються до наступного слова. */
 export function polishPron(text: string): PronWord[] {
-  const words = text.normalize('NFC').toLowerCase().match(/[\p{L}]+/gu) ?? [];
-  const units: string[][] = [];
+  const words = text.normalize('NFC').match(/[\p{L}]+/gu) ?? [];
+  const units: (string[] | PronWord)[] = [];
   for (let i = 0; i < words.length; i++) {
-    if ((words[i] === 'w' || words[i] === 'z') && words[i + 1]) {
-      units.push([words[i], words[i + 1]]);
+    const w = words[i].toLowerCase();
+    if (isSpelled(words[i])) units.push(spelled(words[i]));
+    else if ((w === 'w' || w === 'z') && words[i + 1] && !isSpelled(words[i + 1])) {
+      units.push([w, words[i + 1].toLowerCase()]);
       i++;
-    } else units.push([words[i]]);
+    } else units.push([w]);
   }
   return units.map((u) => {
+    if (!Array.isArray(u)) return u;
     const parsed = u.map(parse);
     const segs = shape(parsed.flat());
     // Межі слів усередині одиниці (для кирилиці з пробілом після прийменника).
@@ -181,14 +203,15 @@ export function polishCyrillic(text: string, lang: 'ru' | 'uk'): string {
   // Після j або м'якого приголосного.
   const IOT: Record<string, string> = { a: 'я', ɛ: ru ? 'е' : 'є', ɔ: ru ? 'ё' : 'йо', u: 'ю', i: ru ? 'и' : 'і', ɨ: ru ? 'ы' : 'и', 'ɛ̃': ru ? 'ен' : 'єн', 'ɔ̃': ru ? 'ён' : 'йон' };
   return polishPron(text)
-    .map(({ segs, stress, parts }) => {
+    .map(({ segs, stress, parts, sep = ' ' }) => {
       let out = '';
       const stressed = stress >= 0 ? segs.findIndex((x, i) => i >= stress && isVowel(x)) : -1;
       for (let i = 0; i < segs.length; i++) {
-        if (parts.includes(i)) out += ' ';
+        if (parts.includes(i)) out += sep;
         const x = segs[i];
-        const prev = segs[i - 1];
-        const next = segs[i + 1];
+        // Сусіди лише в межах написаного слова: «w jakim» — «в якім», «eń-ef» — «ень-еф» (звуки вже уподібнені разом).
+        const prev = parts.includes(i) ? undefined : segs[i - 1];
+        const next = parts.includes(i + 1) ? undefined : segs[i + 1];
         if (isVowel(x)) {
           const isStressed = i === stressed;
           const o = x.p === 'ɔ' || x.p === 'ɔ̃';
@@ -207,7 +230,7 @@ export function polishCyrillic(text: string, lang: 'ru' | 'uk'): string {
         }
         if (x.p === 'j') {
           // j перед голосним передає йотована літера; після твердого приголосного — ь (ru) або апостроф (uk, крім «йо»).
-          if (isVowel(next)) {
+          if (next && isVowel(next)) {
             const iotO = next.p === 'ɔ' || next.p === 'ɔ̃';
             if (prev && !isVowel(prev) && !SOFT.has(prev.p) && !(iotO && !ru)) out += ru ? 'ь' : '’';
           } else out += 'й';

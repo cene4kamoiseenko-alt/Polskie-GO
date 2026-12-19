@@ -5,6 +5,7 @@ import { vocabularyEntries } from '../src/db/schema';
 import { t } from '../src/content/builders';
 import { vocabFixSql } from '../src/content/seed';
 import { LODZ_SEEDED_CEFR, LODZ_VOCAB } from '../src/content/vocab-lodz';
+import { LEGACY_PRON } from '../src/content/vocab-pron-legacy';
 import { disposeEnv, getEnv } from './helpers';
 
 afterAll(disposeEnv);
@@ -56,5 +57,22 @@ describe('Точкові правки словника (VOCAB_FIXES)', () => {
     // (д): id слів ті самі, нових рядків немає.
     for (const pl of ['doświadczenie', 'kask', 'biuro']) expect(after[pl].id).toBe(before[pl].id);
     expect(await count()).toBe(totalBefore);
+  });
+
+  it('прочитання: старе ручне значення замінюється правилом, правка з адмінки лишається', async () => {
+    const { env } = await getEnv();
+    const d1 = env.DB;
+    const pron = async (pl: string) => (await d1.prepare('SELECT pronunciation AS p FROM vocabulary_entries WHERE pl = ?').bind(pl).first<{ p: string }>())?.p;
+    expect(await pron('dziękuję')).toBe('дзєнкує');
+    expect(LEGACY_PRON).toContainEqual(['dziękuję', 'phrase', 'дженкує']);
+    // Як у БД, засіяній до 2026-12-19: ручне «дженкує» і CV зі старого словника; cześć хтось уже виправив в адмінці.
+    await d1.prepare('UPDATE vocabulary_entries SET pronunciation = ? WHERE pl = ?').bind('дженкує', 'dziękuję').run();
+    await d1.prepare('UPDATE vocabulary_entries SET pronunciation = ? WHERE pl = ?').bind('це-фау', 'CV').run();
+    await d1.prepare('UPDATE vocabulary_entries SET pronunciation = ? WHERE pl = ?').bind('чешчь (адмін)', 'cześć').run();
+    expect(await applyVocabFixes(d1)).toBe(2);
+    expect(await pron('dziękuję')).toBe('дзєнкує');
+    expect(await pron('CV')).toBe('це-фав');
+    expect(await pron('cześć')).toBe('чешчь (адмін)');
+    expect(await applyVocabFixes(d1)).toBe(0);
   });
 });

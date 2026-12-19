@@ -328,6 +328,13 @@ describe('Польська вимова: IPA за правилами напис�
     ['rozkład jazdy', 'ˈrɔskwat ˈjazdɨ'],
     ['zaświadczenie', 'zaɕfjatˈt͡ʂɛɲɛ'],
     ['z ketchupem', 'skɛˈt͡ʂupɛm'],
+    // ć перед dzi зливається в один звук (czczo — подвоєння лишається).
+    ['pięćdziesiąt', 'pjɛɲˈd͡ʑɛɕɔnt'],
+    ['sześćdziesiąt', 'ʂɛʑˈd͡ʑɛɕɔnt'],
+    ['na czczo', 'na t͡ʂt͡ʂɔ'],
+    // Абревіатура без голосних — по буквах, наголос на останній; PESEL — як слово.
+    ['NFZ', 'ɛnɛfˈzɛt'],
+    ['PESEL', 'ˈpɛsɛl'],
   ];
   for (const [pl, ipa] of cases) it(pl, () => expect(polishIpa(pl)).toBe(ipa));
 });
@@ -346,6 +353,8 @@ describe('Польська вимова: приблизне прочитання
     ['Łódź', 'вучь'],
     ['jabłko', 'я́пко'],
     ['książka', 'ксёншка'],
+    ['w jakim', 'в я́ким'],
+    ['NFZ', 'эн-эф-зэ́т'],
   ];
   const uk: [string, string][] = [
     ['Dzień dobry', 'дзєнь до́бри'],
@@ -358,6 +367,15 @@ describe('Польська вимова: приблизне прочитання
     ['Łódź', 'вуць'],
     ['książka', 'ксьо́ншка'],
     ['dziewczyna', 'дзєфчи́на'],
+    // j на початку слова після прийменника — без апострофа; усередині слова — з ним.
+    ['w jedną stronę', 'в є́днон стро́не'],
+    ['z jajkiem', 'з я́йкєм'],
+    ['zjeść', 'з’єсьць'],
+    ['pięćdziesiąt', 'п’єньдзє́сьонт'],
+    ['Wyślij CV', 'ви́сьлій це-фа́в'],
+    ['SMS', 'ес-ем-е́с'],
+    ['PKP', 'пе-ка-пе́'],
+    ['ZUS', 'зус'],
   ];
   for (const [pl, c] of ru) it(`ru: ${pl}`, () => expect(polishCyrillic(pl, 'ru')).toBe(c));
   for (const [pl, c] of uk) it(`uk: ${pl}`, () => expect(polishCyrillic(pl, 'uk')).toBe(c));

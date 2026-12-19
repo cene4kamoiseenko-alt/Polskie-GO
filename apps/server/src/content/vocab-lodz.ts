@@ -9,9 +9,6 @@ import type { VocabSeed } from './vocab';
 
 type Ex = [pl: string, uk: string, ru: string, en: string];
 
-/** Абревіатури читаються за назвами літер, а не за правилами: CV — «це-фау». */
-const SPELLED: Record<string, string> = { CV: 'це-фау' };
-
 /** Рівень, з яким словник Лодзі вперше засіяно (усі 77 слів). Від нього рахуються точкові правки в БД. */
 export const LODZ_SEEDED_CEFR: Cefr = 'A1';
 
@@ -39,7 +36,7 @@ export const LODZ_CEFR: Record<string, Cefr> = {
 };
 
 const w = (pl: string, pos: string, uk: string, ru: string, en: string, topics: string[], ex: Ex, forms?: Record<string, string>): VocabSeed => ({
-  pl, pos, tr: t(uk, ru, en), pron: SPELLED[pl] ?? polishCyrillic(pl, 'uk').replace(/́/g, ''), cefr: LODZ_CEFR[pl] ?? LODZ_SEEDED_CEFR, topics, forms,
+  pl, pos, tr: t(uk, ru, en), pron: polishCyrillic(pl, 'uk').replace(/́/g, ''), cefr: LODZ_CEFR[pl] ?? LODZ_SEEDED_CEFR, topics, forms,
   examples: [{ pl: ex[0], tr: t(ex[1], ex[2], ex[3]) }],
 });
 
