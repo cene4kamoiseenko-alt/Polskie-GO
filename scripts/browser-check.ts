@@ -39,6 +39,7 @@ import { chromiumPath, startStand } from './lib/stand';
 import { spareScenarios } from './lib/spare-tiles-check';
 import { MAP_ART, MAP_SPOTS, mapHitRect, mapStarPoint } from '../packages/shared/src/mapArt';
 import { equipmentFromWear, lookDataAttributes, resolveLook, toLookItemId, tryOn } from '../packages/shared/src/look/index';
+import { BOBEK_COLLECTION } from '../packages/shared/src/look/collection';
 import { signInitData } from '../apps/server/src/lib/telegram';
 import { LESSON_LEVELS } from '../apps/server/src/content/levels';
 
@@ -510,12 +511,13 @@ async function main() {
       check(await p.locator('nav a[data-tab] svg').count() === 0, 'R5 во вкладках нет SVG-иконок');
       type Box = { x: number; y: number; r: number; b: number } | null;
       // Без именованных функций внутри evaluate: tsx оборачивает их в __name, которого нет в странице.
+      // Бобек — то, что нарисовано (img), а не зона нажатия: она заходит под плашки города и уровня, и они лежат поверх неё.
       const [hero, beaver, info, cta] = await p.evaluate((sels) => sels.map((sel) => {
         const e = document.querySelector(sel);
         if (!e) return null;
         const b = e.getBoundingClientRect();
         return { x: b.x, y: b.y, r: b.right, b: b.bottom };
-      }), ['.home-hero', '.hero-beaver-hit', '.home-hero-info', '.home-continue']);
+      }), ['.home-hero', '.hero-beaver-hit img', '.home-hero-info', '.home-continue']);
       const geo = { hero, beaver, info, cta, sign: await p.locator('.city-sign').count() };
       const inter = (a: Box, b: Box) => !!a && !!b && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
       const inside = (a: Box, o: Box) => !!a && !!o && a.x >= o.x - 0.5 && a.r <= o.r + 0.5 && a.y >= o.y - 0.5 && a.b <= o.b + 0.5;
@@ -528,7 +530,9 @@ async function main() {
       const said = (await bubble.locator('[lang="pl"]').textContent()) ?? '';
       check(/[a-ząćęłńóśźż]{2,}/i.test(said), `R5 тап по Бобеку — облачко с польской фразой и переводом («${said}»)`);
       const bubbleBox = await bubble.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, r: b.right, b: b.bottom }; });
-      check(inside(bubbleBox, geo.hero) && !inter(bubbleBox, geo.info), 'R5 облачко внутри банера и не наезжает на карточку города');
+      // Пока облачко открыто, плашки города и уровня скрыты (journey.css) — иначе они лежали бы на нём.
+      const infoShown = await p.locator('.home-hero-info').evaluate((e) => getComputedStyle(e).visibility !== 'hidden');
+      check(inside(bubbleBox, geo.hero) && !(infoShown && inter(bubbleBox, geo.info)), 'R5 облачко внутри банера и не наезжает на карточку города');
       await p.screenshot({ path: `${SCREENS}/r5-home-bubble-390.png` });
       // Постер Premium: целиком (16:9), кнопка в углу внутри постера, без нашего текста поверх надписей постера.
       const poster = p.locator('[data-premium-teaser]');
@@ -958,19 +962,21 @@ async function main() {
     // ── M2: примерка не сохраняет, отмена возвращает образ, «Снимет: …» = правило equip() сервера, двойной тап по «Купить» — одна покупка.
     console.log('M2: примерка, подтверждение и покупка');
     await soft('M2 примерка и покупка', async () => {
-      // Гардероб продаёт готовые образы (2026-11-02, docs/OUTFITS.md): примерка образа не сохраняет, отмена возвращает сцену,
-      // двойной тап «Купить» — одна покупка, «Надеть» ставит ровно набор; костюм — тот же путь, «Снимет: …» = правило equip() сервера.
+      // Магазин продаёт 18 цельных костюмов (BOBEK_COLLECTION): примерка не сохраняет, отмена возвращает сцену, двойной тап «Купить» — одна
+      // покупка, «Надеть» снимает прежний костюм, «Снимет: …» = правило equip() сервера. Берём два первых образа с витрины, а не имена:
+      // набор на продаже уже менялся.
       type ShopRow = { id: string; slug: string; slot: string; assetKey: string; name: { ru: string }; price: number; owned: boolean; equipped: boolean; visualStatus?: string };
       const u = await userPage('880013');
       const page = u.page;
       await env.DB.prepare("INSERT INTO user_inventory (user_id, item_id, equipped, source) SELECT ?, id, 1, 'e2e' FROM cosmetic_items WHERE slug = 'costume-chef'").bind(u.user.id).run();
       const shop0 = (await u.call('GET', '/api/shop')).body as { balance: number; items: ShopRow[] };
-      const look = shop0.items.find((i) => i.slug === 'outfit-hoodie-cap')!;
+      const onSale = BOBEK_COLLECTION.map((c) => shop0.items.find((i) => i.slug === c.slug)).filter((i) => i && !i.owned && i.price > 0);
+      check(onSale.length >= 2, `M2 на витрине есть образы за Złotki (${onSale.length})`);
+      const [look, second] = onSale as ShopRow[];
       const chef = shop0.items.find((i) => i.slug === 'costume-chef')!;
-      const winter = shop0.items.find((i) => i.slug === 'costume-winter')!;
-      await env.DB.prepare('UPDATE game_wallets SET balance = ? WHERE user_id = ?').bind(look.price + winter.price, u.user.id).run();
+      await env.DB.prepare('UPDATE game_wallets SET balance = ? WHERE user_id = ?').bind(look.price + second.price, u.user.id).run();
       const wear0 = (await u.call('GET', '/api/me')).body.outfit.wear as Record<string, string>;
-      check(chef?.equipped && !look.owned && wear0.COSTUME === 'costume-chef', 'M2 исходно: костюм повара надет, образ «Na luzie» не куплен');
+      check(chef?.equipped && !look.owned && wear0.COSTUME === 'costume-chef', `M2 исходно: костюм повара надет, образ «${look.name.ru}» не куплен`);
       const buys: string[] = [];
       page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/shop/buy')) buys.push(r.url()); });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -999,17 +1005,18 @@ async function main() {
       await sheet.getByRole('button', { name: 'Надеть' }).click();
       await sheet.waitFor({ state: 'detached', timeout: 10_000 });
       const wear2 = (await u.call('GET', '/api/me')).body.outfit.wear as Record<string, string>;
-      check(JSON.stringify(wear2) === JSON.stringify({ HAT: 'cap-red' }), `M2 «Надеть» образ: на сервере ровно набор (${JSON.stringify(wear2)}), костюм снят`);
+      const byRule = [...tryOn(wear0, look.assetKey).equipment].sort().join();
+      check(wear2.COSTUME === look.assetKey && [...equipmentFromWear(wear2)].sort().join() === byRule, `M2 «Надеть» образ: на сервере набор по правилу equip() (${JSON.stringify(wear2)}), костюм повара снят`);
       await page.waitForTimeout(300);
       check(await stage.getAttribute('data-look-equipped') === lookDataAttributes(resolveLook(null, wear2))['data-look-equipped'], 'M2 после «Надеть» сцена показывает сохранённый образ');
 
-      // Костюм: «Снимет: …» по правилу equip() — сейчас надета кепка; двойной тап «Купить» — одна покупка
-      check(['ready', 'legacy-whole-look'].includes(winter?.visualStatus ?? ''), `M2 зимний образ продаётся (visualStatus ${winter?.visualStatus})`);
-      const wcard = page.locator('article.costume-card', { hasText: winter.name.ru });
+      // Второй образ: «Снимет: …» по правилу equip() — сейчас надет первый; двойной тап «Купить» — одна покупка
+      check(['ready', 'legacy-whole-look'].includes(second.visualStatus ?? ''), `M2 «${second.name.ru}» продаётся (visualStatus ${second.visualStatus})`);
+      const wcard = page.locator(`[data-outfit="${second.slug}"]`);
       await wcard.scrollIntoViewIfNeeded();
       await wcard.getByRole('button', { name: 'Примерить' }).click();
       await sheet.waitFor({ timeout: 5_000 });
-      const expected = tryOn(wear2, winter.assetKey);
+      const expected = tryOn(wear2, second.assetKey);
       const removeText = (await sheet.locator('[data-will-remove]').textContent().catch(() => '')) ?? '';
       const removedNames = expected.removed.map((id) => shop0.items.find((i) => toLookItemId(i.assetKey) === id)?.name.ru).filter((n): n is string => !!n);
       check(removedNames.length > 0 && removedNames.every((n) => removeText.includes(n)), `M2 «Снимет: …» по правилу equip(): «${removeText}», ядро: ${expected.removed.join(', ')}`);
@@ -1017,7 +1024,7 @@ async function main() {
       await sheet.getByRole('button', { name: 'Надеть' }).waitFor({ timeout: 10_000 });
       const tx = await env.DB.prepare("SELECT amount FROM wallet_transactions WHERE user_id = ? AND amount < 0 ORDER BY created_at").bind(u.user.id).all<{ amount: number }>();
       const debits = tx.results.map((r) => r.amount);
-      check(buys.length === 2 && debits.length === 2 && debits.includes(-look.price) && debits.includes(-winter.price), `M2 двойные тапы «Купить»: запросов ${buys.length}, списаний ${debits.length} (${debits.join(', ')})`);
+      check(buys.length === 2 && debits.length === 2 && debits.includes(-look.price) && debits.includes(-second.price), `M2 двойные тапы «Купить»: запросов ${buys.length}, списаний ${debits.length} (${debits.join(', ')})`);
       await page.screenshot({ path: `${SCREENS}/wardrobe-bought-390.png` });
       await u.context.close();
     });

@@ -220,7 +220,7 @@ async function main() {
       await page.locator('[data-tab-swipe="dictionary"]').waitFor({ timeout: 30_000 });
       await settle(page, 800);
       const active = () =>
-        page.evaluate(`(() => { const row = document.querySelector('[data-tab-swipe=dictionary] .no-scrollbar'); return row ? [...row.querySelectorAll('button.chip')].findIndex((b) => b.className.includes('bg-pl-red')) : -1; })()`);
+        page.evaluate(`(() => { const row = document.querySelector('[data-tab-swipe=dictionary] .no-scrollbar'); return row ? [...row.querySelectorAll('button[aria-pressed]')].findIndex((b) => b.getAttribute('aria-pressed') === 'true') : -1; })()`);
       check((await active()) === 0, 'C3 словарь: выбран фильтр «Все»');
       await swipe(320, 700, 80, 706);
       check((await active()) === 1, 'C3 свайп влево по списку — следующий фильтр');

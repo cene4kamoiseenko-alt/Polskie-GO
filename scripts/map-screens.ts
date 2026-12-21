@@ -40,7 +40,8 @@ async function alignment(p: Page) {
     const img = document.querySelector('.map-art') as HTMLImageElement;
     const ir = img.getBoundingClientRect();
     const k = W / ir.width;
-    const card = document.querySelector('[data-map-card]')?.getBoundingClientRect();
+    // Низ окна карты — вся панель города: над карточкой в ней лежит ещё строка этапов.
+    const card = document.querySelector('.map-tray')?.getBoundingClientRect();
     const hud = document.querySelector('.map-hud')?.getBoundingClientRect();
     const ctrl = document.querySelector('[data-map-ctrl]')?.getBoundingClientRect();
     const spots = [...document.querySelectorAll<HTMLElement>('[data-spot]')].map((b) => {
@@ -170,7 +171,7 @@ async function main() {
       check(all, `${tag}: у каждой кнопки города есть aria-label (${a0.spots.slice(0, 3).map((s) => s.label).join(' | ')} …)`);
       const here = await p.locator('[data-map-here]').evaluate((el) => {
         const r = el.getBoundingClientRect();
-        const card = document.querySelector('[data-map-card]')!.getBoundingClientRect();
+        const card = document.querySelector('.map-tray')!.getBoundingClientRect();
         const hud = document.querySelector('.map-hud')!.getBoundingClientRect();
         return { key: el.getAttribute('data-map-here'), inWindow: r.top > hud.bottom - 20 && r.bottom < card.top };
       });
@@ -189,7 +190,7 @@ async function main() {
 
       // Нарисованные здания: в центре видимой модели нажимается её зона (или кнопка того же города), а касание выбирает город.
       const models = await p.evaluate(() => {
-        const card = document.querySelector('[data-map-card]')!.getBoundingClientRect();
+        const card = document.querySelector('.map-tray')!.getBoundingClientRect();
         const hud = document.querySelector('.map-hud')!.getBoundingClientRect();
         const ctrl = document.querySelector('[data-map-ctrl]')!.getBoundingClientRect();
         const vp = document.querySelector('[data-illustrated-map]')!.getBoundingClientRect();
@@ -224,6 +225,19 @@ async function main() {
       const a1 = await alignment(p);
       check(a1.transform !== a0.transform, `${tag}: перетаскивание двигает карту`);
       checkAligned(`${tag} после перетаскивания`, a1);
+
+      // Юг карты в первом кадре закрыт панелью города: его можно вытянуть, и каждая табличка нажимается.
+      for (let n = 0; n < 4; n++) {
+        await p.mouse.move(cx, cy);
+        await p.mouse.down();
+        for (let i = 1; i <= 8; i++) await p.mouse.move(cx, cy - i * 28);
+        await p.mouse.up();
+        await p.waitForTimeout(250);
+      }
+      await p.waitForTimeout(500);
+      const south = await alignment(p);
+      const shown = ['krakow', 'zakopane', 'rzeszow'].filter((k) => south.spots.some((s) => s.key === k && s.inWindow && s.hit === k));
+      check(shown.includes('krakow') && shown.length >= 2, `${tag}: юг карты вытягивается из-под панели, таблички нажимаются (${shown.join(', ')})`);
 
       // Кнопки масштаба
       await p.getByRole('button', { name: 'Масштаб +' }).click();
