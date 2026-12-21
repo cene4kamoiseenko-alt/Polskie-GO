@@ -157,6 +157,6 @@
 @keyframes gift-twist {0%,76%,100%{transform:rotate(0)}82%{transform:rotate(-8deg)}90%{transform:rotate(8deg)}}
 @media(prefers-reduced-motion:no-preference) {
   html:not(.reduced-motion) .boot-scene .splash-title {animation:panel-in .2s ease-out}
-  html:not(.reduced-motion) :is(.map-card,.quest-task,.exam-option,.preferences-grid .set-tile,.scene-score) {animation:panel-in .32s ease-out backwards}
+  html:not(.reduced-motion) :is(.quest-task,.exam-option,.preferences-grid .set-tile,.scene-score) {animation:panel-in .32s ease-out backwards}
   html:not(.reduced-motion) .market-present>* {animation:gift-twist 4s ease-in-out infinite}
 }

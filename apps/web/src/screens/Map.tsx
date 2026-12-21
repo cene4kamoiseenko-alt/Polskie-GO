@@ -20,22 +20,6 @@ import { useSwipe } from '../lib/swipe';
 import { haptic } from '../lib/telegram';
 import { sfx } from '../lib/audio';
 
-/** Высота элемента (панели поверх карты) с обновлением при изменении. */
-function useHeight<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [h, setH] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setH(el.offsetHeight);
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setH(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  });
-  return [ref, h] as const;
-}
-
 const keyForCity = (slug: string | undefined) => (slug ? Object.keys(MAP_SPOTS).find((k) => MAP_SPOTS[k].city === slug) ?? null : null);
 
 export default function MapScreen() {
@@ -53,9 +37,34 @@ export default function MapScreen() {
   const closeItinerary = useCallback(() => setItinerary(false), []);
   const [sheet, setSheet] = useState(false);
   const [travel, setTravel] = useState<{ from: string; to: string } | null>(null);
-  const [hud, hudH] = useHeight<HTMLDivElement>();
+  const visible = !!journey.data && !journey.error;
+  const screen = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLDivElement>(null);
   const routeBar = useRef<HTMLDivElement>(null);
-  const [card, cardH] = useHeight<HTMLDivElement>();
+  const card = useRef<HTMLDivElement>(null);
+
+  // Read all three boxes together before the first paint. Only the camera
+  // and floating controls depend on them, not the list of cities.
+  useLayoutEffect(() => {
+    const root = screen.current, header = hud.current, tray = card.current;
+    if (!visible || !root || !header || !tray) return;
+    const measure = () => {
+      const viewport = {
+        width: root.clientWidth, height: root.clientHeight,
+        top: header.offsetHeight, bottom: tray.offsetHeight + 12,
+      };
+      root.style.setProperty('--map-hud-height', viewport.top + 'px');
+      map.current?.resize(viewport);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    for (const element of [root, header, tray]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible]);
 
   // Анімація подорожі після складеного іспиту міста: /map?travel=<fromId>,<toId>
   useEffect(() => {
@@ -132,15 +141,13 @@ export default function MapScreen() {
   };
 
   return (
-    <div className="map-screen" data-map-screen>
+    <div ref={screen} className="map-screen" data-map-screen>
       <IllustratedMap
         ref={map}
         cities={j.cities}
         currentCityId={j.currentCityId}
         selected={key}
         onSelect={select}
-        padTop={hudH}
-        padBottom={cardH + 12}
         travel={travel}
         ariaLabel={t('map_aria')}
         ariaHint={t('map_aria_hint')}
@@ -174,7 +181,7 @@ export default function MapScreen() {
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           className="absolute inset-x-4 z-[4] flex items-center justify-between gap-2 rounded-2xl bg-pl-red px-4 py-2 font-black text-white shadow-lg"
-          style={{ top: hudH + 6 }}
+          style={{ top: 'calc(var(--map-hud-height) + 6px)' }}
           onClick={finishTravel}
         >
           <span>{t('map_travel', { city: travel ? MAP_SPOTS[travel.to].label : '' })}</span>

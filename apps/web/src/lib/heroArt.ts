@@ -40,25 +40,40 @@ export function profileCoverArt(slug: string | undefined, backdrop: Scenery): He
   return cityPhoto(slug);
 }
 
-const loading = new Map<string, Promise<void>>();
+// Keep a small number of decoded source images alive across tab unmounts.
+// A resolved Promise alone does not keep the browser's image resource alive.
+const loading = new Map<string, { image: HTMLImageElement; ready: Promise<void> }>();
+const artKey = (art: HeroArt) => [art.src, art.srcSet ?? '', art.srcSet ? (art.sizes ?? '100vw') : ''].join('|');
+export function artAvailable(art: HeroArt) {
+  const img = loading.get(artKey(art))?.image;
+  return !!img?.complete && img.naturalWidth > 0;
+}
 
-/** Загрузить и раскодировать картинку заранее. Ошибка не мешает: картинка на экране просто покажется как есть. */
 export function preloadArt(art: HeroArt | null, priority: 'high' | 'low' = 'low'): Promise<void> {
   if (!art || typeof Image === 'undefined') return Promise.resolve();
-  const key = `${art.src}|${art.srcSet ?? ''}`;
-  let ready = loading.get(key);
-  if (!ready) {
-    const img = new Image();
-    (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = priority;
-    if (art.srcSet) {
-      img.sizes = art.sizes ?? '100vw';
-      img.srcset = art.srcSet;
-    }
-    img.decoding = 'async';
-    img.src = art.src;
-    ready = (img.decode ? img.decode() : new Promise<void>((ok, fail) => { img.onload = () => ok(); img.onerror = fail; })).catch(() => undefined);
-    loading.set(key, ready);
+  const key = artKey(art);
+  const existing = loading.get(key);
+  if (existing) {
+    loading.delete(key);
+    loading.set(key, existing);
+    return existing.ready;
   }
+  const image = new Image();
+  image.fetchPriority = priority;
+  image.decoding = 'async';
+  if (art.srcSet) {
+    image.sizes = art.sizes ?? '100vw';
+    image.srcset = art.srcSet;
+  }
+  image.src = art.src;
+  const ready = (image.decode ? image.decode() : new Promise<void>((ok, fail) => {
+    image.onload = () => ok();
+    image.onerror = fail;
+  })).catch(() => {
+    if (loading.get(key)?.image === image) loading.delete(key);
+  });
+  loading.set(key, { image, ready });
+  if (loading.size > 14) loading.delete(loading.keys().next().value!);
   return ready;
 }
 
@@ -118,9 +133,10 @@ const pathOf = (img: HTMLImageElement) => {
  * заставку не держат: их ожидание удлинило бы первый вход. Ошибка картинки не держит: она покажется как есть.
  * Сколько ждать всего — решает App (HERO_WAIT_MS).
  */
-export function homeHeroReady(): Promise<void> {
+export function homeHeroReady(signal: AbortSignal): Promise<void> {
   return homeReady.then(() => new Promise<void>((ok) => {
     const check = () => {
+      if (signal.aborted) return ok();
       const imgs = [...document.querySelectorAll<HTMLImageElement>('.home-hero img')];
       if (!imgs.length) return void requestAnimationFrame(check); // баннер ещё не отрисован
       rememberHeroPics(imgs.filter((i) => !i.hasAttribute('data-hero-art')));

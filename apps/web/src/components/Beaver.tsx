@@ -140,6 +140,9 @@ export const BeaverLook = memo(function BeaverLook({
 }: ViewProps & { look: ResolvedLook; /** URL ассета шару; за замовчуванням — src/assets (прототип передає свій). */ resolveAsset?: AssetResolver }) {
   const reduce = useReducedMotion();
   const anim = animate && !reduce;
+  const previousLook = useRef(look.key);
+  const changedLook = previousLook.current !== look.key;
+  useEffect(() => { previousLook.current = look.key; }, [look.key]);
   const root = useRef<HTMLDivElement>(null);
   const inView = useInView(root, { margin: '0px' });
   const loops = useLoopSlot(anim && inView && size >= LOOP_MIN_SIZE, size);
@@ -163,7 +166,7 @@ export const BeaverLook = memo(function BeaverLook({
         <motion.div
           key={look.key}
           style={{ position: 'absolute', inset: 0 }}
-          initial={anim ? { opacity: 0.35, scale: tier === 'legendary' ? 0.75 : 0.94 } : false}
+          initial={anim && changedLook ? { opacity: 0.35, scale: tier === 'legendary' ? 0.75 : 0.94 } : false}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
         >

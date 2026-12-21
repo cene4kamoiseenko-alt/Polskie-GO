@@ -10,8 +10,9 @@
  * масштаб вокруг курсора, клавиатура — стрелки, + / −, 0 — к текущему городу. Прогресс и доступ приходят только
  * с сервера (journey): карта ничего не открывает сама, кнопка города лишь выбирает его.
  */
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { MAP_ART, MAP_SPOTS, mapHitRect, mapStarPoint, type MapSpot } from '@polski-go/shared';
+import { artAvailable, preloadArt } from '../lib/heroArt';
 import mapSrc from '../assets/map/poland-map.webp';
 import zakopaneMedallion from '../assets/map/zakopane-medallion.webp';
 import type { JourneyCity } from '../lib/types';
@@ -39,7 +40,10 @@ export function spotState(spot: MapSpot, city: JourneyCity | undefined, currentC
   return city.unlocked ? 'open' : 'locked';
 }
 
+type Viewport = { width: number; height: number; top: number; bottom: number };
+
 export type MapHandle = {
+  resize(viewport: Viewport): void;
   /** Плавно (или сразу) показать точку в видимой части карты. */
   focus(key: string, opts?: { animate?: boolean; scale?: number }): void;
   /** Подвинуть карту, только если город не виден целиком в окне между панелями. */
@@ -52,9 +56,6 @@ type Props = {
   currentCityId: string | null;
   selected: string | null;
   onSelect(key: string): void;
-  /** Высота панелей поверх карты: видимое окно — между ними. */
-  padTop: number;
-  padBottom: number;
   ariaLabel: string;
   ariaHint: string;
   spotLabel(spot: MapSpot, state: SpotState, city?: JourneyCity): string;
@@ -66,21 +67,25 @@ type Props = {
 type Cam = { s: number; x: number; y: number };
 
 export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedMap(props, ref) {
-  const { cities, currentCityId, selected, onSelect, padTop, padBottom, travel } = props;
+  const { cities, currentCityId, selected, onSelect, travel } = props;
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const traveler = useRef<HTMLDivElement>(null);
   const cam = useRef<Cam>({ s: 0.7, x: 0, y: 0 });
-  const pads = useRef({ top: padTop, bottom: padBottom });
-  pads.current = { top: padTop, bottom: padBottom };
+  // Measure on resize only. Reading layout after changing the transform
+  // would otherwise force style recalculation on every pan and zoom frame.
+  const viewport = useRef<Viewport>({ width: 0, height: 0, top: 0, bottom: 0 });
   const dragged = useRef(false);
   /** Человек уже двигал или масштабировал карту — автоцентрирование больше не вмешивается. */
   const touched = useRef(false);
   const inertia = useRef(0);
-  const ready = useRef(false);
   const [zoomState, setZoomState] = useState<{ atMin: boolean; atMax: boolean }>({ atMin: false, atMax: false });
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => artAvailable({ src: mapSrc }));
+  useEffect(() => {
+    void preloadArt({ src: mapSrc }, 'high');
+    void preloadArt({ src: zakopaneMedallion });
+  }, []);
 
   const byId = useMemo(() => new Map(cities.map((c) => [c.slug, c])), [cities]);
   const currentSlug = cities.find((c) => c.id === currentCityId)?.slug ?? null;
@@ -92,29 +97,23 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   }, [byId]);
 
   const minScale = useCallback(() => {
-    const el = box.current;
-    if (!el) return 0.5;
-    // Allow room beneath the header to bring the Baltic coast fully into view.
-    const win = Math.max(1, el.clientHeight - pads.current.bottom);
-    return Math.min(MAX_SCALE, Math.max(el.clientWidth / W, win / H));
+    const { width, height, bottom } = viewport.current;
+    return Math.min(MAX_SCALE, Math.max(width / W, (height - bottom) / H));
   }, []);
 
   // Keep the map covering the visible area between the header and the city card.
   const clamp = useCallback(() => {
-    const el = box.current;
-    if (!el) return;
+    const { width, height, top, bottom } = viewport.current;
     const c = cam.current;
     c.s = Math.max(minScale(), Math.min(MAX_SCALE, c.s));
     const w = W * c.s;
     const h = H * c.s;
-    const vw = el.clientWidth;
-    const bottom = el.clientHeight - pads.current.bottom;
-    c.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, c.x));
-    c.y = Math.min(pads.current.top, Math.max(bottom - h, c.y));
+    c.x = w <= width ? (width - w) / 2 : Math.min(0, Math.max(width - w, c.x));
+    c.y = Math.min(top, Math.max(height - bottom - h, c.y));
   }, [minScale]);
 
   const lastScale = useRef(0);
-  const lastZoom = useRef('');
+  const lastZoom = useRef(zoomState);
   const draw = useCallback(() => {
     clamp();
     const st = stage.current;
@@ -126,9 +125,8 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
       lastScale.current = c.s;
     }
     const z = { atMin: c.s <= minScale() + 0.001, atMax: c.s >= MAX_SCALE - 0.001 };
-    const key = `${z.atMin}${z.atMax}`;
-    if (key !== lastZoom.current) {
-      lastZoom.current = key;
+    if (z.atMin !== lastZoom.current.atMin || z.atMax !== lastZoom.current.atMax) {
+      lastZoom.current = z;
       setZoomState(z);
     }
   }, [clamp, minScale]);
@@ -171,20 +169,20 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   }, [animated, draw, minScale]);
 
   const windowCenter = () => {
-    const el = box.current!;
-    return [el.clientWidth / 2, pads.current.top + (el.clientHeight - pads.current.top - pads.current.bottom) / 2] as const;
+    const { width, height, top, bottom } = viewport.current;
+    return [width / 2, (height + top - bottom) / 2] as const;
   };
 
   const focus = useCallback((key: string, opts: { animate?: boolean; scale?: number } = {}) => {
     const spot = MAP_SPOTS[key];
-    const el = box.current;
-    if (!spot || !el) return;
+    const { width, height, top, bottom } = viewport.current;
+    if (!spot || !width) return;
     stopInertia();
     const [x0, y0, x1, y1] = mapHitRect(spot);
     const c = cam.current;
     if (opts.scale) c.s = Math.max(minScale(), Math.min(MAX_SCALE, opts.scale));
     // Keep the whole city visible even if the previous stop was inspected at max zoom.
-    else c.s = Math.min(c.s, (el.clientWidth - 68) / (x1 - x0), (el.clientHeight - pads.current.top - pads.current.bottom - 24) / (y1 - y0));
+    else c.s = Math.min(c.s, (width - 68) / (x1 - x0), (height - top - bottom - 24) / (y1 - y0));
     const [cx, cy] = windowCenter();
     c.x = cx - ((x0 + x1) / 2) * c.s;
     c.y = cy - ((y0 + y1) / 2) * c.s;
@@ -194,48 +192,33 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
 
   const reveal = useCallback((key: string) => {
     const spot = MAP_SPOTS[key];
-    const el = box.current;
-    if (!spot || !el) return;
+    const { width, height, top, bottom } = viewport.current;
+    if (!spot || !width) return;
     const [x0, y0, x1, y1] = mapHitRect(spot);
     const c = cam.current;
-    const inside = c.x + x0 * c.s >= 0 && c.x + x1 * c.s <= el.clientWidth && c.y + y0 * c.s >= pads.current.top && c.y + y1 * c.s <= el.clientHeight - pads.current.bottom;
+    const inside = c.x + x0 * c.s >= 0 && c.x + x1 * c.s <= width && c.y + y0 * c.s >= top && c.y + y1 * c.s <= height - bottom;
     if (!inside) focus(key);
   }, [focus]);
 
   useImperativeHandle(ref, () => ({
+    resize: (next) => {
+      const prev = viewport.current;
+      if (!next.width || !next.height ||
+        (prev.width === next.width && prev.height === next.height && prev.top === next.top && prev.bottom === next.bottom)) return;
+      viewport.current = next;
+      // Start with a readable city scale. Resizing after a gesture preserves
+      // the player's camera, including the selected city and zoom.
+      if (!prev.width) cam.current.s = Math.max(minScale(), Math.min(MAX_SCALE, next.width / 560));
+      if (!touched.current && currentKey) focus(currentKey, { animate: false });
+      else draw();
+    },
     focus: (key, options) => { touched.current = true; focus(key, options); },
     reveal: key => { touched.current = true; reveal(key); },
     zoomBy: (f: number) => {
       const [cx, cy] = windowCenter();
       zoomAt(cam.current.s * f, cx, cy, true);
     },
-  }), [focus, reveal, zoomAt]);
-
-  // Первый кадр: текущий город в центре окна, масштаб — чтобы подписи читались (не вся карта в крошечном виде).
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || ready.current || !el.clientWidth) return;
-    ready.current = true;
-    const s = Math.max(minScale(), Math.min(MAX_SCALE, el.clientWidth / 560));
-    cam.current.s = s;
-    if (currentKey) focus(currentKey, { animate: false, scale: s });
-    else draw();
-  });
-
-  // Панели поменяли высоту, экран повернули — пересчитать границы. Пока человек сам не двигал карту,
-  // текущий город заново ставится в центр окна (высоты шапки и карточки известны только после первого кадра).
-  useEffect(() => {
-    if (!ready.current) return;
-    if (!touched.current && currentKey) focus(currentKey, { animate: false });
-    else draw();
-  }, [padTop, padBottom, draw]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => draw());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [draw]);
+  }), [focus, reveal, zoomAt, minScale, currentKey, draw]);
 
   // ── Жесты ──
   useEffect(() => {
@@ -375,7 +358,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   const reset = (key: string) => {
     touched.current = true;
     onSelect(key);
-    focus(key, { scale: (box.current?.clientWidth ?? 390) / 560 });
+    focus(key, { scale: viewport.current.width / 560 });
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -463,7 +446,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
       <span id="map-hint" className="sr-only">{props.ariaHint}</span>
       {/* Размытая копия видна только пока грузится картинка; после загрузки — чистая карта без «мыльных» краёв. */}
       <div ref={stage} className="map-stage" style={{ width: W, height: H, backgroundImage: loaded ? undefined : `url(${MAP_LQIP})` }} data-loaded={loaded || undefined}>
-        <img src={mapSrc} width={W} height={H} alt="" className="map-art" draggable={false} decoding="async" {...{ fetchpriority: 'high' }} onLoad={() => setLoaded(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !loaded) setLoaded(true); }} />
+        <img src={mapSrc} width={W} height={H} alt="" className="map-art" draggable={false} decoding={loaded ? 'sync' : 'async'} {...{ fetchpriority: 'high' }} onLoad={() => setLoaded(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !loaded) setLoaded(true); }} />
         {/* Медальон города, которого нет на рисунке (Закопане): вид Татр в рамке. */}
         {Object.entries(MAP_SPOTS).filter(([, s]) => s.medallion && s.models?.[0]).map(([k, s]) => (
           <img key={`m-${k}`} src={MEDALLIONS[s.medallion!]} alt="" className="map-medallion" style={rectStyle(s.models![0])} draggable={false} decoding="async" data-medallion={k} />
@@ -519,7 +502,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
           </div>
         )}
       </div>
-      <div className="absolute right-3 z-[2] flex flex-col gap-2" style={{ top: padTop + 10 }} data-map-ctrl>
+      <div className="absolute right-3 z-[2] flex flex-col gap-2" style={{ top: 'calc(var(--map-hud-height) + 10px)' }} data-map-ctrl>
         <button type="button" className={ctrl} aria-label={props.zoomLabels.in} disabled={zoomState.atMax} onClick={() => { const [cx, cy] = windowCenter(); zoomAt(cam.current.s * 1.3, cx, cy, true); }}>+</button>
         <button type="button" className={ctrl} aria-label={props.zoomLabels.out} disabled={zoomState.atMin} onClick={() => { const [cx, cy] = windowCenter(); zoomAt(cam.current.s / 1.3, cx, cy, true); }}>−</button>
         {currentKey && (

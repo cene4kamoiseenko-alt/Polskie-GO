@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import { SplashScene } from './components/Splash';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -11,7 +11,9 @@ import { configureAudio, setSoundEnabled, stopSpeech } from './lib/audio';
 import { ApiError, api } from './lib/api';
 import { bootFinish, bootMark, splashMin } from './lib/boot';
 import { reportStart } from './lib/metrics';
-import { homeHeroReady, preloadProfileCover } from './lib/heroArt';
+import { homeHeroReady, preloadArt, preloadProfileCover } from './lib/heroArt';
+import mapArt from './assets/map/poland-map.webp';
+import mapBadge from './assets/map/zakopane-medallion.webp';
 import { BottomNav, EdgeSwipeBack, ErrorState, ScreenSkeleton, ToastProvider } from './components/ui';
 import { Beaver } from './components/Beaver';
 import { ScreenBoundary } from './components/ScreenBoundary';
@@ -20,13 +22,29 @@ import { HomeScreen } from './screens/Home';
 
 const Onboarding = lazy(() => import('./screens/Onboarding'));
 const Welcome = lazy(() => import('./screens/Welcome'));
-const MapScreen = lazy(() => import('./screens/Map'));
+// Calling import() ahead of time warms the network cache, but React.lazy
+// still suspends once on first render. Use the already resolved screen when
+// available and keep its identity stable if a cold load finishes mid-visit.
+function tabScreen(load: () => Promise<{ default: ComponentType }>) {
+  let loaded: ComponentType | undefined;
+  const preload = () => load().then((module) => {
+    loaded = module.default;
+    return module;
+  });
+  const Lazy = lazy(preload);
+  function Screen() {
+    const [Page] = useState(() => loaded ?? Lazy);
+    return <Page />;
+  }
+  return { Screen, preload };
+}
+const { Screen: MapScreen, preload: preloadMap } = tabScreen(() => import('./screens/Map'));
 const LearnScreen = lazy(() => import('./screens/Learn'));
 const LessonScreen = lazy(() => import('./screens/Lesson'));
 const ContinueScreen = lazy(() => import('./screens/Continue'));
 const QuestsScreen = lazy(() => import('./screens/Quests'));
 const StoryScreen = lazy(() => import('./screens/Story'));
-const ProfileScreen = lazy(() => import('./screens/Profile'));
+const { Screen: ProfileScreen, preload: preloadProfile } = tabScreen(() => import('./screens/Profile'));
 const ShopScreen = lazy(() => import('./screens/Shop'));
 const HouseScreen = lazy(() => import('./screens/House'));
 const DiaryScreen = lazy(() => import('./screens/Diary'));
@@ -82,13 +100,18 @@ function BootDone() {
 
 /**
  * Після старту у вільний час підвантажуємо екрани двома хвилями: спершу найімовірніші переходи
- * з головної (урок, карта, навчання), потім решта вкладок. Хвиля вантажиться паралельно —
+ * з головної (урок, навчання), потім решта вкладок. Хвиля вантажиться паралельно —
  * послідовне завантаження під повільним CPU не встигало до першого натискання (perf: вкладки ×2 довше).
  * У режимі заощадження трафіку або на 2G нічого наперед не вантажимо.
  */
-const PREFETCH_WAVES = [
-  [() => import('./screens/Lesson'), () => import('./screens/Map'), () => import('./screens/Learn')],
-  [() => import('./screens/Quests'), () => import('./screens/Profile'), () => import('./screens/Missions'), () => import('./screens/Mission'), () => import('./screens/Dictionary')],
+const PREFETCH_WAVES: (() => Promise<unknown>)[][] = [
+  [() => import('./screens/Lesson'), () => preloadMap(), () => import('./screens/Learn')],
+  [
+    () => import('./screens/Quests'), () => preloadProfile(), () => import('./screens/Missions'), () => import('./screens/Mission'), () => import('./screens/Dictionary'),
+  ],
+  // Фони вкладок (карта ≈210 КБ, обкладинка профілю) — останньою хвилею, коли код екранів уже є:
+  // одразу після заставки вони відбирали канал у головної, холодний старт +0,65 с (npm run perf, 2026-12-21).
+  [() => preloadArt({ src: mapArt }), () => preloadArt({ src: mapBadge }), async () => preloadProfileCover()],
 ];
 /** Минимум показа заставки уже выдержан в этом запуске (повторные монтирования App не ждут). */
 let minSplashDone = false;
@@ -99,22 +122,54 @@ let minSplashDone = false;
 const HERO_WAIT_MS = 1200;
 let heroWaitDone = false;
 let prefetched = false;
-function prefetchScreens() {
-  if (prefetched) return;
-  prefetched = true;
+function canPrefetch() {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '')) return;
+  return !conn?.saveData && !/(^|-)2g$/.test(conn?.effectiveType ?? '');
+}
+function prefetchScreens() {
+  if (prefetched || !canPrefetch()) return;
+  prefetched = true;
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
   const idle = (cb: () => void) => (w.requestIdleCallback ? w.requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
   const wave = (i: number) => {
     const loads = PREFETCH_WAVES[i];
     if (!loads) return;
-    // Вместе с кодом профиля — его обложка: при переходе в профиль фон уже готов, а не грузится на глазах.
-    if (i === 1) preloadProfileCover();
     // Помилку не показуємо: це лише попереднє завантаження, справжній перехід обробить ScreenBoundary.
     void Promise.allSettled(loads.map((load) => load())).then(() => idle(() => wave(i + 1)));
   };
   idle(() => wave(0));
+}
+
+// Only the boot timers need the global request count. Keep unrelated query
+// changes from rendering the current screen and navigation again.
+function IdleFeatures() {
+  const [ready, setReady] = useState(false);
+  return ready ? (
+    <Suspense fallback={null}><PullToRefresh /></Suspense>
+  ) : (
+    <WaitForIdle onReady={setReady} />
+  );
+}
+
+function WaitForIdle({ onReady }: { onReady: (ready: boolean) => void }) {
+  const fetching = useIsFetching();
+  // Повільний запит не відкладає передзавантаження вкладок назавжди: не пізніше ніж за 5 с.
+  useEffect(() => {
+    const late = setTimeout(prefetchScreens, 5000);
+    return () => clearTimeout(late);
+  }, []);
+  useEffect(() => {
+    if (fetching > 0) return;
+    // The gap between /me and the initial screen requests is also idle.
+    // Wait for a continuous quiet window before starting the other chunks.
+    const prefetch = setTimeout(prefetchScreens, 600);
+    const refresh = setTimeout(() => onReady(true), 1500);
+    return () => {
+      clearTimeout(prefetch);
+      clearTimeout(refresh);
+    };
+  }, [fetching, onReady]);
+  return null;
 }
 
 export function App() {
@@ -155,24 +210,6 @@ export function App() {
     const route = takeLaunchRoute();
     if (route) nav(route, { replace: true });
   }, [me.data?.onboarded, nav]);
-
-  // Передзавантаження екранів — лише коли перший екран отримав свої дані: 600 мс поспіль без запитів у польоті.
-  // Між відповіддю /me і запитами головної теж є «тиша» — без паузи чанки уроку й карти (≈100 КБ) змагалися б
-  // за мережу із запитами головної (замір npm run perf, 2026-10-31).
-  const fetching = useIsFetching();
-  useEffect(() => {
-    if (!me.data?.onboarded || fetching > 0) return;
-    const timer = setTimeout(prefetchScreens, 600);
-    return () => clearTimeout(timer);
-  }, [me.data?.onboarded, fetching]);
-
-  // Жест «потянуть вниз — обновить» подключаем, когда экран загрузил свои данные и стало тихо (как и предзагрузку экранов).
-  const [pullReady, setPullReady] = useState(false);
-  useEffect(() => {
-    if (pullReady || !me.data?.onboarded || fetching > 0) return;
-    const timer = setTimeout(() => setPullReady(true), 1500);
-    return () => clearTimeout(timer);
-  }, [pullReady, me.data?.onboarded, fetching]);
 
   const showNav = TAB_ROUTES.includes(loc.pathname);
   const reduced = me.data?.settings.reducedMotion;
@@ -222,10 +259,12 @@ export function App() {
       return;
     }
     // Вместе со словарём языка профиля: иначе на медленной сети подписи на миг показываются на другом языке.
-    void Promise.all([homeHeroReady(), preloadLang(lang).catch(() => undefined)]).then(done);
-    const id = setTimeout(done, HERO_WAIT_MS);
+    const heroWait = new AbortController();
+    void Promise.all([homeHeroReady(heroWait.signal), preloadLang(lang).catch(() => undefined)]).then(done);
+    const id = setTimeout(() => { heroWait.abort(); done(); }, HERO_WAIT_MS);
     return () => {
       live = false;
+      heroWait.abort();
       clearTimeout(id);
     };
   }, [heroShown, me.data, heroFirst]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -268,9 +307,9 @@ export function App() {
       <>
         {/* Новий екран з'являється одразу (без очікування анімації виходу попереднього). */}
         <motion.main
-            key={loc.pathname}
+            key={showNav ? 'tabs' : loc.pathname}
             data-screen={loc.pathname.split('/')[1] || 'home'}
-            initial={{ opacity: 0.65 }}
+            initial={showNav ? false : { opacity: 0.65 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.14, ease: 'easeOut' }}
             className={showNav ? 'nav-pad' : ''}
@@ -328,17 +367,21 @@ export function App() {
 
   // Пауза минимального показа: заставка сверху, а первый экран уже грузится под ней (скрыт и недоступен), чтобы к концу паузы быть готовым, а не начинать загрузку после неё.
   const holding = !!me.data && !splashDone;
-  const shown = holding ? (
+  // Uncover the same tree after boot. Replacing it here used to throw away
+  // the prepared hero canvas and mount the entire current screen twice.
+  const shown = (
     <>
-      {me.data?.onboarded && (
-        <div aria-hidden style={{ position: 'fixed', inset: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' }} {...({ inert: '' } as object)}>
+      {(!holding || me.data?.onboarded) && (
+        <div
+          aria-hidden={holding || undefined}
+          style={holding ? { position: 'fixed', inset: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' } : { display: 'contents' }}
+          {...(holding ? { inert: '' } as object : {})}
+        >
           {body}
         </div>
       )}
-      <SplashScene loading onRetry={() => void me.refetch()} />
+      {holding && <SplashScene loading onRetry={() => void me.refetch()} />}
     </>
-  ) : (
-    body
   );
 
   return (
@@ -348,11 +391,7 @@ export function App() {
           <ToastProvider>
             <div className="safe-top mx-auto min-h-full max-w-xl">{shown}</div>
             <EdgeSwipeBack />
-            {pullReady && (
-              <Suspense fallback={null}>
-                <PullToRefresh />
-              </Suspense>
-            )}
+            {me.data?.onboarded && <IdleFeatures />}
           </ToastProvider>
         </MotionConfig>
       </LazyMotion>

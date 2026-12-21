@@ -77,6 +77,48 @@ function checkAligned(tag: string, a: Awaited<ReturnType<typeof alignment>>) {
   check(visible.length > 0 && covered.length === 0, `${tag}: в центре ${visible.length} видимых кнопок нажимается сама кнопка${covered.length ? ' — перекрыты: ' + covered.join(', ') : ''}`);
 }
 
+// The card is keyed by city. Returning to the previous stop exercises
+// detaching the old swipe zone and registering the new one.
+async function checkMapViewport(p: Page) {
+  const size = p.viewportSize()!;
+  const route = p.locator('.map-route button');
+  const current = () => route.evaluateAll((buttons) => buttons.findIndex((el) => el.getAttribute('aria-pressed') === 'true'));
+  const index = await current();
+  const next = index + 1 < await route.count() ? 1 : -1;
+  const session = await p.context().newCDPSession(p);
+  try {
+    for (const direction of [next, -next]) {
+      const area = (await p.locator('[data-map-card]').boundingBox())!;
+      const y = area.y + area.height * 0.5;
+      const x = area.x + area.width * 0.5;
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', offset: number) =>
+        session.send('Input.dispatchTouchEvent', {
+          type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + offset, y, id: 1 }],
+        });
+      await send('touchStart', 0);
+      await send('touchMove', -direction * 36);
+      await send('touchMove', -direction * 92);
+      await send('touchEnd', 0);
+      const target = direction === next ? index + next : index;
+      await p.waitForFunction((i) => document.querySelectorAll('.map-route button')[i]?.getAttribute('aria-pressed') === 'true', target);
+      check(await current() === target, `Свайп карточки выбирает этап ${target + 1}`);
+    }
+    for (const viewport of [{ width: 360, height: 740 }, { width: 430, height: 932 }, size]) {
+      await p.setViewportSize(viewport);
+      await p.waitForFunction(() => {
+        const hud = document.querySelector('.map-hud')!.getBoundingClientRect();
+        const ctrl = document.querySelector('[data-map-ctrl]')!.getBoundingClientRect();
+        const card = document.querySelector('.map-tray')!.getBoundingClientRect();
+        const art = document.querySelector('.map-art')!.getBoundingClientRect();
+        return Math.abs(ctrl.top - hud.bottom - 10) < 2 && art.top <= hud.bottom + 1 && art.bottom >= card.top - 1;
+      });
+      check(await current() === index, `${viewport.width}px после изменения размера выбранный этап сохранён`);
+    }
+  } finally {
+    await session.detach();
+  }
+}
+
 async function main() {
   const { chromium } = require('playwright') as typeof import('playwright');
   const stand = await startStand({ ui: 'dev' });
@@ -307,6 +349,8 @@ async function main() {
       await p.waitForTimeout(400);
       check((await cardState(p)).key === second, `${tag}: Enter на кнопке города выбирает его (${second})`);
       checkAligned(`${tag} после клавиатуры`, await alignment(p));
+
+      if (width === 390) await checkMapViewport(p);
 
       // 4. «Продолжить» — настоящий урок
       await p.getByRole('button', { name: 'К моему городу' }).click();
