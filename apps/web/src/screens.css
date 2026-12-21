@@ -160,3 +160,16 @@
   html:not(.reduced-motion) :is(.quest-task,.exam-option,.preferences-grid .set-tile,.scene-score) {animation:panel-in .32s ease-out backwards}
   html:not(.reduced-motion) .market-present>* {animation:gift-twist 4s ease-in-out infinite}
 }
+
+/* «Мой год»: карточка на главной — листок отрывного календаря (components/RecapCard) */
+.recap-card {display:flex;align-items:center;gap:14px;width:calc(100% - 2rem);margin-inline:1rem;padding:13px 14px;border-radius:22px;text-align:left;color:#fff;background:linear-gradient(115deg,#a90f26,#d3283f 60%,#e4574c)}
+.recap-card strong {display:block;font-size:18px;font-weight:950;line-height:1.15;letter-spacing:-.01em}
+.recap-card small {display:block;margin-top:3px;font-size:14px;font-weight:750;line-height:1.25}
+.recap-leaf {flex:none;display:grid;justify-items:center;width:58px;padding-bottom:5px;border-radius:5px;background:#fffaf0;color:#c4162f;rotate:-5deg;box-shadow:0 3px 0 #ecdcc0,0 6px 0 #dcc9a6,0 10px 14px #42060f80}
+.recap-leaf i {width:100%;padding:2px 0 3px;border-radius:5px 5px 0 0;background:#1f2f47;color:#fff;font-size:10.5px;font-style:normal;font-weight:850;text-align:center;line-height:1.2}
+.recap-leaf b {margin-top:4px;font-size:35px;font-weight:1000;line-height:1;letter-spacing:-.05em}
+.recap-card[data-recap-card=low] {padding:10px 14px;color:var(--text);background:var(--bg-elev);border:1px solid var(--border)}
+.recap-card[data-recap-card=low] strong {font-size:15.5px}
+.recap-card[data-recap-card=low] .recap-leaf {width:38px;box-shadow:0 2px 0 #dcc9a6}
+.recap-card[data-recap-card=low] .recap-leaf i {font-size:0;height:9px;padding:0}
+.recap-card[data-recap-card=low] .recap-leaf b {font-size:22px;margin-top:2px}

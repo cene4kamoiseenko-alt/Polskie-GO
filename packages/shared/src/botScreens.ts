@@ -23,6 +23,8 @@ export const BOT_SCREENS = {
   life: '/life',
   // Приглашение в канал с уроками (2026-12-14): панель подписки на экране миссий, после подписки — секретная миссия.
   channel: '/life?channel=1',
+  // Итоги года с Бобеком (2026-12-21, docs/RECAP_RU.md): вне сезона экран сам ведёт на главную.
+  recap: '/recap',
 } as const;
 
 export type BotScreen = keyof typeof BOT_SCREENS;

@@ -26,3 +26,4 @@ export * from './chunk';
 export * from './libraryArt';
 export * from './launch';
 export * from './market';
+export * from './recap';

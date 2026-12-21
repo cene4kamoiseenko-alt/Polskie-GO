@@ -42,30 +42,32 @@ export function inviteLink(referralCode: string): string {
   return `https://t.me/${config.botUsername}/${config.appShortName}?startapp=ref_${referralCode}`;
 }
 
-/** Сохранить у бота сообщение-приглашение для этого игрока. Возвращает id для Telegram.WebApp.shareMessage. */
-export async function prepareInvite(userId: string): Promise<{ id: string }> {
+/** Кому и на каком языке готовим сообщение. Гость или вход вне Telegram: отправить сообщение от имени игрока может только Telegram-аккаунт. */
+async function sender(userId: string) {
   const row = await db
     .select({ telegramId: users.telegramId, code: users.referralCode, lang: userSettings.uiLanguage })
     .from(users)
     .leftJoin(userSettings, eq(userSettings.userId, users.id))
     .where(eq(users.id, userId))
     .get();
-  // Гость или вход вне Telegram: отправить сообщение от имени игрока может только Telegram-аккаунт.
   if (!row || row.telegramId <= 0) throw badRequest('telegram_only');
-  const photo = botImageUrl(inviteImage((row.lang ?? 'uk') as UiLang));
+  return { telegramId: row.telegramId, code: row.code, lang: (row.lang && row.lang in COPY ? row.lang : 'uk') as UiLang };
+}
+
+/** Сохранить у бота готовое сообщение (картинка, подпись, кнопка со ссылкой игрока). Возвращает id для Telegram.WebApp.shareMessage. */
+async function savePrepared(to: { telegramId: number; code: string }, m: { id: string; image: string; caption: string; button: string }): Promise<{ id: string }> {
+  const photo = botImageUrl(m.image);
   // Telegram скачивает картинку сам и только по HTTPS (локальный стенд — без картинки, приложение откатится на ссылку).
   if (!photo.startsWith('https://')) throw new HttpError(503, 'invite_unavailable');
-  const lang = (row.lang && row.lang in COPY ? row.lang : 'uk') as UiLang;
-  const copy = COPY[lang];
   const res = await botApi<{ id: string }>('savePreparedInlineMessage', {
-    user_id: row.telegramId,
+    user_id: to.telegramId,
     result: {
       type: 'photo',
-      id: `invite-${lang}`,
+      id: m.id,
       photo_url: photo,
       thumbnail_url: photo,
-      caption: copy.caption,
-      reply_markup: { inline_keyboard: [[{ text: copy.button, url: inviteLink(row.code) }]] },
+      caption: m.caption,
+      reply_markup: { inline_keyboard: [[{ text: m.button, url: inviteLink(to.code) }]] },
     },
     allow_user_chats: true,
     allow_group_chats: true,
@@ -76,4 +78,16 @@ export async function prepareInvite(userId: string): Promise<{ id: string }> {
   });
   if (!res?.id) throw new HttpError(502, 'invite_unavailable');
   return { id: res.id };
+}
+
+/** Приглашение друга. */
+export async function prepareInvite(userId: string): Promise<{ id: string }> {
+  const to = await sender(userId);
+  return savePrepared(to, { id: `invite-${to.lang}`, image: inviteImage(to.lang), ...COPY[to.lang] });
+}
+
+/** Итоги года другу (services/recap.ts): постер образа, подпись с цифрами игрока и та же кнопка «Играть вместе». */
+export async function prepareRecap(userId: string, m: { id: string; image: string; caption: string }): Promise<{ id: string }> {
+  const to = await sender(userId);
+  return savePrepared(to, { ...m, button: COPY[to.lang].button });
 }

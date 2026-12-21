@@ -61,6 +61,7 @@ const PassportScreen = lazy(() => import('./screens/Passport'));
 const PlayerScreen = lazy(() => import('./screens/Player'));
 const SlangScreen = lazy(() => import('./screens/Slang'));
 const PassScreen = lazy(() => import('./screens/Pass'));
+const RecapScreen = lazy(() => import('./screens/Recap'));
 // «Потянуть вниз — обновить»: отдельный чанк, подключается уже после старта (бюджет JS холодного старта).
 const PullToRefresh = lazy(() => import('./components/PullToRefresh'));
 
@@ -348,6 +349,8 @@ export function App() {
                 <Route path="/player/:id" element={<PlayerScreen />} />
                 <Route path="/slang" element={<SlangScreen />} />
                 <Route path="/pass" element={<PassScreen />} />
+                {/* Итоги года с Бобеком (docs/RECAP_RU.md): вне сезона экран сам ведёт на главную. */}
+                <Route path="/recap" element={<RecapScreen />} />
                 <Route path="*" element={<HomeScreen />} />
               </Routes>
               )}

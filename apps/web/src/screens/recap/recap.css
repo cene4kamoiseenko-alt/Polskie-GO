@@ -1,0 +1,210 @@
+/* «Мой год»: отрывной календарь на фоне ночного Кракова. Бумага одинаковая в светлой и тёмной теме — это предмет, а не панель. */
+.recap {
+  --paper: #fffaf0;
+  --ink: #1f2f47;
+  --soft: #6a5f50;
+  --red: #c4162f;
+  --rule: #e9ddc6;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--safe-t));
+  min-height: 540px;
+  overflow: hidden;
+  background: #0a1735;
+  color: var(--ink);
+}
+.recap-wall { position: absolute; inset: 0 0 auto; width: 100%; height: min(74%, 620px); object-fit: cover; object-position: 50% 18%; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.recap > .snowfall { opacity: .8; }
+
+.recap-bar { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 14px 0; }
+.recap-ticks { display: flex; flex: 1; gap: 4px; }
+.recap-ticks li { flex: 1; height: 4px; border-radius: 4px; background: #ffffff59; box-shadow: 0 0 6px #0a173566; }
+.recap-ticks li[data-on] { background: #fff; }
+.recap-round { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: #0a1735b8; }
+
+.recap-stage { position: relative; z-index: 1; flex: none; display: flex; align-items: flex-end; justify-content: center; height: clamp(104px, 21dvh, 176px); pointer-events: none; transition: height .4s cubic-bezier(.3, .8, .3, 1); }
+.recap[data-tall] .recap-stage { height: 12px; }
+/* Ноги Бобека уходят за корешок: он стоит за календарём и держит его. */
+.recap-bobek { margin-bottom: -22px; }
+
+.recap-cal { position: relative; z-index: 2; flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(100% - 32px, 430px); margin-inline: auto; }
+.recap-binding { position: relative; z-index: 30; flex: none; display: flex; justify-content: space-between; padding: 0 22px; height: 20px; border-radius: 7px 7px 2px 2px; background: linear-gradient(#e0334b, #a90f26); box-shadow: 0 3px 6px #0a173566; }
+.recap-binding i { width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b9b9c4 60%, #6c6c7a); }
+.recap-block { position: relative; flex: 1; min-height: 0; margin: 0 5px 8px; }
+/* Пачка оставшихся листков под текущим. */
+.recap-block::before, .recap-block::after { content: ''; position: absolute; inset: 0; border-radius: 0 0 6px 6px; background: #f3e9d5; box-shadow: 0 1px 0 #d8c9a8; }
+.recap-block::before { transform: translateY(8px); }
+.recap-block::after { transform: translateY(4px); background: #f8f0df; }
+
+.recap-page { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 0 0 6px 6px; background: var(--paper); box-shadow: 0 10px 30px -14px #0a1735cc; transform-origin: 100% 0; touch-action: pan-y; }
+/* Перфорация у корешка: по ней листок и отрывается. */
+.recap-page::before { content: ''; flex: none; height: 9px; background: radial-gradient(circle at 5px 3px, #cbb98f 1.6px, transparent 2.2px) 0 0 / 10px 9px; }
+.recap-head { flex: none; display: flex; justify-content: space-between; margin: 0 16px; padding: 2px 0 6px; border-bottom: 2px solid var(--red); color: var(--red); font-size: 13px; font-weight: 900; }
+.recap-head span:last-child { color: var(--soft); font-variant-numeric: tabular-nums; }
+.recap-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overscroll-behavior: contain; padding: 10px 18px 16px; text-align: center; scrollbar-width: none; }
+.recap-body::-webkit-scrollbar { display: none; }
+/* Мышью картинку «утаскивает» браузер, и листок не рвётся: картинки жестов не ловят. */
+.recap-page img { pointer-events: none; }
+/* Содержимое короче листка — по центру, длиннее — прокручивается с самого верха. */
+.recap-body > :first-child { margin-top: auto; }
+.recap-body > :last-child { margin-bottom: auto; }
+
+.recap-big { display: grid; justify-items: center; color: var(--red); font-weight: 1000; line-height: .84; }
+.recap-big > :first-child { font-size: clamp(82px, 29vw, 128px); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.recap-big > .is-long { font-size: clamp(66px, 23vw, 104px); }
+.recap-big > :last-child { margin-top: 12px; color: var(--ink); font-size: 23px; line-height: 1.1; letter-spacing: -.01em; }
+.recap-big.is-year > span { color: var(--ink); font-size: 30px; letter-spacing: -.01em; margin: 0; }
+.recap-big.is-year > b { margin-top: 10px; color: var(--red); font-size: clamp(92px, 32vw, 138px); font-weight: 1000; line-height: .84; letter-spacing: -.06em; }
+.recap-big.is-date { color: var(--ink); }
+.recap-big.is-date > .recap-weekday { font-size: 21px; line-height: 1.2; letter-spacing: 0; }
+.recap-big.is-date > b { font-size: clamp(104px, 37vw, 160px); font-weight: 1000; line-height: .86; letter-spacing: -.06em; }
+.recap-big.is-date[data-sunday] > :is(b, .recap-weekday) { color: var(--red); }
+.recap-big.is-date > :last-child { margin-top: 6px; font-size: 27px; }
+
+.recap-text { max-width: 31ch; margin-top: 12px; font-size: 16px; font-weight: 700; line-height: 1.36; text-wrap: pretty; }
+.recap-note { max-width: 34ch; margin-top: 10px; color: var(--soft); font-size: 13.5px; font-weight: 700; line-height: 1.35; text-wrap: pretty; }
+.recap-kicker { color: var(--soft); font-size: 15px; font-weight: 850; }
+.recap-title { max-width: 14ch; font-size: clamp(27px, 8.4vw, 36px); font-weight: 1000; line-height: 1.02; letter-spacing: -.025em; text-wrap: balance; }
+.recap-proverb { display: grid; gap: 2px; width: 100%; margin-top: 16px; padding-top: 12px; border-top: 1px dashed #d3c19a; color: var(--soft); font-size: 13.5px; font-weight: 700; }
+.recap-proverb > span { color: var(--ink); font-size: 16px; font-weight: 900; }
+
+/* Дни года */
+.recap-months { display: grid; gap: 10px 14px; width: 100%; margin-top: 16px; }
+.recap-months h2 { margin-bottom: 4px; color: var(--soft); font-size: 12px; font-weight: 850; line-height: 1.1; text-align: left; }
+.recap-months[data-cols='4'] { gap: 4px 12px; margin-top: 9px; }
+.recap-months[data-cols='4'] h2 { font-size: 10.5px; }
+.recap-months[data-cols='1'] { width: min(100%, 250px); }
+.recap-months[data-cols='1'] h2 { font-size: 15px; text-align: center; }
+.recap-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.recap-days i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 28%; background: #efe5d0; color: #83745a; font-size: 12px; font-style: normal; font-weight: 800; }
+.recap-days i[data-ahead] { background: none; box-shadow: inset 0 0 0 1px #e4d8bf; }
+.recap-days i[data-on] { background: var(--red); color: #fff; animation: recap-dot .32s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.recap-days em { padding-bottom: 2px; color: var(--soft); font-size: 11px; font-style: normal; font-weight: 800; }
+.recap-months[data-cols='1'] .recap-days { gap: 4px; }
+
+/* Часы суток */
+.recap-hours { width: 100%; margin-top: 18px; }
+.recap-hours > div { display: flex; align-items: flex-end; gap: 3px; height: clamp(58px, 11dvh, 96px); border-bottom: 2px solid var(--rule); }
+.recap-hours i { flex: 1; border-radius: 3px 3px 0 0; background: #d9c8a2; transform-origin: bottom; animation: recap-grow .45s ease-out backwards; }
+.recap-hours i[data-peak] { background: var(--red); }
+.recap-hours ol { display: flex; justify-content: space-between; margin-top: 4px; color: var(--soft); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.recap-hours figcaption { margin-top: 10px; font-size: 15px; font-weight: 750; line-height: 1.35; }
+
+/* Слова */
+.recap-cloud { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 16px; }
+.recap-cloud button { display: grid; align-content: center; min-height: 40px; padding: 5px 13px; border-radius: 20px; background: #f3e8d0; color: var(--ink); font-size: 15.5px; font-weight: 850; line-height: 1.15; animation: recap-dot .3s ease-out backwards; }
+.recap-cloud button[data-on] { background: var(--red); color: #fff; }
+.recap-cloud small { font-size: 12.5px; font-weight: 750; }
+
+/* Угадайка */
+.recap-options { display: grid; gap: 9px; width: min(100%, 280px); margin-top: 16px; }
+.recap-options button { min-height: 52px; padding: 8px 14px; border: 2px solid #dccba4; border-radius: 14px; background: #fff; color: var(--ink); font-size: 19px; font-weight: 900; transition: opacity .2s, background .2s; }
+.recap-options button:active:not([aria-disabled]) { transform: scale(.98); }
+.recap-options[data-done] button { opacity: .45; }
+.recap-options button[data-right] { opacity: 1; border-color: #12805a; background: #def5e8; color: #0c5f42; }
+.recap-options button[data-wrong] { opacity: 1; border-color: var(--red); background: #fde8ea; color: #9c1226; }
+/* Место под ответ занято заранее: листок не прыгает, когда ответ появился. */
+.recap-answer { min-height: 104px; margin-top: 14px; }
+.recap-answer b { font-size: 18px; font-weight: 900; }
+.recap-answer .recap-text { margin-top: 4px; font-size: 15px; }
+
+/* Города-марки */
+.recap-stamps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; width: 100%; margin-top: 18px; }
+.recap-stamps[data-n='1'] { width: 76%; grid-template-columns: 1fr; }
+.recap-stamps[data-n='5'], .recap-stamps[data-n='6'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.recap-stamps figure { position: relative; padding: 6px 6px 4px; background: #fff; box-shadow: 0 2px 7px #1f2f4738; animation: recap-stamp .34s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+/* Зубчики марки: ряд полукругов цвета листка по краям. */
+.recap-stamps figure::before { content: ''; position: absolute; inset: -4px; background: radial-gradient(circle, var(--paper) 2.6px, transparent 3px) 0 0 / 9px 9px; -webkit-mask: linear-gradient(#000 0 0) top / 100% 8px no-repeat, linear-gradient(#000 0 0) bottom / 100% 8px no-repeat; mask: linear-gradient(#000 0 0) top / 100% 8px no-repeat, linear-gradient(#000 0 0) bottom / 100% 8px no-repeat; pointer-events: none; }
+.recap-stamps :is(img, .recap-noart) { display: block; width: 100%; aspect-ratio: 9 / 5; object-fit: cover; background: #cfe0f2; }
+.recap-stamps figcaption { overflow: hidden; margin-top: 3px; font-size: 14px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.recap-stamps[data-n='5'] figcaption, .recap-stamps[data-n='6'] figcaption { font-size: 12px; }
+.recap-mark { position: absolute; top: 26%; right: -5px; padding: 3px 8px; border: 2px solid var(--red); border-radius: 6px; background: #fffaf0e0; color: var(--red); font-size: 12px; font-weight: 950; rotate: -12deg; }
+.recap-stamps:is([data-n='5'], [data-n='6']) .recap-mark { top: 14%; right: -3px; padding: 1px 5px; border-width: 1.5px; border-radius: 4px; font-size: 9.5px; }
+
+/* Окошко */
+.recap-window { position: relative; flex: none; aspect-ratio: 1; margin-top: 16px; perspective: 900px; border-radius: 16px; background: radial-gradient(circle at 50% 46%, #4f79d6, #24439a 48%, #11235a); box-shadow: inset 0 0 0 6px #ffd98a, inset 0 6px 22px #050d2a99, 0 6px 16px -8px #1f2f4799; }
+.recap-inside { position: absolute; inset: 8px; display: grid; place-items: end center; overflow: hidden; border-radius: 10px; }
+.recap-window[data-open] .recap-inside > * { animation: recap-pop .6s .22s cubic-bezier(.2, 1.35, .4, 1) backwards; }
+.recap-door { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16px; background: repeating-linear-gradient(45deg, #cf1d37 0 16px, #b9132c 16px 32px); box-shadow: inset 0 0 0 6px #ffd98a; transform-origin: 0 50%; transition: transform .85s cubic-bezier(.5, 0, .2, 1), opacity .2s .65s; backface-visibility: hidden; cursor: pointer; }
+.recap-door b { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: var(--paper); color: var(--red); font-size: 62px; font-weight: 1000; letter-spacing: -.05em; }
+.recap-door i { position: absolute; right: 18px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff5cf, #e2a92f 60%, #8a5b0c); }
+.recap-window[data-open] .recap-door { transform: rotateY(-112deg); opacity: 0; pointer-events: none; }
+.recap-reveal h2 { margin-top: 14px; color: var(--red); font-size: clamp(29px, 9vw, 38px); font-weight: 1000; line-height: 1; letter-spacing: -.03em; }
+.recap-reveal > b { display: block; margin-top: 5px; font-size: 16px; font-weight: 850; }
+.recap-reveal .recap-text { margin-top: 8px; margin-inline: auto; }
+
+/* Мой листок */
+.recap-hero { flex: none; display: grid; place-items: end center; width: 100%; margin-top: 8px; padding-bottom: 6px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 46%, #4f79d6, #24439a 48%, #11235a); }
+.recap-name { margin-top: 12px; color: var(--red); font-size: clamp(28px, 8.6vw, 36px); font-weight: 1000; line-height: 1; letter-spacing: -.03em; }
+.recap-name-tr { margin-top: 4px; font-size: 15px; font-weight: 800; }
+.recap-stats { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-top: 12px; border-block: 1px solid var(--rule); }
+.recap-stats > div { display: flex; flex-direction: column; padding: 8px 4px; }
+.recap-stats > div:nth-child(odd) { border-right: 1px solid var(--rule); }
+.recap-stats > div:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+.recap-stats dd { font-size: 29px; font-weight: 1000; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.recap-stats dt { margin-top: 2px; color: var(--soft); font-size: 13px; font-weight: 800; }
+
+.recap-foot { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: 10px; width: min(100% - 32px, 430px); margin-inline: auto; padding: 6px 0 calc(var(--safe-b) + 12px); }
+.recap-second { display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; min-height: 52px; padding: 0 15px; border-radius: 16px; background: #ffffff24; color: #fff; font-size: 15px; font-weight: 850; white-space: nowrap; }
+.recap-foot .btn { white-space: nowrap; }
+
+@keyframes recap-dot { from { opacity: 0; transform: scale(.4); } }
+@keyframes recap-grow { from { transform: scaleY(0); } }
+@keyframes recap-stamp { from { opacity: 0; transform: scale(1.5); } }
+@keyframes recap-pop { from { transform: translateY(70%) scale(.8); } }
+html.reduced-motion .recap *, html.reduced-motion .recap *::before { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .recap *, .recap *::before { animation: none !important; transition: none !important; } }
+/* Средняя высота (телефон, когда Telegram не на весь экран; окно на компьютере): те же листки, чуть плотнее. */
+@media (min-height: 641px) and (max-height: 790px) {
+  .recap-stage { height: 118px; }
+  .recap-big:not(.is-year, .is-date) > :first-child { font-size: 98px; }
+  .recap-big:not(.is-year, .is-date) > .is-long { font-size: 88px; }
+  .recap-big.is-date > b { font-size: 124px; }
+  .recap-text { margin-top: 10px; }
+  .recap-cloud, .recap-options, .recap-months { margin-top: 12px; }
+  .recap-cloud { gap: 6px; }
+  .recap-cloud button { min-height: 38px; }
+  .recap-months[data-cols='4'] { grid-template-columns: repeat(6, 1fr) !important; gap: 10px; }
+  .recap-months[data-cols='4'] h2 { font-size: 9.5px; }
+  .recap-months[data-cols='4'] .recap-days { gap: 1px; }
+  .recap-title { font-size: 30px; }
+  .recap-options button { min-height: 48px; }
+  .recap-answer { min-height: 88px; margin-top: 10px; }
+  .recap-stamps { gap: 12px; width: min(100%, 320px); margin-top: 14px; }
+  .recap-stamps :is(img, .recap-noart) { aspect-ratio: 9 / 4.4; }
+  .recap-stamps:is([data-n='5'], [data-n='6']) :is(img, .recap-noart) { aspect-ratio: 9 / 5; }
+}
+/* Низкий экран (маленький телефон, Telegram с шапкой): число и подпись в одну строку, меньше отступы — листок помещается целиком. */
+@media (max-height: 640px) {
+  .recap-stage { height: 92px; }
+  .recap-body { padding-block: 6px 8px; }
+  .recap-text { margin-top: 8px; font-size: 15px; line-height: 1.3; }
+  .recap-big:not(.is-year, .is-date) { grid-auto-flow: column; align-items: center; gap: 12px; }
+  .recap-big:not(.is-year, .is-date) > :first-child { font-size: 74px; }
+  .recap-big:not(.is-year, .is-date) > .is-long { font-size: 66px; }
+  .recap-big:not(.is-year, .is-date) > :last-child { max-width: 8ch; margin-top: 0; font-size: 21px; text-align: left; }
+  .recap-big.is-date > b { font-size: 104px; }
+  .recap-proverb { margin-top: 10px; padding-top: 8px; }
+  .recap-months, .recap-months[data-cols='4'], .recap-cloud, .recap-options { margin-top: 10px; }
+  .recap-months[data-cols='4'] { grid-template-columns: repeat(6, 1fr) !important; gap: 8px; }
+  .recap-months[data-cols='4'] h2 { font-size: 9px; }
+  .recap-months[data-cols='4'] .recap-days { gap: 1px; }
+  .recap-months[data-cols='1'] { width: 200px; }
+  .recap-hours { margin-top: 12px; }
+  .recap-hours figcaption { margin-top: 6px; }
+  .recap-cloud button:nth-child(n + 10) { display: none; }
+  .recap-title { max-width: none; font-size: 23px; }
+  .recap-options { gap: 7px; }
+  .recap-options button { min-height: 46px; font-size: 18px; }
+  .recap-answer { min-height: 72px; margin-top: 9px; }
+  .recap-stamps { gap: 11px; margin-top: 12px; }
+  .recap-stamps :is(img, .recap-noart) { aspect-ratio: 9 / 4; }
+  .recap-stamps:is([data-n='5'], [data-n='6']) :is(img, .recap-noart) { aspect-ratio: 3 / 2; }
+  .recap-stamps[data-n='1'] { width: 64%; }
+  .recap-window { margin-top: 10px; }
+  .recap-name { margin-top: 9px; font-size: 28px; }
+  .recap-stats { margin-top: 9px; }
+  .recap-stats > div { padding: 6px 4px; }
+  .recap-stats dd { font-size: 25px; }
+}

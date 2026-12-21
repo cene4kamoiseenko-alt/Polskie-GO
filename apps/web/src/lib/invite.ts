@@ -7,16 +7,19 @@
  * или Telegram отказал. Если человек сам закрыл окно выбора чата (USER_DECLINED) — ничего не делаем.
  */
 import { api } from './api';
-import { share, tg } from './telegram';
+import { share, tg, type TgWebApp } from './telegram';
 
 type ShareCapable = { shareMessage?: (id: string, cb?: (sent: boolean) => void) => void };
 
-export async function shareInvite(link: string, text: string): Promise<void> {
-  const app = tg as (typeof tg & ShareCapable) | null;
+export const shareInvite = (link: string, text: string) => sharePrepared('/friends/invite/prepare', link, text);
+
+/** Сообщение, которое сервер сохранил у бота (`path` — кто его готовит): приглашение или итоги года. Запасной путь — ссылка с текстом. */
+export async function sharePrepared(path: string, link: string, text: string): Promise<void> {
+  const app = tg as (TgWebApp & ShareCapable) | null;
   if (!app?.shareMessage || !app.isVersionAtLeast('8.0')) return share(link, text);
   let id: string;
   try {
-    id = (await api<{ id: string }>('/friends/invite/prepare', { body: {} })).id;
+    id = (await api<{ id: string }>(path, { body: {} })).id;
   } catch {
     return share(link, text);
   }
@@ -32,4 +35,16 @@ export async function shareInvite(link: string, text: string): Promise<void> {
       if (!sent && failure !== 'USER_DECLINED') share(link, text);
     }, 50);
   });
+}
+
+type StoryCapable = { shareToStory?: (mediaUrl: string, params?: { text?: string }) => void };
+
+/** Истории открываются только в мобильном Telegram (Bot API 7.8+): в остальных местах кнопку не показываем. */
+export function canShareStory(): boolean {
+  const app = tg as (TgWebApp & StoryCapable) | null;
+  return !!app?.shareToStory && ['ios', 'android'].includes(app.platform) && app.isVersionAtLeast('7.8');
+}
+/** Открыть редактор истории с картинкой по адресу HTTPS и подписью. Публикует сам человек. */
+export function shareStory(mediaUrl: string, text: string) {
+  (tg as (TgWebApp & StoryCapable) | null)?.shareToStory?.(mediaUrl, { text });
 }

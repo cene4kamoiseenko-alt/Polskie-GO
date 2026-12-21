@@ -31,6 +31,7 @@ import { store } from '../lib/storage';
 import { missionsQuery } from '../components/MissionCard';
 import { Scene } from '../components/Illustrations';
 import { SeasonCover } from '../components/MissionScene';
+import { RecapCard } from '../components/RecapCard';
 import { readLastCity, rememberCity } from '../lib/lastCity';
 import { homeHeroArt } from '../lib/heroArt';
 import { ArtImage } from '../components/ArtImage';
@@ -509,6 +510,9 @@ export function HomeScreen() {
         </div>
       </section>
 
+      {/* Итоги года (15 декабря — 15 января): пока не долистаны — сразу под уроком, потом строкой ниже */}
+      <RecapCard place="top" />
+
       {/* Учитися далі: тренування, «Польська в житті», граматика, словник; решта — у шторці */}
       <Section
         title={t('home_learn_more')}
@@ -530,6 +534,8 @@ export function HomeScreen() {
 
       {/* Сьогодні: щоденні завдання + велика нагорода */}
       <TodayTasks lessonId={next?.id} />
+
+      <RecapCard place="low" />
 
       {/* Разрешение боту писать: без него не доходят вопрос дня и напоминания */}
       <WriteAccessCard />

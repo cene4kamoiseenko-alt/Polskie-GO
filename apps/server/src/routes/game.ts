@@ -25,6 +25,7 @@ import { badgesView, setShowcase } from '../services/badges';
 import { answerMission, listMissions, missionHint, startMission } from '../services/missions';
 import { verifyChannel } from '../services/channel';
 import { passport } from '../services/passport';
+import { recap, shareRecap } from '../services/recap';
 import { SLANG, SLANG_GROUPS } from '../content/slang';
 
 export const gameRoutes = new Hono<AppEnv>();
@@ -63,6 +64,10 @@ r.get('/slang', (c) => {
 
 // ── Паспорт мандрівника ──
 r.get('/passport', async (c) => c.json(await passport(c.get('userId'))));
+
+// ── Итоги года с Бобеком (2026-12-21, services/recap.ts): только в сезон, иначе { open: false } ──
+r.get('/recap', rateLimit(30, 60_000, 'recap'), async (c) => c.json(await recap(c.get('userId'))));
+r.post('/recap/share', rateLimit(20, 60_000, 'invite'), async (c) => c.json(await shareRecap(c.get('userId'))));
 
 // ── Досягнення ──
 r.get('/achievements', async (c) => {

@@ -363,7 +363,39 @@ function tone(freqs: number[], dur = 0.12, type: OscillatorType = 'sine', gain =
   }
 }
 
+/** Рвущаяся бумага (листок календаря): короткий шум, у которого фильтр поднимается вверх. */
+function rip(dur = 0.32, gain = 0.16) {
+  if (!enabled) return;
+  try {
+    ctx ??= new AudioContext();
+    const t = ctx.currentTime;
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    // Бумага рвётся толчками: громкость шума скачет, а не держится ровно.
+    let v = 0.5;
+    for (let i = 0; i < d.length; i++) {
+      if (i % 180 === 0) v = 0.25 + Math.random() * 0.75;
+      d[i] = (Math.random() * 2 - 1) * v;
+    }
+    const src = ctx.createBufferSource();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = buf;
+    f.type = 'bandpass';
+    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(1800, t);
+    f.frequency.exponentialRampToValueAtTime(5200, t + dur);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(ctx.destination);
+    src.start(t);
+  } catch {
+    /* аудіо недоступне */
+  }
+}
+
 export const sfx = {
+  rip: () => rip(),
   correct: () => tone([660, 880], 0.12, 'triangle'),
   wrong: () => tone([220, 180], 0.16, 'square', 0.04),
   tap: () => tone([520], 0.05, 'sine', 0.03),
