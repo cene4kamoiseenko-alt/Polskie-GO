@@ -107,6 +107,16 @@ export const QUERIES = [
     FROM (SELECT u.created_at, (SELECT count(DISTINCT day) FROM daily_activity a WHERE a.user_id = u.id) AS d FROM users u) u GROUP BY 1 ORDER BY 1 DESC LIMIT 10`],
   ['Приложение: занимались по дням (21 день)', `SELECT day AS "день", count(DISTINCT user_id) AS "игроков", sum(lessons) AS "уроков"
     FROM daily_activity WHERE day >= date('now', '-21 day') GROUP BY 1 ORDER BY 1 DESC`],
+  ['Разговор в чате: новички по неделям', `SELECT ${WEEK('t')} AS "неделя", count(*) AS "выбрали уровень", sum(step >= 1) AS "начали разговор", sum(done) AS "закончили",
+      sum(done AND entered) AS "закончили и вошли в приложение", sum(blocked) AS "заблокировали"
+    FROM (SELECT min(l.started_at) AS t, max(l.step) AS step, max(l.phase = 'DONE') AS done, max(u.onboarded_at IS NOT NULL) AS entered,
+        max(c.blocked_at IS NOT NULL) AS blocked
+      FROM bot_lessons l LEFT JOIN users u ON u.telegram_id = l.telegram_id LEFT JOIN bot_contacts c ON c.telegram_id = l.telegram_id
+      WHERE u.onboarded_at IS NULL OR u.onboarded_at >= l.started_at GROUP BY l.telegram_id) GROUP BY 1 ORDER BY 1 DESC LIMIT 10`],
+  ['Разговор в чате: на чём останавливаются', `SELECT scene AS "сценка", count(*) AS "начали", sum(step = 0) AS "только вступление", sum(step BETWEEN 1 AND 4) AS "бросили на середине",
+      sum(phase = 'DONE') AS "закончили", round(avg(CASE WHEN phase = 'DONE' THEN score END), 1) AS "очков из 15" FROM bot_lessons GROUP BY 1 ORDER BY 2 DESC`],
+  ['Разговор в чате: как справляются с репликами', `SELECT json_extract(a.value, '$.q') AS "реплика", count(*) AS "ответов", round(100.0 * sum(json_extract(a.value, '$.pts') = 3) / count(*)) AS "с первого раза %", round(100.0 * sum(json_extract(a.value, '$.pts') = 0) / count(*)) AS "не вышло %"
+    FROM bot_lessons l, json_each(l.answers) a GROUP BY 1 ORDER BY 3 DESC`],
   ['Первый урок', `SELECT
       (SELECT count(DISTINCT user_id) FROM learning_sessions) AS "начинали урок",
       (SELECT count(DISTINCT user_id) FROM learning_sessions WHERE finished_at IS NOT NULL) AS "закончили хотя бы один",

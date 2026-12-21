@@ -8,6 +8,7 @@ import { SOCIAL_LINKS, type UiLang } from '@polski-go/shared';
 import { escapeHtml as h } from '../html';
 import { screenUrlWith } from '../send';
 import type { InlineKeyboard } from '../quiz/engine';
+import { LESSON_OPEN } from '../lesson/types';
 import type { EngageKind } from '../../db/schema';
 import { COPY_VARIANTS, ENGAGE_COPY, variantOf } from './copy';
 
@@ -82,7 +83,8 @@ export function cardView(d: CardData, lang: UiLang, pick = 0): { text: string; k
     return {
       text: h(copy.start(pick)),
       image: variantOf(imagesOf(d), pick),
-      keyboard: { inline_keyboard: [[{ text: copy.startBtn, web_app: { url: screenUrlWith('home', { src: 'card_start' }) } }], [cardToggle(lang, true)]] },
+      // Приложение открывать не хочется — та же польза прямо в чате (2026-12-21, docs/CHAT_LESSON_RU.md).
+      keyboard: { inline_keyboard: [[{ text: copy.startBtn, web_app: { url: screenUrlWith('home', { src: 'card_start' }) } }], [{ text: copy.lessonBtn, callback_data: LESSON_OPEN }], [cardToggle(lang, true)]] },
     };
   }
   if (d.kind === 'newcomer') {

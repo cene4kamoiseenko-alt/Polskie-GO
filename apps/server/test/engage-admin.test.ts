@@ -62,7 +62,10 @@ describe('карточки бота в админке', () => {
     const support = await makeAdmin('SUPPORT');
     const r = await support('GET', '/engage?days=90');
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body.state).toEqual({ enabled: false, channel: true });
+    expect(r.body.state).toEqual({ enabled: false, channel: true, lesson: true });
+    // Разговор в чате: путь новичков, сценки и реплики на проверку.
+    expect(r.body.chatLesson).toMatchObject({ people: { started: expect.any(Number) }, lessons: { finished: expect.any(Number) }, moves: [] });
+    expect(r.body.chatLesson.scenes).toHaveLength(9);
     expect(r.body.kinds.comeback).toMatchObject({ sent: 2, delivered: 2, opened: 1, studiedSameDay: 1, optedOut48h: 0, blocked48h: 1 });
     expect(r.body.kinds.newcomer).toMatchObject({ sent: 0 });
     expect(r.body.bridge).toMatchObject({ answered: expect.any(Number), warmupStarted: expect.any(Number), warmupFinished: expect.any(Number) });
@@ -106,7 +109,11 @@ describe('карточки бота в админке', () => {
     const boss = await makeAdmin('SUPERADMIN');
     const r = await boss('PATCH', '/engage/state', { enabled: true });
     expect(r.status).toBe(200);
-    expect(r.body.state).toEqual({ enabled: true, channel: true });
+    expect(r.body.state).toEqual({ enabled: true, channel: true, lesson: true });
+    // Разговор выключается отдельно и остальные карточки не трогает.
+    expect((await boss('PATCH', '/engage/state', { lesson: false })).body.state).toEqual({ enabled: true, channel: true, lesson: false });
+    expect((await boss('PATCH', '/engage/state', { lesson: true })).body.state.lesson).toBe(true);
+    expect((await boss('PATCH', '/engage/state', {})).status).toBe(400);
     const log = await db.select().from(adminAuditLogs).where(eq(adminAuditLogs.action, 'engage_start')).orderBy(desc(adminAuditLogs.createdAt)).limit(1);
     expect(log).toHaveLength(1);
     await boss('PATCH', '/engage/state', { enabled: false });

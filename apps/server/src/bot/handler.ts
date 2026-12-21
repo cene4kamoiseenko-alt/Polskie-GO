@@ -19,6 +19,9 @@ import { QUIZ_COPY } from './quiz/copy';
 import { handleQuizCallback, sendQuizBlocked, startQuiz, type CallbackQuery } from './quiz/engine';
 import { handleEngageCallback } from './engage/callbacks';
 import { handleNotifyCallback } from './notify';
+import { readEngageState } from './engage/state';
+import { handleLessonCallback, sendLevelCard } from './lesson/engine';
+import { LESSON_START } from './lesson/types';
 import { setQuizPush } from './daily/answer';
 import { INLINE_SOURCE, inlineEnabled, wordFromStart } from './inline';
 import { VOCAB } from '../content/vocab';
@@ -142,6 +145,10 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
         vars.word = { pl: word.pl, tr: word.tr[lang] ?? word.tr.uk, total: Math.floor(VOCAB.length / 100) * 100 };
         startapp = INLINE_SOURCE;
       }
+      // Новичок (и любой по ссылке ?start=lekcja) сразу говорит по-польски в чате: выбор уровня вместо списка возможностей (2026-12-21).
+      if (priv && !dbDown && (!user?.onboarded || arg === LESSON_START) && (await soft('chat lesson flag', async () => (await readEngageState()).lesson, false)).value) {
+        return { command, sent: await sendLevelCard({ chatId: msg.chat.id, startapp }, vars, lang, !user?.onboarded) };
+      }
       if (user?.onboarded && !dbDown) {
         vars.lesson = (await soft('next lesson', () => nextLessonOf(user!.id, lang), null)).value;
         card = copy.startBack(vars);
@@ -226,6 +233,9 @@ export async function handleBotCallback(cb: CallbackQuery, now = new Date()): Pr
   // Карточки бота (2026-11-24): «🔕 Не присылать такие сообщения» / «🔔 Присылать снова».
   const engage = await handleEngageCallback(cb, lang, now);
   if (engage) return engage;
+  // Разговор в чате (2026-12-21): уровень, звук, плитки, цифры, «Сказать», «Дальше».
+  const lesson = await handleLessonCallback(cb, failed ? null : user, lang, now);
+  if (lesson) return lesson;
   // Напоминания и рассылки (11.12): «🔕 Отключить уведомления» / «🔔 Включить уведомления».
   const notify = await handleNotifyCallback(cb, failed ? null : user, failed, lang);
   if (notify) return notify;

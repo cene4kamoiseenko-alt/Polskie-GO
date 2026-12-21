@@ -1161,6 +1161,46 @@ export const botQuizRounds = sqliteTable(
   (t) => [index('bot_quiz_rounds_tg_idx').on(t.telegramId, t.sentAt), index('bot_quiz_rounds_sent_idx').on(t.sentAt)],
 );
 
+/**
+ * Первый урок прямо в чате (2026-12-21, docs/CHAT_LESSON_RU.md): одно прохождение сценки-разговора. Ключ — Telegram ID: новичок
+ * учится до того, как у него появится аккаунт. step 0 — вступление, 1…5 — ходы; phase — ждём ответа (ASK), показан итог хода
+ * (SHOWN), конец (DONE). xp — начислено за сцену: у новичка 0, пока не войдёт в приложение (`grantLessonXp` при знакомстве).
+ */
+export const LESSON_PHASES = ['INTRO', 'ASK', 'SHOWN', 'DONE'] as const;
+/** pts: 3 — с первого раза, 2 — со второго, 0 — ответ показан. pick — выбранная реплика развилки. */
+export type ChatLessonAnswer = { q: string; pts: number; pick?: number };
+/** Набранное в текущем ходе: номера плиток или цифры; tries — сколько раз уже сказано неверно, kept — сколько плиток тогда осталось. */
+export type ChatLessonDraft = { line: number[]; tries: number; kept?: number };
+export const botLessons = sqliteTable(
+  'bot_lessons',
+  {
+    id: id(),
+    telegramId: integer('telegram_id').notNull(),
+    chatId: integer('chat_id').notNull(),
+    scene: text('scene').notNull(),
+    level: text('level').notNull(),
+    lang: text('lang').notNull(),
+    /** start | more — первая сценка или «Ещё сценка». */
+    source: text('source').notNull(),
+    step: integer('step').notNull().default(0),
+    phase: text('phase', { enum: LESSON_PHASES }).notNull().default('INTRO'),
+    /** Порядок плиток или реплик на экране. */
+    optionOrder: json<number[]>('option_order'),
+    draft: json<ChatLessonDraft>('draft'),
+    answers: json<ChatLessonAnswer[]>('answers').notNull(),
+    score: integer('score').notNull().default(0),
+    /** Чем ушёл ход: photo | voice | text — от этого зависит, подпись править или текст. */
+    media: text('media'),
+    /** Номер изменения: быстрые нажатия приходят параллельно, каждое пишет только поверх того, что прочитало. */
+    rev: integer('rev').notNull().default(0),
+    xp: integer('xp').notNull().default(0),
+    startedAt: ts('started_at').notNull(),
+    updatedAt: ts('updated_at').notNull(),
+    finishedAt: ts('finished_at'),
+  },
+  (t) => [index('bot_lessons_tg_idx').on(t.telegramId, t.startedAt), index('bot_lessons_started_idx').on(t.startedAt)],
+);
+
 // ───────────────────────── Вопрос дня (рассылка раз в день) ─────────────────────────
 
 export const DAILY_LEVELS = ['A1', 'A2', 'B1', 'B2'] as const;

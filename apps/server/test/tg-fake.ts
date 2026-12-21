@@ -10,13 +10,22 @@ export type TgCall = { method: string; params: Record<string, any> };
 export function fakeTelegram(script?: (call: TgCall, n: number) => Response | Error | undefined) {
   const calls: TgCall[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    const call = { method: String(url).split('/').pop()!, params: JSON.parse(String(init.body)) };
+    const call = { method: String(url).split('/').pop()!, params: init.body instanceof FormData ? formParams(init.body) : JSON.parse(String(init.body)) };
     calls.push(call);
     const scripted = script?.(call, calls.length - 1);
     if (scripted instanceof Error) throw scripted;
     return scripted ?? new Response(JSON.stringify({ ok: true, result: { message_id: 1000 + calls.length } }), { headers: { 'content-type': 'application/json' } });
   });
   return calls;
+}
+
+/** Поля multipart: клавіатура — об'єктом, файл — ім'ям, типом і розміром. */
+function formParams(form: FormData): Record<string, any> {
+  const out: Record<string, any> = {};
+  form.forEach((v, k) => {
+    out[k] = typeof v === 'string' ? (v.startsWith('{') ? JSON.parse(v) : v) : { file: (v as File).name, type: (v as File).type, size: (v as File).size };
+  });
+  return out;
 }
 
 /** Відмова Bot API з кодом (400 / 403 / 429 / 502). */

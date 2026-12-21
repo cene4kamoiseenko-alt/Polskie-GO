@@ -14,11 +14,17 @@ type Lang = 'ru' | 'uk' | 'en';
 type KindStats = { sent: number; delivered: number; opened: number; studiedSameDay: number; optedOut48h: number; blocked48h: number };
 type Preview = { text: string; buttons: string[]; imageUrl: string; variants: { text: string; imageUrl: string }[] };
 type Overview = {
-  state: { enabled: boolean; channel: boolean };
+  state: { enabled: boolean; channel: boolean; lesson: boolean };
   days: number;
   kinds: Record<Kind, KindStats>;
   bridge: { answered: number; warmupStarted: number; warmupFinished: number };
   firstLesson: { opened: number; answered1: number; reached4: number; finished: number; dropAt: { index: number; type: string; n: number }[] };
+  chatLesson: {
+    people: { started: number; asked: number; finished: number; entered: number; finishedEntered: number };
+    lessons: { started: number; finished: number; avgScore: number | null; perfect: number; max: number };
+    scenes: { id: string; title: string; level: string; started: number; finished: number }[];
+    moves: { id: string; task: string; n: number; first: number; failed: number; verdict: 'easy' | 'hard' }[];
+  };
   previews: Record<Lang, Record<Kind, Preview>>;
 };
 
@@ -81,6 +87,14 @@ export function EngageCards({ superadmin }: { superadmin: boolean }) {
         : { title: 'Выключить приглашение в канал?', body: 'Кому приглашение ещё не ушло — не получат его, пока не включите снова.', confirm: 'Выключить', danger: true },
     );
     if (ok && (await run(() => api('/engage/state', { method: 'PATCH', body: { channel } }), channel ? 'Приглашение в канал включено' : 'Приглашение в канал выключено'))) reload();
+  };
+  const setLesson = async (lesson: boolean) => {
+    const ok = await confirm(
+      lesson
+        ? { title: 'Включить разговор в чате?', body: 'Новичок после /start сразу выберет уровень и сыграет сценку: собеседник говорит голосом, ответ собирают из слов.', confirm: 'Включить' }
+        : { title: 'Выключить разговор в чате?', body: 'Новички снова увидят обычное приветствие со списком возможностей. Начатые разговоры можно закончить.', confirm: 'Выключить', danger: true },
+    );
+    if (ok && (await run(() => api('/engage/state', { method: 'PATCH', body: { lesson } }), lesson ? 'Разговор в чате включён' : 'Разговор в чате выключен'))) reload();
   };
   const sendMe = async (kind: Kind, variant: number) => {
     let who = readTest();
@@ -151,6 +165,57 @@ export function EngageCards({ superadmin }: { superadmin: boolean }) {
               </button>
             ) : (
               <span className="text-sm text-slate-400">Включает главный администратор</span>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Card title={o ? `Разговор в чате: ${o.state.lesson ? 'включён' : 'выключен'}` : 'Разговор в чате'} subtitle="Новичок после /start сразу говорит по-польски: уровень, шпаргалка со звуком, сценка из пяти реплик. Тесты и правила остаются в канале. Посмотреть самому: ссылка t.me/<бот>?start=lekcja" data-chat-lesson>
+        {!o ? (
+          <Skeleton className="h-40" />
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone={o.state.lesson ? 'green' : 'gray'} data-chat-lesson-state={o.state.lesson ? 'on' : 'off'}>
+                {o.state.lesson ? 'Включён' : 'Выключен'}
+              </Badge>
+              {superadmin ? (
+                <button className={o.state.lesson ? 'btn-d' : 'btn-p'} data-chat-lesson-toggle onClick={() => void setLesson(!o.state.lesson)}>
+                  {o.state.lesson ? 'Выключить' : 'Включить'}
+                </button>
+              ) : (
+                <span className="text-sm text-slate-400">Включает главный администратор</span>
+              )}
+            </div>
+            {o.chatLesson.lessons.started === 0 ? (
+              <Empty>За период никто не начинал.</Empty>
+            ) : (
+              <>
+                <Funnel
+                  steps={[
+                    { label: 'Новичок выбрал уровень', value: o.chatLesson.people.started },
+                    { label: 'Начал разговор', value: o.chatLesson.people.asked, base: o.chatLesson.people.started },
+                    { label: 'Договорил до конца', value: o.chatLesson.people.finished, base: o.chatLesson.people.started },
+                    { label: 'Договорил и вошёл в приложение', value: o.chatLesson.people.finishedEntered, base: o.chatLesson.people.started },
+                  ]}
+                />
+                <p className="text-sm text-slate-400">
+                  Всего разговоров: {fmt(o.chatLesson.lessons.started)}, закончено {fmt(o.chatLesson.lessons.finished)}
+                  {o.chatLesson.lessons.avgScore !== null && ` · в среднем ${o.chatLesson.lessons.avgScore.toFixed(1).replace('.', ',')} из ${o.chatLesson.lessons.max} очков, без ошибок — ${fmt(o.chatLesson.lessons.perfect)}`}
+                </p>
+                <p className="text-sm text-slate-400">
+                  {o.chatLesson.scenes.filter((s) => s.started).map((s) => `${s.title} (${s.level}): ${fmt(s.finished)} из ${fmt(s.started)}`).join(' · ')}
+                </p>
+                {o.chatLesson.moves.length > 0 && (
+                  <ul className="space-y-1 text-sm" data-chat-lesson-moves>
+                    {o.chatLesson.moves.map((q) => (
+                      <li key={q.id}>
+                        <Badge tone="red">{q.verdict === 'easy' ? 'слишком лёгкий' : 'слишком трудный'}</Badge> {q.task} — с первого раза {Math.round(q.first * 100)} %, не вышло у {Math.round(q.failed * 100)} % из {fmt(q.n)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         )}

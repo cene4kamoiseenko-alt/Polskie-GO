@@ -1,0 +1,167 @@
+/** Сцены «кое-что понимаю»: вокзал, врач, гостиница. Реплики длиннее, числа — время, цена и номер комнаты. */
+import { build, dial, fork, l3, p, way, who, type LessonScene } from '../types';
+
+export const SCENES_A2: LessonScene[] = [
+  {
+    id: 'dworzec', level: 'A2', emoji: '🚆', image: 'quiz/pkp.jpg',
+    title: l3(['На вокзале', 'На вокзалі', 'At the station']),
+    partner: who('🧑‍💼', 'Кассир', 'Касир', 'Ticket clerk'),
+    intro: l3(['Бобек едет к морю. Узнай время, купи билет и предупреди друга.', 'Бобек їде до моря. Дізнайся час, купи квиток і попередь друга.', 'Bobek is off to the seaside. Find out the time, buy a ticket and warn a friend.']),
+    facts: l3(['в Гданьск · сегодня, только туда · обычный билет · место у окна', 'до Гданська · сьогодні, лише туди · звичайний квиток · місце біля вікна', 'to Gdańsk · today, one way · full-price ticket · window seat']),
+    phrases: [
+      p('Przepraszam, z którego peronu odjeżdża pociąg do Gdańska?', 'Извините, с какой платформы отходит поезд в Гданьск?', 'Перепрошую, з якої платформи відходить потяг до Гданська?', 'Excuse me, which platform does the train to Gdańsk leave from?'),
+      p('Pociąg odjeżdża o piętnastej.', 'Поезд отходит в пятнадцать часов.', 'Потяг відходить о п’ятнадцятій.', 'The train leaves at 3 p.m.'),
+      p('Normalny czy ulgowy?', 'Обычный или льготный?', 'Звичайний чи пільговий?', 'Full price or reduced?'),
+      p('Gdzie mogę kupić bilet?', 'Где можно купить билет?', 'Де можна купити квиток?', 'Where can I buy a ticket?'),
+    ],
+    moves: [
+      build('dworzec-1', p('Informacja, w czym mogę pomóc?', 'Справочная, чем могу помочь?', 'Довідкова, чим можу допомогти?', 'Information desk, how can I help?'),
+        p('Dzień dobry. O której odjedzie pociąg do Gdańska?', 'Здравствуйте. Во сколько отправится поезд в Гданьск?', 'Добрий день. О котрій вирушить потяг до Гданська?', 'Hello. What time does the train to Gdańsk leave?'), {
+          image: 'channel/posts/biletomat.jpg',
+          task: ['Поздоровайся и узнай, во сколько отправится поезд в Гданьск.', 'Привітайся й дізнайся, о котрій вирушить потяг до Гданська.', 'Say hello and ask what time the train to Gdańsk leaves.'],
+          tiles: ['dzień dobry', 'o której', 'odjedzie', 'pociąg', 'do Gdańska'], extra: ['przyjedzie', 'z Gdańska', 'która'],
+          also: ['dzień dobry o której pociąg do Gdańska odjedzie', 'o której odjedzie pociąg do Gdańska', 'dzień dobry pociąg do Gdańska o której odjedzie'],
+          explain: ['Приставка решает всё: odjedzie — уедет, przyjedzie — приедет. «Во сколько» — o której, а która — «который».', 'Префікс вирішує все: odjedzie — поїде, przyjedzie — приїде. «О котрій» — o której, а która — «котра».', 'The prefix decides: odjedzie is “will leave”, przyjedzie is “will arrive”. “At what time” is o której, not która.'],
+        }),
+      dial('dworzec-2', p('Jest pociąg o czternastej dziesięć.', 'Есть поезд в четырнадцать десять.', 'Є потяг о чотирнадцятій десять.', 'There’s a train at 14:10.'), '1410', '__:__', {
+        task: ['Во сколько поезд? Набери время.', 'О котрій потяг? Набери час.', 'What time is the train? Dial it in.'],
+        explain: ['Час — порядковое число: czternasta, o czternastej. Минуты — обычное: dziesięć. А dwanaście было бы 12.', 'Година — порядкове число: czternasta, o czternastej. Хвилини — звичайне: dziesięć. А dwanaście було б 12.', 'Hours are ordinal: czternasta, o czternastej. Minutes are plain numbers: dziesięć. Dwanaście would be 12.'],
+      }),
+      fork('dworzec-3', p('W jedną stronę czy tam i z powrotem?', 'В одну сторону или туда и обратно?', 'В один бік чи туди й назад?', 'One way or return?'), [
+        way('W jedną stronę.', ['В одну сторону.', 'В один бік.', 'One way.'], ['Кассир печатает один билет.', 'Касир друкує один квиток.', 'The clerk prints one ticket.']),
+        way('Tam i z powrotem.', ['Туда и обратно.', 'Туди й назад.', 'Return, please.'], ['Билет вышел вдвое дороже, а обратно ты не собираешься.', 'Квиток вийшов удвічі дорожчий, а назад ти не збираєшся.', 'The ticket costs twice as much, and you are not coming back.']),
+        way('Normalny, poproszę.', ['Обычный, пожалуйста.', 'Звичайний, будь ласка.', 'Full price, please.'], ['Кассир ждёт: до скидок ещё дойдём. А обратный билет нужен?', 'Касир чекає: до знижок ще дійдемо. А зворотний квиток потрібен?', 'The clerk waits: discounts come later. Do you need a return?']),
+        way('Na dzisiaj, poproszę.', ['На сегодня, пожалуйста.', 'На сьогодні, будь ласка.', 'For today, please.'], ['Кассир кивает: про день он уже понял. Вопрос был о другом.', 'Касир киває: про день він уже зрозумів. Питання було про інше.', 'The clerk nods: the day is clear. The question was something else.']),
+      ], {
+        say: 'W jedną stronę.',
+        task: ['Кассир уточняет. Послушай и ответь.', 'Касир уточнює. Послухай і дай відповідь.', 'The clerk needs a detail. Listen and reply.'],
+        explain: ['W jedną stronę — «в одну сторону», tam i z powrotem — «туда и обратно». Normalny — это про цену без скидки.', 'W jedną stronę — «в один бік», tam i z powrotem — «туди й назад». Normalny — це про ціну без знижки.', 'W jedną stronę is one way, tam i z powrotem is there and back. Normalny is about paying the full price.'],
+      }),
+      build('dworzec-4', p('Miejsce przy oknie czy przy przejściu?', 'Место у окна или у прохода?', 'Місце біля вікна чи біля проходу?', 'A window or an aisle seat?'),
+        p('Poproszę miejsce przy oknie.', 'Место у окна, пожалуйста.', 'Місце біля вікна, будь ласка.', 'A window seat, please.'), {
+          image: 'channel/posts/autobus.jpg',
+          task: ['Попроси место у окна.', 'Попроси місце біля вікна.', 'Ask for a window seat.'],
+          tiles: ['poproszę', 'miejsce', 'przy', 'oknie'], extra: ['okno', 'przejściu', 'miejsca', 'na'],
+          also: ['miejsce przy oknie poproszę', 'poproszę przy oknie', 'przy oknie poproszę', 'poproszę przy oknie miejsce', 'przy oknie', 'miejsce przy oknie'],
+          explain: ['Przy — «у, возле», и слово после него меняется: okno → przy oknie, przejście → przy przejściu.', 'Przy — «біля», і слово після нього змінюється: okno → przy oknie, przejście → przy przejściu.', 'Przy means “by, next to” and changes the noun: okno → przy oknie, przejście → przy przejściu.'],
+        }),
+      build('dworzec-5', p('Halo? Gdzie jesteś? Czekam przy pomniku.', 'Алло? Ты где? Я жду у памятника.', 'Алло? Ти де? Я чекаю біля пам’ятника.', 'Hello? Where are you? I’m waiting by the monument.'),
+        p('Pociąg jest opóźniony o dziesięć minut.', 'Поезд опаздывает на десять минут.', 'Потяг запізнюється на десять хвилин.', 'The train is ten minutes late.'), {
+          who: who('📱', 'Куба, друг из Гданьска', 'Куба, друг із Гданська', 'Kuba, a friend in Gdańsk'),
+          image: 'quiz/tramwaj.jpg',
+          task: ['Звонит Куба. Объясни: поезд опаздывает на десять минут.', 'Дзвонить Куба. Поясни: потяг запізнюється на десять хвилин.', 'Kuba is calling. Explain that the train is ten minutes late.'],
+          tiles: ['pociąg', 'jest', 'opóźniony', 'o', 'dziesięć', 'minut'], extra: ['za', 'opóźnienie', 'minuty'],
+          also: ['jest opóźniony o dziesięć minut', 'pociąg opóźniony o dziesięć minut'],
+          explain: ['Опаздывает «на» сколько — opóźniony o: o dziesięć minut. А za dziesięć minut — «через десять минут».', 'Запізнюється «на» скільки — opóźniony o: o dziesięć minut. А za dziesięć minut — «за десять хвилин».', 'Late “by” an amount is opóźniony o: o dziesięć minut. Za dziesięć minut means “in ten minutes”.'],
+        }),
+    ],
+    posts: ['ch-p-niche-pociag', 'ch-p-rule-ktora-godzina'],
+  },
+  {
+    id: 'lekarz', level: 'A2', emoji: '🩺', image: 'quiz/przychodnia.jpg',
+    title: l3(['У врача', 'У лікаря', 'At the doctor’s']),
+    partner: who('🧑‍⚕️', 'Врач', 'Лікар', 'Doctor'),
+    intro: l3(['Бобек осип и пошёл в поликлинику. Объясни врачу, что случилось.', 'Бобек охрип і пішов до поліклініки. Поясни лікареві, що сталося.', 'Bobek has lost his voice and is at the clinic. Explain what is wrong.']),
+    facts: l3(['горло болит три дня · насморк, температуры нет · аллергия на орехи', 'горло болить три дні · нежить, температури немає · алергія на горіхи', 'sore throat for three days · runny nose, no fever · allergic to nuts']),
+    phrases: [
+      p('Mam katar i boli mnie gardło.', 'У меня насморк и болит горло.', 'У мене нежить і болить горло.', 'I have a runny nose and a sore throat.'),
+      p('Od kiedy ma pan gorączkę?', 'С какого дня у вас температура?', 'Відколи у вас температура?', 'How long have you had a fever?'),
+      p('Proszę brać dwa razy dziennie po jednej tabletce po jedzeniu', 'Принимайте два раза в день по одной таблетке после еды', 'Приймайте двічі на день по одній таблетці після їжі', 'Take one tablet twice a day after meals'),
+      p('Ten lek jest bez recepty.', 'Это лекарство без рецепта.', 'Ці ліки без рецепта.', 'This medicine is available without a prescription.'),
+    ],
+    moves: [
+      build('lekarz-1', p('Co panu dolega?', 'На что жалуетесь?', 'На що скаржитеся?', 'What seems to be the trouble?'),
+        p('Boli mnie gardło od trzech dni', 'У меня три дня болит горло', 'У мене три дні болить горло', 'My throat has been sore for three days'), {
+          image: 'channel/posts/dentysta-2.jpg',
+          task: ['Скажи, что горло болит уже три дня.', 'Скажи, що горло болить уже три дні.', 'Say that your throat has been sore for three days.'],
+          tiles: ['boli', 'mnie', 'gardło', 'od', 'trzech', 'dni'], extra: ['bolą', 'trzy', 'mam'],
+          also: ['od trzech dni boli mnie gardło', 'gardło boli mnie od trzech dni', 'gardło mnie boli od trzech dni', 'od trzech dni mnie boli gardło', 'boli mnie od trzech dni gardło', 'mnie boli gardło od trzech dni', 'od trzech dni gardło mnie boli', 'od trzech dni gardło boli mnie'],
+          explain: ['Boli mnie — «болит у меня». Одно болит — boli, несколько — bolą (bolą mnie oczy). Od + trzech: trzy меняется.', 'Boli mnie — «болить мені». Одне болить — boli, кілька — bolą (bolą mnie oczy). Od + trzech: trzy змінюється.', 'Boli mnie is “it hurts me”. One thing: boli. Several: bolą (bolą mnie oczy). After od, trzy becomes trzech.'],
+        }),
+      fork('lekarz-2', p('Ma pan gorączkę?', 'У вас есть температура?', 'У вас є температура?', 'Do you have a fever?'), [
+        way('Nie, ale mam katar.', ['Нет, но есть насморк.', 'Ні, але є нежить.', 'No, but I have a runny nose.'], ['Врач записывает: насморк, без температуры.', 'Лікар записує: нежить, без температури.', 'The doctor notes it down: runny nose, no fever.']),
+        way('Nie, na nic nie choruję.', ['Нет, я ничем не болею.', 'Ні, я ні на що не хворію.', 'No, I’m not ill at all.'], ['Врач поднимает брови: а зачем тогда пришёл Бобек?', 'Лікар здіймає брови: а навіщо тоді прийшов Бобек?', 'The doctor raises an eyebrow: then why is Bobek here?']),
+        way('Tak, od trzech dni.', ['Да, уже три дня.', 'Так, уже три дні.', 'Yes, for three days now.'], ['Врач достаёт градусник и готовит лекарство от жара, которого нет.', 'Лікар дістає градусник і готує ліки від жару, якого немає.', 'The doctor reaches for a thermometer and a cure for a fever you do not have.']),
+        way('Tak, na orzechy.', ['Да, на орехи.', 'Так, на горіхи.', 'Yes, to nuts.'], ['Врач удивлён: температура — на орехи? До аллергии ещё дойдём.', 'Лікар здивований: температура — на горіхи? До алергії ще дійдемо.', 'The doctor is puzzled: a fever to nuts? Allergies come later.']),
+      ], {
+        task: ['Врач задаёт вопрос. Послушай и ответь.', 'Лікар ставить запитання. Послухай і дай відповідь.', 'The doctor asks a question. Listen and reply.'],
+        explain: ['Gorączka — высокая температура, а не «горячка» в споре. Katar — насморк, kaszel — кашель.', 'Gorączka — висока температура. Katar — нежить, kaszel — кашель.', 'Gorączka is a fever, katar is a runny nose, kaszel is a cough.'],
+      }),
+      build('lekarz-3', p('Proszę otworzyć usta i powiedzieć „a”. Gardło jest bardzo czerwone. Czy ma pan na coś alergię?', 'Откройте рот и скажите «а». Горло очень красное. У вас есть на что-нибудь аллергия?', 'Відкрийте рот і скажіть «а». Горло дуже червоне. У вас є на щось алергія?', 'Open your mouth and say “a”. Your throat is very red. Are you allergic to anything?'),
+        p('Jestem uczulony na orzechy.', 'У меня аллергия на орехи.', 'У мене алергія на горіхи.', 'I’m allergic to nuts.'), {
+          image: 'channel/posts/dentysta.jpg',
+          task: ['Предупреди про аллергию на орехи.', 'Попередь про алергію на горіхи.', 'Warn the doctor about your nut allergy.'],
+          tiles: ['jestem', 'uczulony', 'na', 'orzechy'], extra: ['uczony', 'orzechów', 'od', 'mam'],
+          also: ['na orzechy jestem uczulony', 'uczulony jestem na orzechy', 'jestem na orzechy uczulony', 'na orzechy'],
+          explain: ['Uczulony na — «с аллергией на». Uczony — это «учёный»: одна буква, а врач удивится. Женщина скажет uczulona.', 'Uczulony na — «з алергією на». Uczony — це «вчений»: одна літера, а лікар здивується. Жінка скаже uczulona.', 'Uczulony na means “allergic to”. Uczony is a scholar: one letter and the doctor is confused. A woman says uczulona.'],
+        }),
+      build('lekarz-4', p('Dawkowanie: dwa razy dziennie po jednej tabletce, po jedzeniu. Czy wszystko jasne?', 'Приём: два раза в день по одной таблетке, после еды. Всё понятно?', 'Прийом: двічі на день по одній таблетці, після їжі. Усе зрозуміло?', 'Dosage: one tablet twice a day, after meals. Is that clear?'),
+        p('Czy mogę dostać zwolnienie lekarskie?', 'Можно мне больничный?', 'Можна мені лікарняний?', 'Can I get a sick note?'), {
+          image: 'channel/posts/optyk.jpg',
+          task: ['Всё ясно. Теперь попроси больничный для работы.', 'Усе ясно. Тепер попроси лікарняний для роботи.', 'All clear. Now ask for a sick note for work.'],
+          tiles: ['czy', 'mogę', 'dostać', 'zwolnienie', 'lekarskie'], extra: ['lekarz', 'może', 'dostaję'],
+          also: ['czy mogę zwolnienie lekarskie dostać', 'czy zwolnienie lekarskie mogę dostać', 'czy mogę dostać zwolnienie'],
+          explain: ['Больничный — zwolnienie lekarskie, дословно «врачебное освобождение». Врач отправляет его работодателю сам, электронно.', 'Лікарняний — zwolnienie lekarskie, дослівно «лікарське звільнення». Лікар надсилає його роботодавцю сам, електронно.', 'A sick note is zwolnienie lekarskie, literally “a doctor’s release”. The doctor sends it to your employer online.'],
+        }),
+      dial('lekarz-5', p('Antybiotyk jest refundowany. Płaci pan dwadzieścia trzy złote czterdzieści groszy.', 'На антибиотик есть скидка. Вы платите двадцать три злотых сорок грошей.', 'На антибіотик є знижка. Ви платите двадцять три злоті сорок грошів.', 'The antibiotic is subsidised. You pay twenty-three zlotys forty.'), '2340', '__,__ zł', {
+        who: who('💊', 'Аптекарь', 'Аптекар', 'Pharmacist'),
+        task: ['Ты уже в аптеке. Послушай, сколько платить, и набери сумму.', 'Ти вже в аптеці. Послухай, скільки платити, і набери суму.', 'You are at the pharmacy now. Listen to the price and dial it in.'],
+        explain: ['Dwadzieścia trzy — 23, czterdzieści — 40. Refundowany — часть цены платит государство, если лекарство по рецепту.', 'Dwadzieścia trzy — 23, czterdzieści — 40. Refundowany — частину ціни платить держава, якщо ліки за рецептом.', 'Dwadzieścia trzy is 23, czterdzieści is 40. Refundowany means the state pays part of the price of a prescription.'],
+      }),
+    ],
+    posts: ['ch-p-niche-przychodnia', 'ch-p-niche-apteka', 'ch-p-rule-mi-mnie'],
+  },
+  {
+    id: 'hotel', level: 'A2', emoji: '🏨', image: 'channel/posts/hotel.jpg',
+    title: l3(['В гостинице', 'У готелі', 'At the hotel']),
+    partner: who('🛎️', 'Администратор', 'Адміністратор', 'Receptionist'),
+    intro: l3(['Бобек приехал в Краков. Заселись и узнай всё, что нужно до завтра.', 'Бобек приїхав до Кракова. Заселися й дізнайся все, що треба до завтра.', 'Bobek has arrived in Kraków. Check in and find out what you need for tomorrow.']),
+    facts: l3(['бронь на фамилию Бобек, три ночи · завтра автобус в шесть утра', 'бронь на прізвище Бобек, три ночі · завтра автобус о шостій ранку', 'booked under the name Bobek, three nights · a bus at six tomorrow morning']),
+    phrases: [
+      p('Chciałbym zarezerwować pokój jednoosobowy na dwie noce.', 'Я хотел бы забронировать одноместный номер на две ночи.', 'Я хотів би забронювати одномісний номер на дві ночі.', 'I’d like to book a single room for two nights.'),
+      p('Mam rezerwację na nazwisko Kowalczuk.', 'У меня бронь на фамилию Ковальчук.', 'У мене бронь на прізвище Ковальчук.', 'I have a booking under the name Kowalczuk.'),
+      p('Ile kosztuje pokój za dobę', 'Сколько стоит номер за сутки', 'Скільки коштує номер за добу', 'How much is the room per night'),
+      p('O której jest śniadanie?', 'Во сколько завтрак?', 'О котрій сніданок?', 'What time is breakfast?'),
+    ],
+    moves: [
+      build('hotel-1', p('Dzień dobry! Ma pan rezerwację?', 'Здравствуйте! У вас есть бронь?', 'Добрий день! У вас є бронь?', 'Hello! Do you have a booking?'),
+        p('Tak, na trzy noce, na nazwisko Bobek.', 'Да, на три ночи, на фамилию Бобек.', 'Так, на три ночі, на прізвище Бобек.', 'Yes, for three nights, under the name Bobek.'), {
+          image: 'quiz/recepcja-narty.jpg',
+          task: ['Да, есть: на три ночи, на фамилию Бобек.', 'Так, є: на три ночі, на прізвище Бобек.', 'Yes, you do: three nights, under the name Bobek.'],
+          tiles: ['tak', 'na trzy', 'noce', 'na nazwisko', 'Bobek'], extra: ['na trzech', 'nocy', 'na imię'],
+          also: ['tak na nazwisko Bobek na trzy noce', 'na trzy noce na nazwisko Bobek', 'na nazwisko Bobek na trzy noce'],
+          explain: ['Ложные друзья: nazwisko — это фамилия, а имя — imię. Две, три, четыре ночи — noce, пять и больше — nocy.', 'Хибні друзі: nazwisko — це прізвище, а ім’я — imię. Дві, три, чотири ночі — noce, п’ять і більше — nocy.', 'Nazwisko is a surname and imię is a first name. Two, three, four nights are noce; five or more are nocy.'],
+        }),
+      dial('hotel-2', p('Proszę, to karta do pokoju. Pokój numer dwieście pięć, na drugim piętrze.', 'Пожалуйста, вот карта от номера. Комната двести пять, на втором этаже.', 'Прошу, ось картка від номера. Кімната двісті п’ять, на другому поверсі.', 'Here is your key card. Room two hundred and five, on the second floor.'), '205', '___', {
+        task: ['Какая у тебя комната? Набери номер.', 'Яка в тебе кімната? Набери номер.', 'Which room is yours? Dial the number.'],
+        explain: ['Dwieście — 200, pięć — 5. Dwieście pięćdziesiąt было бы 250. А drugie piętro — это наш третий этаж.', 'Dwieście — 200, pięć — 5. Dwieście pięćdziesiąt було б 250. А drugie piętro — це наш третій поверх.', 'Dwieście is 200, pięć is 5. Dwieście pięćdziesiąt would be 250. Floors are counted from the one above parter.'],
+      }),
+      build('hotel-3', p('Czy coś jeszcze?', 'Что-нибудь ещё?', 'Щось іще?', 'Anything else?'),
+        p('Czy śniadanie jest w cenie pokoju', 'Завтрак входит в цену номера', 'Чи входить сніданок у ціну номера', 'Is breakfast included in the room price'), {
+          image: 'channel/posts/obiad.jpg',
+          task: ['Узнай, входит ли завтрак в цену номера.', 'Дізнайся, чи входить сніданок у ціну номера.', 'Find out if breakfast is included in the room price.'],
+          tiles: ['czy', 'śniadanie', 'jest', 'w', 'cenie', 'pokoju'], extra: ['cena', 'pokój', 'za', 'śniadania'],
+          also: ['czy w cenie pokoju jest śniadanie', 'czy śniadanie jest w cenie', 'czy w cenie jest śniadanie'],
+          explain: ['W cenie — «входит в цену»: cena → w cenie. Cena чего? — pokoju, а не pokój.', 'W cenie — «входить у ціну»: cena → w cenie. Cena чого? — pokoju, а не pokój.', 'W cenie means “included”: cena → w cenie. The price of what? Pokoju, not pokój.'],
+        }),
+      fork('hotel-4', p('Śniadanie jest od siódmej do dziesiątej.', 'Завтрак с семи до десяти.', 'Сніданок із сьомої до десятої.', 'Breakfast is from seven to ten.'), [
+        way('Szkoda, o szóstej już mnie nie będzie.', ['Жаль, в шесть меня уже не будет.', 'Шкода, о шостій мене вже не буде.', 'Pity, I’ll be gone by six.'], ['Администратор обещает собрать завтрак с собой.', 'Адміністратор обіцяє зібрати сніданок із собою.', 'The receptionist promises to pack your breakfast to go.']),
+        way('Szkoda, wstaję dopiero o jedenastej.', ['Жаль, я встаю только в одиннадцать.', 'Шкода, я встаю лише об одинадцятій.', 'Pity, I don’t get up until eleven.'], ['Администратор предлагает поздний завтрак. А твой автобус — на рассвете!', 'Адміністратор пропонує пізній сніданок. А твій автобус — на світанку!', 'The receptionist offers a late breakfast. But your bus leaves at dawn!']),
+        way('Świetnie, to zejdę o szóstej.', ['Отлично, тогда спущусь в шесть.', 'Чудово, тоді спущуся о шостій.', 'Great, I’ll come down at six then.'], ['В шесть двери ресторана закрыты: завтрак позже.', 'О шостій двері ресторану зачинені: сніданок пізніше.', 'At six the restaurant is closed: breakfast starts later.']),
+        way('Świetnie, to zejdę o ósmej.', ['Отлично, тогда спущусь в восемь.', 'Чудово, тоді спущуся о восьмій.', 'Great, I’ll come down at eight then.'], ['В восемь тебя ждёт омлет, а автобус ушёл два часа назад.', 'О восьмій на тебе чекає омлет, а автобус поїхав дві години тому.', 'At eight an omelette is waiting, but your bus left two hours ago.']),
+      ], {
+        task: ['Администратор отвечает про завтрак. Послушай, вспомни про автобус и скажи, как поступишь.', 'Адміністратор відповідає про сніданок. Послухай, згадай про автобус і скажи, як вчиниш.', 'The receptionist answers about breakfast. Listen, think of your bus and say what you will do.'],
+        explain: ['Od siódmej do dziesiątej — с 7 до 10. Szósta — 6, siódma — 7, ósma — 8: на слух их легко спутать.', 'Od siódmej do dziesiątej — із 7 до 10. Szósta — 6, siódma — 7, ósma — 8: на слух їх легко сплутати.', 'Od siódmej do dziesiątej is from 7 to 10. Szósta is 6, siódma 7, ósma 8, and they are easy to mix up.'],
+      }),
+      build('hotel-5', p('W czym mogę pomóc?', 'Чем могу помочь?', 'Чим можу допомогти?', 'How can I help?'),
+        p('Jakie jest hasło do Wi-Fi?', 'Какой пароль от вайфая?', 'Який пароль від вайфаю?', 'What’s the Wi-Fi password?'), {
+          image: 'channel/posts/praca-zdalna.jpg',
+          task: ['Ты звонишь на ресепшен из номера. Спроси пароль от Wi-Fi.', 'Ти дзвониш на рецепцію з номера. Спитай пароль від Wi-Fi.', 'You call the front desk from your room. Ask for the Wi-Fi password.'],
+          tiles: ['jakie', 'jest', 'hasło', 'do', 'Wi-Fi'], extra: ['jaki', 'od', 'hasła'],
+          also: ['jakie hasło jest do Wi-Fi', 'jakie jest do Wi-Fi hasło', 'jakie hasło do Wi-Fi'],
+          explain: ['Hasło — средний род, поэтому jakie, а не jaki. Пароль «от» чего-то по-польски — do: hasło do Wi-Fi, klucz do pokoju.', 'Hasło — середній рід, тому jakie, а не jaki. Пароль «від» чогось польською — do: hasło do Wi-Fi, klucz do pokoju.', 'Hasło is neuter, so jakie, not jaki. A password “for” something takes do: hasło do Wi-Fi, klucz do pokoju.'],
+        }),
+    ],
+    posts: ['ch-p-niche-hotel'],
+  },
+];

@@ -313,7 +313,7 @@ export async function sendWithPhoto(
 }
 
 /** Заменить вопрос итогом в том же сообщении; если сообщение уже не изменить — прислать итог отдельно. */
-export async function showResult(round: Round, view: { text: string; keyboard: InlineKeyboard }) {
+export async function showResult(round: Pick<Round, 'chatId' | 'messageId' | 'hasPhoto'>, view: { text: string; keyboard: InlineKeyboard }) {
   if (round.messageId) {
     try {
       await botApi(round.hasPhoto ? 'editMessageCaption' : 'editMessageText', {

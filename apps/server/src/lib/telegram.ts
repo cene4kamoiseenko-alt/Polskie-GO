@@ -82,6 +82,18 @@ function scrub(text: string): string {
 
 /** Виклик Telegram Bot API. Помилки — TelegramError (підклас Error, повідомлення як раніше). */
 export async function botApi<T = unknown>(method: string, params: Record<string, unknown>, timeoutMs = 10_000): Promise<T> {
+  return callBot<T>(method, { headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) }, timeoutMs);
+}
+
+/** Той самий виклик із файлом (multipart/form-data): голосове з бібліотеки звуку — за адресою Telegram бере лише OGG, а MP3 приймає файлом. */
+export async function botUpload<T = unknown>(method: string, params: Record<string, unknown>, file: { field: string; name: string; type: string; bytes: ArrayBuffer }, timeoutMs = 15_000): Promise<T> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) form.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  form.set(file.field, new Blob([file.bytes], { type: file.type }), file.name);
+  return callBot<T>(method, { body: form }, timeoutMs);
+}
+
+async function callBot<T>(method: string, init: { headers?: Record<string, string>; body: string | FormData }, timeoutMs: number): Promise<T> {
   if (!config.botToken) {
     throw new Error(config.botBlockedInStaging ? 'TELEGRAM_BOT_TOKEN is ignored in staging: STAGING_BOT_ID does not match the token (docs/STAGING.md)' : 'TELEGRAM_BOT_TOKEN is not configured');
   }
@@ -89,8 +101,7 @@ export async function botApi<T = unknown>(method: string, params: Record<string,
   try {
     res = await fetch(`https://api.telegram.org/bot${config.botToken}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(params),
+      ...init,
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {

@@ -12,6 +12,7 @@ import { setEnv } from '../src/env';
 import { COMMANDS, COMMAND_LANDING, commandImage, startBackImage } from '../src/bot/catalog';
 import { COPY } from '../src/bot/copy';
 import { getJourney } from '../src/services/journey';
+import { writeEngageState } from '../src/bot/engage/state';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
 import { versioned } from './bot-images';
@@ -24,6 +25,9 @@ beforeAll(async () => {
   env.WEB_APP_URL = BASE;
   env.TELEGRAM_BOT_USERNAME = 'Polski_Go_Bot';
   env.TELEGRAM_APP_SHORT_NAME = 'app';
+  // Здесь — обычное приветствие /start: в группе, при сбое базы и с выключенным мини-уроком. Сам урок (включён по умолчанию,
+  // docs/CHAT_LESSON_RU.md), в том числе язык, метки и реферальные ссылки, — в chat-lesson.test.ts.
+  await writeEngageState({ lesson: false });
 });
 afterAll(disposeEnv);
 afterEach(() => vi.unstubAllGlobals());

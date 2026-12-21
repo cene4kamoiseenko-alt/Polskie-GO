@@ -13,6 +13,7 @@ import { badRequest } from '../lib/errors';
 import { DAILY_COPY } from '../bot/daily/copy';
 import { warsawDay } from '../bot/daily/state';
 import { readEngageState } from '../bot/engage/state';
+import { lessonSummary } from '../bot/lesson/stats';
 import { cardPicks, cardView, type CardData } from '../bot/engage/views';
 import { sendWithPhoto } from '../bot/quiz/engine';
 import { botImageUrl } from '../bot/catalog';
@@ -117,8 +118,8 @@ async function firstLessonRows(sinceAt: Date): Promise<FirstLessonRow[]> {
 export async function engageOverview(days: number, now = new Date()) {
   const since = addDays(warsawDay(now), -days);
   const sinceAt = new Date(now.getTime() - days * 86_400_000);
-  const [state, kinds, bridge, first] = await Promise.all([readEngageState(), kindStats(since), bridgeStats(since, sinceAt), firstLessonRows(sinceAt)]);
-  return { state, days, kinds, bridge, firstLesson: firstLessonFunnel(first), previews: previews() };
+  const [state, kinds, bridge, first, chatLesson] = await Promise.all([readEngageState(), kindStats(since), bridgeStats(since, sinceAt), firstLessonRows(sinceAt), lessonSummary(sinceAt)]);
+  return { state, days, kinds, bridge, firstLesson: firstLessonFunnel(first), chatLesson, previews: previews() };
 }
 
 const LANGS: UiLang[] = ['ru', 'uk', 'en'];

@@ -18,6 +18,8 @@ export type EngageCopy = {
   /** Нажал «Старт» в боте, в игру не заходил (2026-11-25): позвать открыть игру. */
   start: (v: number) => string;
   startBtn: string;
+  /** Разговор в чате: для тех, кто не хочет открывать приложение. */
+  lessonBtn: string;
   newcomerLeftBtn: string;
   comeback: (d: ComebackData, v: number) => string;
   comebackBtn: string;
@@ -92,6 +94,7 @@ const RU: EngageCopy = {
       v,
     ),
   startBtn: '🎮 Открыть игру',
+  lessonBtn: '🗣 Поговорить прямо в чате',
   newcomerLeftBtn: '▶️ Продолжить урок',
   comeback: comebackFrom({
     hello: ['Давно не виделись! 🦫', 'Бобек скучал! 🦫', 'Cześć! Бобек на связи 🦫'],
@@ -173,6 +176,7 @@ const UK: EngageCopy = {
       v,
     ),
   startBtn: '🎮 Відкрити гру',
+  lessonBtn: '🗣 Поговорити просто в чаті',
   newcomerLeftBtn: '▶️ Продовжити урок',
   comeback: comebackFrom({
     hello: ['Давно не бачилися! 🦫', 'Бобек сумував! 🦫', "Cześć! Бобек на зв'язку 🦫"],
@@ -254,6 +258,7 @@ const EN: EngageCopy = {
       v,
     ),
   startBtn: '🎮 Open the game',
+  lessonBtn: '🗣 Talk right in the chat',
   newcomerLeftBtn: '▶️ Continue the lesson',
   comeback: comebackFrom({
     hello: ['Long time no see! 🦫', 'Bobek missed you! 🦫', 'Cześć! Bobek here 🦫'],

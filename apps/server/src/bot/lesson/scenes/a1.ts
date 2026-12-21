@@ -1,0 +1,165 @@
+/** Сцены «с нуля»: кафе, знакомство, магазин. Собеседник говорит медленно и коротко, задание называет смысл ответа. */
+import { build, dial, fork, l3, p, way, who, type LessonScene } from '../types';
+
+export const SCENES_A1: LessonScene[] = [
+  {
+    id: 'kawiarnia', level: 'A1', emoji: '☕', image: 'quiz/stop-cafe.jpg',
+    title: l3(['В кафе', 'У кав’ярні', 'At the café']),
+    partner: who('🧑‍🍳', 'Бариста', 'Бариста', 'Barista'),
+    intro: l3(['Бобек у стойки, бариста ждёт заказ. Говорить будешь ты.', 'Бобек біля стійки, бариста чекає на замовлення. Говорити будеш ти.', 'Bobek is at the counter and the barista is waiting. You do the talking.']),
+    facts: l3(['кофе с молоком и пирог · с собой · карта', 'кава з молоком і пиріг · із собою · картка', 'coffee with milk and a cake · to go · card']),
+    phrases: [
+      p('Poproszę kawę', 'Кофе, пожалуйста', 'Каву, будь ласка', 'A coffee, please'),
+      p('Na miejscu czy na wynos?', 'Здесь или с собой?', 'Тут чи з собою?', 'For here or to go?'),
+      p('Czy coś jeszcze?', 'Что-нибудь ещё?', 'Щось іще?', 'Anything else?'),
+      p('Kartą czy gotówką?', 'Картой или наличными?', 'Карткою чи готівкою?', 'By card or in cash?'),
+    ],
+    moves: [
+      build('kawiarnia-1', p('Dzień dobry! Co podać?', 'Здравствуйте! Что вам подать?', 'Добрий день! Що вам подати?', 'Hello! What can I get you?'),
+        p('Poproszę kawę z mlekiem i ciasto.', 'Кофе с молоком и пирог, пожалуйста.', 'Каву з молоком і пиріг, будь ласка.', 'A coffee with milk and a cake, please.'), {
+          image: 'quiz/cukiernia.jpg',
+          task: ['Закажи кофе с молоком и пирог.', 'Замов каву з молоком і пиріг.', 'Order a coffee with milk and a cake.'],
+          tiles: ['poproszę', 'kawę', 'z', 'mlekiem', 'i', 'ciasto'], extra: ['kawa', 'mleko', 'ciastem'],
+          also: ['poproszę ciasto i kawę z mlekiem', 'kawę z mlekiem i ciasto poproszę'],
+          explain: ['После poproszę слово на -a меняется: kawa → kawę. После z — «с чем»: mleko → z mlekiem.', 'Після poproszę слово на -a змінюється: kawa → kawę. Після z — «з чим»: mleko → z mlekiem.', 'After poproszę, words in -a change: kawa → kawę. After z (“with”), mleko becomes z mlekiem.'],
+        }),
+      fork('kawiarnia-2', p('Na miejscu czy na wynos?', 'Здесь или с собой?', 'Тут чи з собою?', 'For here or to go?'), [
+        way('Na wynos, proszę.', ['С собой, пожалуйста.', 'Із собою, будь ласка.', 'To go, please.'], ['Бариста берёт бумажный стакан и крышку.', 'Бариста бере паперовий стакан і кришку.', 'The barista reaches for a paper cup and a lid.']),
+        way('Na miejscu, proszę.', ['Здесь, пожалуйста.', 'Тут, будь ласка.', 'For here, please.'], ['Бариста ставит чашку на поднос и показывает на столик. А тебе пора бежать!', 'Бариста ставить чашку на тацю й показує на столик. А тобі час бігти!', 'The barista puts a mug on a tray and points at a table. But you have to run!']),
+        way('Kartą, proszę.', ['Картой, пожалуйста.', 'Карткою, будь ласка.', 'By card, please.'], ['Бариста улыбается: до оплаты ещё дойдём, а где пить будешь?', 'Бариста всміхається: до оплати ще дійдемо, а де питимеш?', 'The barista smiles: payment comes later, but where will you drink it?']),
+        way('Z mlekiem, proszę.', ['С молоком, пожалуйста.', 'З молоком, будь ласка.', 'With milk, please.'], ['Бариста кивает: молоко уже записано. Вопрос был о другом.', 'Бариста киває: молоко вже записано. Питання було про інше.', 'The barista nods: the milk is already on the order. The question was something else.']),
+      ], {
+        say: 'Na wynos, proszę.',
+        task: ['Бариста переспрашивает. Послушай и ответь.', 'Бариста перепитує. Послухай і дай відповідь.', 'The barista asks something. Listen and reply.'],
+        explain: ['Na miejscu — «на месте», na wynos — «на вынос». Эти два слова спросят в любом кафе.', 'Na miejscu — «на місці», na wynos — «на винос». Ці два слова спитають у будь-якій кав’ярні.', 'Na miejscu means “on the spot”, na wynos means “to take away”. Every café will ask.'],
+      }),
+      build('kawiarnia-3', p('Czy coś jeszcze?', 'Что-нибудь ещё?', 'Щось іще?', 'Anything else?'),
+        p('Nie, dziękuję. To wszystko.', 'Нет, спасибо. Это всё.', 'Ні, дякую. Це все.', 'No, thank you. That’s all.'), {
+          image: 'quiz/bar-mleczny.jpg',
+          task: ['Откажись вежливо: больше ничего не нужно.', 'Відмовся ввічливо: більше нічого не треба.', 'Politely say no: that is all you need.'],
+          tiles: ['nie', 'dziękuję', 'to', 'wszystko'], extra: ['wszyscy', 'proszę', 'tak'],
+          also: ['dziękuję to wszystko', 'nie to wszystko', 'to wszystko dziękuję', 'nie dziękuję', 'to wszystko'],
+          explain: ['To wszystko — «это всё». А wszyscy — это «все» о людях.', 'To wszystko — «це все». А wszyscy — це «всі» про людей.', 'To wszystko means “that’s everything”. Wszyscy means “everyone”.'],
+        }),
+      dial('kawiarnia-4', p('Razem osiemnaście złotych.', 'Всего восемнадцать злотых.', 'Разом вісімнадцять злотих.', 'That’s eighteen zlotys altogether.'), '18', '__ zł', {
+        task: ['Бариста называет сумму. Набери её.', 'Бариста називає суму. Набери її.', 'The barista tells you the total. Dial it in.'],
+        explain: ['Слушай хвост: osiem — 8, osiemnaście — 18, osiemdziesiąt — 80. На -naście заканчиваются числа от 11 до 19.', 'Слухай хвіст: osiem — 8, osiemnaście — 18, osiemdziesiąt — 80. На -naście закінчуються числа від 11 до 19.', 'Listen to the tail: osiem is 8, osiemnaście 18, osiemdziesiąt 80. Numbers from 11 to 19 end in -naście.'],
+      }),
+      build('kawiarnia-5', p('Kartą czy gotówką?', 'Картой или наличными?', 'Карткою чи готівкою?', 'By card or in cash?'),
+        p('Płacę kartą zbliżeniowo.', 'Плачу картой, бесконтактно.', 'Плачу карткою, безконтактно.', 'I’m paying by card, contactless.'), {
+          image: 'channel/posts/budka.jpg',
+          task: ['Скажи, что платишь картой, бесконтактно.', 'Скажи, що платиш карткою, безконтактно.', 'Say you are paying by card, contactless.'],
+          tiles: ['płacę', 'kartą', 'zbliżeniowo'], extra: ['kartę', 'karta', 'płaci', 'gotówką'],
+          also: ['płacę zbliżeniowo kartą', 'kartą zbliżeniowo', 'zbliżeniowo kartą', 'kartą płacę zbliżeniowo', 'zbliżeniowo płacę kartą'],
+          explain: ['«Чем?» — окончание -ą: kartą, gotówką. Kartę — это «что?»: mam kartę.', '«Чим?» — закінчення -ą: kartą, gotówką. Kartę — це «що?»: mam kartę.', 'What you pay with takes -ą: kartą, gotówką. Kartę is the object: mam kartę.'],
+        }),
+    ],
+    posts: ['ch-p-ff-ciasto', 'ch-p-native-prosby', 'ch-p-niche-restauracja'],
+  },
+  {
+    id: 'znajomosc', level: 'A1', emoji: '👋', image: 'channel/posts/kurs-polskiego.jpg',
+    title: l3(['Новый друг', 'Новий друг', 'A new friend']),
+    partner: who('🧑‍🎓', 'Марек', 'Марек', 'Marek'),
+    intro: l3(['Первый день на курсе, к Бобеку подсаживается Марек. Познакомься — вдруг подружитесь.', 'Перший день на курсі, до Бобека підсідає Марек. Познайомся — раптом потоваришуєте.', 'Day one of the course, and Marek sits down next to Bobek. Get to know him, you might become friends.']),
+    facts: l3(['зовут Бобек · из Кракова · живёшь в Познани', 'звати Бобек · з Кракова · живеш у Познані', 'your name is Bobek · from Kraków · living in Poznań']),
+    phrases: [
+      p('Mam na imię Ola', 'Меня зовут Оля', 'Мене звати Оля', 'My name is Ola'),
+      p('Jestem z Krakowa.', 'Я из Кракова.', 'Я з Кракова.', 'I’m from Kraków.'),
+      p('Mieszkam w Warszawie.', 'Я живу в Варшаве.', 'Я живу у Варшаві.', 'I live in Warsaw.'),
+      p('Jak się masz?', 'Как дела?', 'Як справи?', 'How are you?'),
+    ],
+    moves: [
+      build('znajomosc-1', p('Jak masz na imię?', 'Как тебя зовут?', 'Як тебе звати?', 'What’s your name?'),
+        p('Mam na imię Bobek.', 'Меня зовут Бобек.', 'Мене звати Бобек.', 'My name is Bobek.'), {
+          image: 'channel/posts/szkola.jpg',
+          task: ['Представься: тебя зовут Бобек.', 'Назвися: тебе звати Бобек.', 'Introduce yourself: your name is Bobek.'],
+          tiles: ['mam', 'na', 'imię', 'Bobek'], extra: ['masz', 'jestem', 'się', 'mnie'],
+          also: ['jestem Bobek'],
+          explain: ['Mam na imię — дословно «имею на имя». Mam — «у меня», masz — «у тебя». Коротко тоже верно: jestem Bobek.', 'Mam na imię — дослівно «маю на ім’я». Mam — «я маю», masz — «ти маєш». Коротко теж правильно: jestem Bobek.', 'Mam na imię is literally “I have for a name”. Mam is “I have”, masz is “you have”. The short jestem Bobek works too.'],
+        }),
+      build('znajomosc-2', p('Skąd jesteś?', 'Откуда ты?', 'Звідки ти?', 'Where are you from?'),
+        p('Jestem z Krakowa, ale mieszkam w Poznaniu.', 'Я из Кракова, но живу в Познани.', 'Я з Кракова, але живу в Познані.', 'I’m from Kraków but I live in Poznań.'), {
+          image: 'channel/posts/piknik.jpg',
+          task: ['Ты из Кракова, но живёшь в Познани. Расскажи.', 'Ти з Кракова, але живеш у Познані. Розкажи.', 'You are from Kraków but live in Poznań. Tell him.'],
+          tiles: ['jestem', 'z Krakowa', 'ale', 'mieszkam', 'w Poznaniu'], extra: ['w Krakowie', 'z Poznania', 'mieszkasz'],
+          also: ['mieszkam w Poznaniu ale jestem z Krakowa'],
+          explain: ['«Откуда» — z и окончание -a: z Krakowa. «Где» — w и другое окончание: w Poznaniu, w Krakowie.', '«Звідки» — z і закінчення -a: z Krakowa. «Де» — w та інше закінчення: w Poznaniu, w Krakowie.', '“From” is z plus -a: z Krakowa. “In” is w plus another ending: w Poznaniu, w Krakowie.'],
+        }),
+      fork('znajomosc-3', p('Jak się masz?', 'Как у тебя дела?', 'Як у тебе справи?', 'How are you?'), [
+        way('Dobrze, dziękuję. A ty?', ['Хорошо, спасибо. А ты?', 'Добре, дякую. А ти?', 'Fine, thanks. And you?'], ['Марек улыбается: «Też dobrze!» — и разговор идёт дальше.', 'Марек усміхається: «Też dobrze!» — і розмова триває.', 'Marek smiles: “Też dobrze!”, and the conversation goes on.']),
+        way('Jestem Bobek. A ty?', ['Я Бобек. А ты?', 'Я Бобек. А ти?', 'I’m Bobek. And you?'], ['Марек смеётся: имя он уже запомнил. А дела-то как?', 'Марек сміється: ім’я він уже запам’ятав. А справи як?', 'Marek laughs: he already knows your name. So how are you?']),
+        way('Jestem z Krakowa. A ty?', ['Я из Кракова. А ты?', 'Я з Кракова. А ти?', 'I’m from Kraków. And you?'], ['Марек кивает: про Краков он уже слышал. Вопрос был о другом.', 'Марек киває: про Краків він уже чув. Питання було про інше.', 'Marek nods: he has heard about Kraków. The question was something else.']),
+        way('Mam dwadzieścia lat. A ty?', ['Мне двадцать лет. А тебе?', 'Мені двадцять років. А тобі?', 'I’m twenty. And you?'], ['Марек удивлён: про возраст он не спрашивал.', 'Марек здивований: про вік він не питав.', 'Marek is puzzled: he did not ask your age.']),
+      ], {
+        task: ['Марек спрашивает ещё кое-что. Послушай и ответь.', 'Марек питає ще дещо. Послухай і дай відповідь.', 'Marek asks one more thing. Listen and reply.'],
+        explain: ['Jak się masz? — «как дела», а jak masz na imię? — «как зовут». Начало почти одинаковое, решает конец.', 'Jak się masz? — «як справи», а jak masz na imię? — «як звати». Початок майже однаковий, вирішує кінець.', 'Jak się masz? asks how you are, jak masz na imię? asks your name. They start alike, so the end decides.'],
+      }),
+      build('znajomosc-4', p('W sobotę robię imprezę. Chcesz wpaść?', 'В субботу у меня вечеринка. Хочешь заглянуть?', 'У суботу в мене вечірка. Хочеш зайти?', 'I’m having a party on Saturday. Want to drop by?'),
+        p('Co mam przynieść na imprezę?', 'Что мне принести на вечеринку?', 'Що мені принести на вечірку?', 'What should I bring to the party?'), {
+          image: 'channel/posts/urodziny.jpg',
+          task: ['Тебя зовут на вечеринку! Спроси, что принести.', 'Тебе кличуть на вечірку! Спитай, що принести.', 'You are invited to a party! Ask what to bring.'],
+          tiles: ['co', 'mam', 'przynieść', 'na', 'imprezę'], extra: ['przyjść', 'masz', 'impreza'],
+          also: ['co mam na imprezę przynieść', 'co na imprezę mam przynieść', 'co mam przynieść'],
+          explain: ['Co mam + глагол — «что мне сделать». Przynieść — принести, przyjść — прийти. Impreza — вечеринка.', 'Co mam + дієслово — «що мені зробити». Przynieść — принести, przyjść — прийти. Impreza — вечірка.', 'Co mam plus a verb means “what should I …”. Przynieść is to bring, przyjść is to come. Impreza is a party.'],
+        }),
+      dial('znajomosc-5', p('Halo? Mieszkanie dwadzieścia cztery, wchodź na trzecie piętro!', 'Алло? Квартира двадцать четыре, поднимайся на третий этаж!', 'Алло? Квартира двадцять чотири, піднімайся на третій поверх!', 'Hello? Flat twenty-four, come up to the third floor!'), '24', '__', {
+        task: ['Суббота, ты у подъезда. Марек по телефону говорит, куда идти. Набери на домофоне номер квартиры.', 'Субота, ти біля під’їзду. Марек телефоном каже, куди йти. Набери на домофоні номер квартири.', 'It is Saturday and you are at the front door. Marek tells you on the phone where to go. Dial the flat number.'],
+        explain: ['Mieszkanie — квартира, piętro — этаж. Первый этаж по-польски parter, поэтому trzecie piętro — это наш четвёртый.', 'Mieszkanie — квартира, piętro — поверх. Перший поверх польською parter, тому trzecie piętro — це наш четвертий.', 'Mieszkanie is a flat, piętro is a floor. The ground floor is parter, and piętra are counted from the one above it.'],
+      }),
+    ],
+    posts: ['ch-p-native-siema', 'ch-p-native-pozegnania', 'ch-p-niche-kurs'],
+  },
+  {
+    id: 'sklep', level: 'A1', emoji: '🛒', image: 'quiz/lidl.jpg',
+    title: l3(['На рынке', 'На ринку', 'At the market']),
+    partner: who('🧑‍🌾', 'Продавец', 'Продавець', 'Seller'),
+    intro: l3(['Бобек пришёл за продуктами. Узнай цену, купи что нужно и расплатись.', 'Бобек прийшов по продукти. Дізнайся ціну, купи що треба й розрахуйся.', 'Bobek is buying food. Ask the price, get what you need and pay.']),
+    facts: l3(['нужны помидоры или яблоки · есть своя сумка · с собой только карта', 'треба помідори або яблука · є своя сумка · із собою лише картка', 'you want tomatoes or apples · you have your own bag · you only have a card']),
+    phrases: [
+      p('Ile kosztuje?', 'Сколько стоит?', 'Скільки коштує?', 'How much is it?'),
+      p('Poproszę chleb i dwie bułki', 'Хлеб и две булочки, пожалуйста', 'Хліб і дві булочки, будь ласка', 'Bread and two rolls, please'),
+      p('Torba potrzebna?', 'Пакет нужен?', 'Пакет потрібен?', 'Do you need a bag?'),
+      p('Płacę kartą.', 'Плачу картой.', 'Плачу карткою.', 'I’m paying by card.'),
+    ],
+    moves: [
+      build('sklep-1', p('W czym mogę pomóc?', 'Чем могу помочь?', 'Чим можу допомогти?', 'How can I help?'),
+        p('Ile kosztują te pomidory?', 'Сколько стоят эти помидоры?', 'Скільки коштують ці помідори?', 'How much are these tomatoes?'), {
+          image: 'channel/posts/jarmark.jpg',
+          task: ['Спроси, сколько стоят эти помидоры.', 'Спитай, скільки коштують ці помідори.', 'Ask how much these tomatoes are.'],
+          tiles: ['ile', 'kosztują', 'te', 'pomidory'], extra: ['kosztuje', 'ten', 'pomidorów'],
+          also: ['ile te pomidory kosztują', 'te pomidory ile kosztują', 'ile kosztują pomidory'],
+          explain: ['Один предмет — ile kosztuje, несколько — ile kosztują. Так же ten pomidor, но te pomidory.', 'Один предмет — ile kosztuje, кілька — ile kosztują. Так само ten pomidor, але te pomidory.', 'One thing: ile kosztuje. Several: ile kosztują. In the same way, ten pomidor but te pomidory.'],
+        }),
+      dial('sklep-2', p('Pomidory? Dziewięć dziewięćdziesiąt za kilogram.', 'Помидоры? Девять девяносто за килограмм.', 'Помідори? Дев’ять дев’яносто за кілограм.', 'Tomatoes? Nine ninety a kilo.'), '990', '_,__ zł', {
+        task: ['Послушай цену за килограмм и набери её.', 'Послухай ціну за кілограм і набери її.', 'Listen to the price per kilo and dial it in.'],
+        explain: ['Dziewięć — 9, dziewięćdziesiąt — 90. Слова «злотых» и «грошей» в цене обычно опускают.', 'Dziewięć — 9, dziewięćdziesiąt — 90. Слова «злотих» і «грошів» у ціні зазвичай опускають.', 'Dziewięć is 9, dziewięćdziesiąt is 90. In prices people usually skip the words zlotys and groszy.'],
+      }),
+      build('sklep-3', p('Co podać?', 'Что вам подать?', 'Що вам подати?', 'What can I get you?'),
+        p('Poproszę pół kilo jabłek.', 'Полкило яблок, пожалуйста.', 'Пів кіло яблук, будь ласка.', 'Half a kilo of apples, please.'), {
+          image: 'quiz/pierniki.jpg',
+          task: ['Помидоры дорогие. Попроси полкило яблок.', 'Помідори дорогі. Попроси пів кіло яблук.', 'The tomatoes are pricey. Ask for half a kilo of apples.'],
+          tiles: ['poproszę', 'pół', 'kilo', 'jabłek'], extra: ['jabłko', 'kilka', 'półka'],
+          also: ['pół kilo jabłek poproszę', 'poproszę jabłek pół kilo', 'pół kilo jabłek'],
+          explain: ['Pół — половина, półka — полка, kilka — «несколько». После количества: jabłka → jabłek.', 'Pół — половина, półka — полиця, kilka — «кілька». Після кількості: jabłka → jabłek.', 'Pół is half, półka is a shelf, kilka is “a few”. After an amount, jabłka becomes jabłek.'],
+        }),
+      fork('sklep-4', p('Torba potrzebna?', 'Пакет нужен?', 'Пакет потрібен?', 'Do you need a bag?'), [
+        way('Nie, dziękuję, mam swoją.', ['Нет, спасибо, у меня своя.', 'Ні, дякую, маю свою.', 'No, thanks, I have my own.'], ['Продавец кивает, яблоки едут в твою сумку.', 'Продавець киває, яблука їдуть у твою сумку.', 'The seller nods and the apples go into your bag.']),
+        way('Nie, dziękuję, mam kartę.', ['Нет, спасибо, у меня карта.', 'Ні, дякую, маю картку.', 'No, thanks, I have a card.'], ['Продавец моргает: платить ещё рано. Так нужен пакет или нет?', 'Продавець кліпає: платити ще рано. То потрібен пакет чи ні?', 'The seller blinks: it is not time to pay yet. So, a bag or not?']),
+        way('Tak, poproszę jedną.', ['Да, одну, пожалуйста.', 'Так, одну, будь ласка.', 'Yes, one, please.'], ['К счёту добавился пакет, а своя сумка осталась пустой.', 'До рахунку додався пакет, а своя сумка залишилася порожньою.', 'A bag is added to the bill, and your own one stays empty.']),
+        way('Tak, to wszystko.', ['Да, это всё.', 'Так, це все.', 'Yes, that’s all.'], ['Продавец услышал «tak» и уже достаёт платный пакет.', 'Продавець почув «tak» і вже дістає платний пакет.', 'The seller hears “tak” and takes out a bag you will pay for.']),
+      ], {
+        task: ['Продавец о чём-то спрашивает. Послушай и ответь.', 'Продавець про щось питає. Послухай і дай відповідь.', 'The seller asks you something. Listen and reply.'],
+        explain: ['Torba — сумка или пакет, potrzebna — «нужна». Swoją — «свою»: слово torbę и так понятно.', 'Torba — сумка або пакет, potrzebna — «потрібна». Swoją — «свою»: слово torbę й так зрозуміле.', 'Torba is a bag, potrzebna means “needed”. Swoją is “my own”: the word torbę is understood.'],
+      }),
+      build('sklep-5', p('Razem dwanaście złotych pięćdziesiąt groszy.', 'Всего двенадцать злотых пятьдесят грошей.', 'Разом дванадцять злотих п’ятдесят грошів.', 'That’s twelve zlotys fifty altogether.'),
+        p('Czy mogę zapłacić kartą?', 'Можно заплатить картой?', 'Можна заплатити карткою?', 'Can I pay by card?'), {
+          image: 'channel/posts/salon-gsm.jpg',
+          task: ['Наличных нет. Спроси, можно ли картой.', 'Готівки немає. Спитай, чи можна карткою.', 'You have no cash. Ask if you can pay by card.'],
+          tiles: ['czy', 'mogę', 'zapłacić', 'kartą'], extra: ['kartę', 'może', 'płacę'],
+          also: ['czy kartą mogę zapłacić', 'czy mogę kartą zapłacić'],
+          explain: ['Czy начинает вопрос «да или нет». Mogę — «я могу», może — «может» он или «может быть».', 'Czy починає запитання «так чи ні». Mogę — «я можу», może — «може» він або «може бути».', 'Czy opens a yes-or-no question. Mogę is “I can”, może is “he can” or “maybe”.'],
+        }),
+    ],
+    posts: ['ch-p-pron-liczby', 'ch-p-ff-zakupy', 'ch-p-ff-zywnosc'],
+  },
+];

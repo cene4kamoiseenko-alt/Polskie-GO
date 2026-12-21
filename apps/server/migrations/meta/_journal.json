@@ -260,6 +260,13 @@
       "when": 1797676502732,
       "tag": "0036_inline_word",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797890063616,
+      "tag": "0037_chat_lesson",
+      "breakpoints": true
     }
   ]
 }

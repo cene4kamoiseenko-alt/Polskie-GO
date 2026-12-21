@@ -1223,12 +1223,13 @@ a.get('/engage', async (c) => {
 });
 a.patch('/engage/state', async (c) => {
   needRole(c, 'SUPERADMIN');
-  // channel — разовое приглашение в канал с уроками (2026-12-14): свой переключатель, от остальных карточек не зависит.
+  // channel — разовое приглашение в канал с уроками (2026-12-14), lesson — разговор в чате вместо приветствия (2026-12-21):
+  // свои переключатели, от остальных карточек не зависят.
   const b = z
-    .object({ enabled: z.boolean().optional(), channel: z.boolean().optional() })
-    .refine((x) => x.enabled !== undefined || x.channel !== undefined)
+    .object({ enabled: z.boolean().optional(), channel: z.boolean().optional(), lesson: z.boolean().optional() })
+    .refine((x) => Object.values(x).some((v) => v !== undefined))
     .parse(await body(c));
-  const patch = Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) as { enabled?: boolean; channel?: boolean };
+  const patch = Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) as { enabled?: boolean; channel?: boolean; lesson?: boolean };
   const before = await readEngageState();
   const state = await writeEngageState(patch);
   const { enabled } = state;

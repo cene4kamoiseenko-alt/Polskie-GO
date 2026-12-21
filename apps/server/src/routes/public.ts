@@ -7,7 +7,7 @@ import { config } from '../env';
 import { atomic, db } from '../db';
 import {
   aiConversations, aiUsage, botQuizPlayers, botQuizRounds, dailyActivity, gameWallets, languageSkills, learningSessions, notificationLog, paymentEvents, playerProgress, subscriptions,
-  userAchievements, userCities, userInventory, userLessonProgress, userProfiles, userQuests, userSettings, userVocabulary, users, walletTransactions, exerciseReports, botWriteAccess, userSources } from '../db/schema';
+  userAchievements, userCities, userInventory, userLessonProgress, userProfiles, userQuests, userSettings, userVocabulary, users, walletTransactions, exerciseReports, botWriteAccess, botLessons, userSources } from '../db/schema';
 import { body, edgeRateLimit, query, rateLimit, type AppEnv } from '../hono';
 import { forgetUser } from '../auth';
 import { HttpError, badRequest } from '../lib/errors';
@@ -21,6 +21,7 @@ import { recordClientSample } from '../services/perf';
 import { markCardOpened } from '../bot/engage/opened';
 import type { EngageKind } from '../db/schema';
 import { setQuizPush } from '../bot/daily/answer';
+import { grantLessonXp } from '../bot/lesson/engine';
 
 const TOKEN_TTL = 7 * 24 * 3600;
 
@@ -203,6 +204,13 @@ me.post('/me/onboarding', async (c) => {
     db.update(userProfiles).set({ selfLevel: b.selfLevel }).where(eq(userProfiles.userId, userId)),
     db.update(users).set({ onboardedAt: new Date() }).where(eq(users.id, userId)),
   ]);
+  // Первый урок был в чате бота: заработанные там XP ждали знакомства. Сбой не мешает войти — начислятся на следующем финише в чате.
+  try {
+    const tg = await db.select({ telegramId: users.telegramId }).from(users).where(eq(users.id, userId)).get();
+    if (tg) await grantLessonXp(userId, tg.telegramId);
+  } catch (e) {
+    console.warn('onboarding: chat lesson xp not granted', (e as Error).message);
+  }
   return c.json(await getMe(userId));
 });
 
@@ -282,6 +290,8 @@ me.delete('/me', async (c) => {
     ...(tg ? [db.delete(botQuizRounds).where(eq(botQuizRounds.telegramId, tg.telegramId)), db.delete(botQuizPlayers).where(eq(botQuizPlayers.telegramId, tg.telegramId)), db.delete(botWriteAccess).where(eq(botWriteAccess.telegramId, tg.telegramId))] : []),
     db.delete(users).where(eq(users.id, id)),
   ]);
+  // Уроки в чате бота — тоже по Telegram id.
+  if (tg) await db.delete(botLessons).where(eq(botLessons.telegramId, tg.telegramId)).catch(() => undefined);
   // Первое касание (источник трафика) — тоже про этого человека; отдельно от atomic: в старой копии базы таблицы может не быть.
   if (tg) await db.delete(userSources).where(eq(userSources.telegramId, tg.telegramId)).catch(() => undefined);
   forgetUser(id);
