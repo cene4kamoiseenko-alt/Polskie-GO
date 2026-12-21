@@ -1,3 +1,4 @@
+import type { Joints } from '../bobek/joints';
 import type { Ctx } from './paint';
 
 export type Artwork = {
@@ -66,6 +67,11 @@ const expressions = {
     [1319, 436, 445, 426],
   ],
 } satisfies Record<string, [Rect, Rect]>;
+// Local centres in the rendered front sprites, relative to the head pivot.
+export const frontEyes = {
+  regular: [[-19.75, 6, 27, 26.5], [26.75, 6, 25, 26.5]],
+  santa: [[-17, 4.5, 27.5, 26.5], [29.75, 4.25, 25, 26]],
+} satisfies Record<string, Joints['eyes']>;
 const faces = {
   front: [
     [20, 25, 413, 375],

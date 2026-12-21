@@ -26,10 +26,25 @@ export const roomFor = (slug: string) => rooms[slug as keyof typeof rooms] ?? ro
 export const width = 500,
   height = 480;
 
+// The active room and four housing thumbnails share the same atlases.
+// Bound the cache to the six prop sheets and the current set of interiors.
+const images = new Map<string, Promise<HTMLImageElement>>();
 function load(src: string) {
+  const existing = images.get(src);
+  if (existing) {
+    images.delete(src);
+    images.set(src, existing);
+    return existing;
+  }
   const img = new Image();
   img.src = src;
-  return img.decode().then(() => img);
+  const decoded = img.decode().then(() => img).catch((error) => {
+    if (images.get(src) === decoded) images.delete(src);
+    throw error;
+  });
+  images.set(src, decoded);
+  if (images.size > 10) images.delete(images.keys().next().value!);
+  return decoded;
 }
 
 export async function loadRoom(home: string, preview: boolean, dark: boolean, items: readonly string[] = []) {

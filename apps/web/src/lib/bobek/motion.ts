@@ -1,3 +1,4 @@
+import { eyelids } from './blink';
 import { joints, type Joints } from './joints';
 
 type Context = CanvasRenderingContext2D;
@@ -98,37 +99,20 @@ function pulse(t: number, start: number, duration: number) {
   return u <= 0 || u >= 1 ? 0 : .5 - .5 * Math.cos(tau * u);
 }
 
-function blink(c: Context, rig: Joints, amount: number) {
-  if (!amount) return;
-  for (const [x, y, w, h] of rig.eyes) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(-.11);
-    c.beginPath();
-    c.ellipse(0, 0, w / 2, h / 2, 0, 0, tau);
-    c.clip();
-    const lid = c.createLinearGradient(0, -h / 2, 0, h / 2);
-    lid.addColorStop(0, '#dd813f');
-    lid.addColorStop(.7, '#ffb060');
-    lid.addColorStop(1, '#f89b50');
-    c.fillStyle = lid;
-    const edge = (amount - .5) * h * .99;
-    c.fillRect(-w / 2, -h / 2, w, h * amount);
-    c.lineCap = 'round';
-    c.lineWidth = w * .09;
-    c.strokeStyle = '#53230e';
-    c.beginPath();
-    const line = edge - h * amount * .46;
-    c.moveTo(-w * .36, line);
-    c.quadraticCurveTo(0, line + h * .27, w * .36, line);
-    c.stroke();
-    c.restore();
-  }
+// The same outfit is mounted again after returning from another tab.
+// Keep just one set of immutable layers (at most three 512px canvases).
+let lastCut: { src: string; rig: Joints; layers: ReturnType<typeof pieces> } | undefined;
+function costumeLayers(image: HTMLImageElement, rig: Joints) {
+  const src = image.currentSrc || image.src;
+  if (src && lastCut?.src === src && lastCut.rig === rig) return lastCut.layers;
+  const layers = pieces(image, rig);
+  lastCut = { src, rig, layers };
+  return layers;
 }
 
 /** Input time in seconds. The same renderer runs on the shop stage and home. */
 export function createPose(c: Context, image: HTMLImageElement, rig: Joints) {
-  const { trunk, head, arm } = pieces(image, rig);
+  const { trunk, head, arm } = costumeLayers(image, rig);
   return (time: number, greeting = -1) => {
     const t = time % 7.6;
     const breathe = Math.sin(tau * time / 3.8);
@@ -163,7 +147,7 @@ export function createPose(c: Context, image: HTMLImageElement, rig: Joints) {
     c.translate(0, nod);
     rotate(c, rig.neck, tilt);
     c.drawImage(head, 0, 0, SIZE, SIZE);
-    blink(c, rig, closed);
+    eyelids(c, rig.eyes, closed);
     c.restore();
     return lift;
   };

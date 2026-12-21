@@ -12,6 +12,7 @@
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAP_ART, MAP_SPOTS, mapHitRect, mapStarPoint, type MapSpot } from '@polski-go/shared';
+import { artAvailable, preloadArt } from '../lib/heroArt';
 import mapSrc from '../assets/map/poland-map.webp';
 import zakopaneMedallion from '../assets/map/zakopane-medallion.webp';
 import type { JourneyCity } from '../lib/types';
@@ -80,7 +81,11 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
   const inertia = useRef(0);
   const ready = useRef(false);
   const [zoomState, setZoomState] = useState<{ atMin: boolean; atMax: boolean }>({ atMin: false, atMax: false });
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => artAvailable({ src: mapSrc }));
+  useEffect(() => {
+    void preloadArt({ src: mapSrc }, 'high');
+    void preloadArt({ src: zakopaneMedallion });
+  }, []);
 
   const byId = useMemo(() => new Map(cities.map((c) => [c.slug, c])), [cities]);
   const currentSlug = cities.find((c) => c.id === currentCityId)?.slug ?? null;
@@ -224,7 +229,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
 
   // Панели поменяли высоту, экран повернули — пересчитать границы. Пока человек сам не двигал карту,
   // текущий город заново ставится в центр окна (высоты шапки и карточки известны только после первого кадра).
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready.current) return;
     if (!touched.current && currentKey) focus(currentKey, { animate: false });
     else draw();
@@ -463,7 +468,7 @@ export const IllustratedMap = forwardRef<MapHandle, Props>(function IllustratedM
       <span id="map-hint" className="sr-only">{props.ariaHint}</span>
       {/* Размытая копия видна только пока грузится картинка; после загрузки — чистая карта без «мыльных» краёв. */}
       <div ref={stage} className="map-stage" style={{ width: W, height: H, backgroundImage: loaded ? undefined : `url(${MAP_LQIP})` }} data-loaded={loaded || undefined}>
-        <img src={mapSrc} width={W} height={H} alt="" className="map-art" draggable={false} decoding="async" {...{ fetchpriority: 'high' }} onLoad={() => setLoaded(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !loaded) setLoaded(true); }} />
+        <img src={mapSrc} width={W} height={H} alt="" className="map-art" draggable={false} decoding={loaded ? 'sync' : 'async'} {...{ fetchpriority: 'high' }} onLoad={() => setLoaded(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !loaded) setLoaded(true); }} />
         {/* Медальон города, которого нет на рисунке (Закопане): вид Татр в рамке. */}
         {Object.entries(MAP_SPOTS).filter(([, s]) => s.medallion && s.models?.[0]).map(([k, s]) => (
           <img key={`m-${k}`} src={MEDALLIONS[s.medallion!]} alt="" className="map-medallion" style={rectStyle(s.models![0])} draggable={false} decoding="async" data-medallion={k} />

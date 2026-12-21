@@ -1,6 +1,7 @@
+import { eyelids } from '../bobek/blink';
 import { drawFurniture } from './furniture';
 import { travelMs, type Life, type Activity } from '../routine';
-import { sprites, shadow, type Artwork } from './sprites';
+import { frontEyes, sprites, shadow, type Artwork } from './sprites';
 import { paint, type Ctx } from './paint';
 
 import { pose, mix, unit, smooth, handling, type Point } from './motion';
@@ -75,7 +76,8 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
   const working = typing || gaming;
   const sleep = rest > 0.6;
   const back = (task === 'window' || typing) && !react && reach > 0.55;
-  const blink = (clock + (life.seed % 8)) % 4.65 < 0.105 || (clock + (life.seed % 3)) % 7.35 < 0.107;
+  const blinkTime = (clock + (life.seed % 8)) % 4.65;
+  const blink = smooth(blinkTime / 0.074) * (1 - smooth((blinkTime - 0.11) / 0.099));
   const model = life.castles?.[life.home] ?? 0;
   const buildWindow = Math.min(15, Math.max(8.4, (life.end - life.start - travelMs(life)) / 1000 - 3.5));
   const cycle = Math.max(0, ((elapsed - 0.6) * 8) / buildWindow);
@@ -250,13 +252,17 @@ export function bobek(c: Ctx, life: Life, now: number, santa: boolean, react: bo
   const focus = planning || (reading && !glance) || building || (bend > 0.55 && !snack);
   if (sleep) face('closed', santa);
   else if (react || celebrate) face('laugh', santa);
-  else if (stretch > 0.62) face('closed', santa);
   else if (back) face('back', santa);
   else if (sip > 0.78) face('sip', santa);
   else if ((walk > 0.7 && Math.abs(heading) > 0.58) || (gaming && elapsed % 7.5 > 5.9)) face('profile', santa);
   else if (angle > 0.29 && (task || Math.abs(heading) > 0.24)) face('right', santa);
-  else if (blink && !focus) face('closed', santa);
-  else face(focus ? 'down' : 'front', santa);
+  else if (focus) face('down', santa);
+  else {
+    face('front', santa);
+    // Local positions in the two front-facing head sprites. Keep the same
+    // nose, ears and brows throughout the blink and the stretch.
+    eyelids(c, santa ? frontEyes.santa : frontEyes.regular, Math.max(blink, stretch));
+  }
   c.restore();
   if (sit > 0.28) {
     c.save();

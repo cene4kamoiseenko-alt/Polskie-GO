@@ -21,18 +21,18 @@ import { haptic } from '../lib/telegram';
 import { sfx } from '../lib/audio';
 
 /** Высота элемента (панели поверх карты) с обновлением при изменении. */
-function useHeight<T extends HTMLElement>() {
+function useHeight<T extends HTMLElement>(ready: boolean) {
   const ref = useRef<T>(null);
   const [h, setH] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!ready || !el) return;
     setH(el.offsetHeight);
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setH(el.offsetHeight));
     ro.observe(el);
     return () => ro.disconnect();
-  });
+  }, [ready]);
   return [ref, h] as const;
 }
 
@@ -53,9 +53,10 @@ export default function MapScreen() {
   const closeItinerary = useCallback(() => setItinerary(false), []);
   const [sheet, setSheet] = useState(false);
   const [travel, setTravel] = useState<{ from: string; to: string } | null>(null);
-  const [hud, hudH] = useHeight<HTMLDivElement>();
+  const visible = !!journey.data && !journey.error;
+  const [hud, hudH] = useHeight<HTMLDivElement>(visible);
   const routeBar = useRef<HTMLDivElement>(null);
-  const [card, cardH] = useHeight<HTMLDivElement>();
+  const [card, cardH] = useHeight<HTMLDivElement>(visible);
 
   // Анімація подорожі після складеного іспиту міста: /map?travel=<fromId>,<toId>
   useEffect(() => {
