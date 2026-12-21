@@ -112,7 +112,8 @@ describe('каталог озвучки', () => {
   it('кнопки прослуховування є лише у відомих файлах клієнта (нова кнопка — доповнити правила audioTexts.ts і каталог)', () => {
     // Ai.tsx — без кнопки: відповіді ШІ довільні, готового запису для них не буває. Home.tsx — без кнопки з 2026-10-31 (слово дня прибрано з головної).
     // HeroBeaver.tsx — фразы Бобека на главной (BOBEK_SAYS в shared, в каталоге — UI_PHRASES, группа «Интерфейс и Бобек»).
-    const KNOWN = ['components/HeroBeaver.tsx', 'components/ui.tsx', 'exercises/Exercises.tsx', 'screens/Dictionary.tsx', 'screens/Grammar.tsx', 'screens/Lesson.tsx', 'screens/Mission.tsx', 'screens/Onboarding.tsx', 'screens/Passport.tsx', 'screens/Settings.tsx', 'screens/Slang.tsx', 'screens/Story.tsx'];
+    // Recap.tsx — «Мой год» (2026-12-21): только слова словаря игрока (vocabularyEntries.pl), они уже в каталоге как «словник».
+    const KNOWN = ['components/HeroBeaver.tsx', 'components/ui.tsx', 'exercises/Exercises.tsx', 'screens/Dictionary.tsx', 'screens/Grammar.tsx', 'screens/Lesson.tsx', 'screens/Mission.tsx', 'screens/Onboarding.tsx', 'screens/Passport.tsx', 'screens/Recap.tsx', 'screens/Settings.tsx', 'screens/Slang.tsx', 'screens/Story.tsx'];
     const web = new URL('../../web/src/', import.meta.url);
     const files = (readdirSync(web, { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && f !== 'lib/audio.ts')
