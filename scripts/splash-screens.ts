@@ -88,6 +88,14 @@ async function main() {
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
     });
+  /** Где на самом деле лежит картинка с object-fit: cover — рамка <img> у мгновенной заставки и у React разная, а картинка обязана совпасть. */
+  const picture = (p: import('playwright').Page, sel: string) =>
+    p.locator(sel).first().evaluate((el) => {
+      const img = el as HTMLImageElement, b = img.getBoundingClientRect();
+      const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, k = Math.max(b.width / nw, b.height / nh);
+      const w = nw * k, h = nh * k, x = b.x + (b.width - w) / 2, y = b.y + (b.height - h) / 2;
+      return { x, y, w, h, r: x + w, b: y + h, ratio: nw / nh, src: img.currentSrc.split('/').pop() ?? '' };
+    });
   const holdMe = (p: import('playwright').Page, ms: number) =>
     p.route('**/api/me', async (r) => {
       await new Promise((ok) => setTimeout(ok, ms));
@@ -105,7 +113,8 @@ async function main() {
       await u.page.waitForTimeout(1400);
       const tag = `${w}px`;
       const stage = await box(u.page, '.splash-stage');
-      check(Math.abs(stage.w / stage.h - 941 / 1672) < 0.004, `${tag}: сцена держит пропорции кадра 941×1672 (${(stage.w / stage.h).toFixed(4)})`);
+      const bg = await picture(u.page, '.splash-bg');
+      check(bg.x <= 1 && bg.y <= 1 && bg.r >= w - 1 && bg.b >= h - 1 && Math.abs(bg.w / bg.h - bg.ratio) < 0.004, `${tag}: фон накрывает экран и не растянут (${Math.round(bg.w)}×${Math.round(bg.h)})`);
       check(stage.x <= 1 && stage.y <= 1 && stage.r >= w - 1 && stage.b >= h - 1, `${tag}: сцена накрывает экран (cover): ${Math.round(stage.x)},${Math.round(stage.y)} … ${Math.round(stage.r)},${Math.round(stage.b)}`);
       const logo = await box(u.page, '.splash-logo');
       check(logo.x >= 0 && logo.r <= w && logo.y >= 0, `${tag}: логотип целиком в кадре (${Math.round(logo.x)}…${Math.round(logo.r)} из ${w})`);
@@ -250,13 +259,15 @@ async function main() {
     // ── 4. Мгновенная заставка и заставка React: один и тот же логотип на одном месте ──
     for (const [w, h] of [[320, 568], [390, 844], [430, 932]] as const) {
       const u = await userPage(String(++n), [w, h]);
-      const ctxNoJs = await browser.newContext({ viewport: { width: w, height: h }, javaScriptEnabled: false });
+      // Приложение не загружаем (main.tsx закрыт): остаётся одна мгновенная заставка со своими скриптами — фон выбирают они.
+      const ctxNoJs = await browser.newContext({ viewport: { width: w, height: h } });
       const pre = await ctxNoJs.newPage();
+      await pre.route(/\/src\/main\.tsx/, (route) => route.abort());
       await pre.goto(`${base}/`);
       await pre.locator('.pre-logo').waitFor({ timeout: 10_000 });
       await pre.waitForTimeout(1200);
       const a = await box(pre, '.pre-logo');
-      const preBg = await box(pre, '.pre-bg');
+      const preBg = await picture(pre, '.pre-bg');
       const preOrns = await pre.locator('.pre-orn').count();
       await pre.screenshot({ path: `${OUT}/pre-${w}.png` });
       await ctxNoJs.close();
@@ -264,8 +275,10 @@ async function main() {
       await u.page.goto(u.url('/'));
       await u.page.locator('.splash-logo').waitFor({ timeout: 20_000 });
       const b = await box(u.page, '.splash-logo');
-      const bgB = await box(u.page, '.splash-bg');
-      const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h), Math.abs(preBg.w - bgB.w), Math.abs(preBg.y - bgB.y));
+      await u.page.waitForFunction(() => (document.querySelector('.splash-bg') as HTMLImageElement | null)?.complete);
+      const bgB = await picture(u.page, '.splash-bg');
+      check(preBg.src === bgB.src, `${w}px: фон мгновенной заставки и заставки React — одна картинка (${preBg.src})`);
+      const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h), Math.abs(preBg.w - bgB.w), Math.abs(preBg.x - bgB.x), Math.abs(preBg.y - bgB.y));
       check(d <= 1, `${w}px: логотип и фон в index.html и в React совпадают до пикселя (разница ${d.toFixed(2)} px)`);
       check(preOrns === 0, `${w}px: мгновенная заставка без отдельного украшения (${preOrns})`);
       await u.context.close();

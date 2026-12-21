@@ -64,7 +64,7 @@ function LoadingUi({ onRetry }: { onRetry?: () => void }) {
     <div className="splash-card" role="status" aria-live="polite" aria-label={`${t('splash_loading')} ${pct}%`}>
       <div className="splash-row">
         <span className="splash-icon" aria-hidden>
-          <img src={iconAsset(MSG_ICONS[n]) ?? undefined} alt="" width={40} height={40} decoding="async" />
+          <img src={iconAsset(MSG_ICONS[n], 40) ?? undefined} alt="" width={40} height={40} decoding="async" />
         </span>
         <span key={n} className="splash-title line-clamp-2 min-w-0 flex-1">
           {t(`splash_msg_${n + 1}` as TKey)}

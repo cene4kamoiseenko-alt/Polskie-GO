@@ -13,7 +13,7 @@ import { useT } from '../i18n';
 import type { Me } from '../lib/types';
 import { useMe } from '../lib/queries';
 import { haptic, openLink } from '../lib/telegram';
-import { ChannelSheet } from './ChannelSheet';
+import type { ChannelSheet } from './ChannelSheet';
 import { Icon } from './Icon';
 import tgCard from '../assets/social/tg-card.webp';
 import igCard from '../assets/social/ig-card.webp';
@@ -74,16 +74,24 @@ export function inviteDue(me: Me, log: InviteLog, now: number, hidden: boolean):
 /**
  * Приглашение в канал при входе на главную: через ~1 с после загрузки открывается панель подписки.
  * Под заставкой (первый запуск за день держит её 2,4 с) главная уже собрана, но скрыта (`inert`): там таймер не запускаем —
- * иначе окно «открылось» бы невидимо и показ засчитался. После заставки главная монтируется заново — тогда и считаем.
+ * иначе окно «открылось» бы невидимо и показ засчитался. После заставки остаётся та же главная (App.tsx её не пересоздаёт,
+ * с 2026-12-21), поэтому ждём, когда с неё снимут `inert`, и только тогда считаем.
  */
 export function ChannelInvite({ blocked }: { blocked: boolean }) {
   const me = useMe().data;
   const [open, setOpen] = useState(false);
+  // Панель грузится, когда её пора показать: в стартовой загрузке её нет. Не загрузилась — окна в этот раз просто не будет.
+  const [Panel, setPanel] = useState<typeof ChannelSheet | null>(null);
   const probe = useRef<HTMLSpanElement>(null);
   const due = !!me && !blocked && !invitedThisRun && inviteDue(me, readInvite(), Date.now(), cardHidden());
   useEffect(() => {
-    if (!due || probe.current?.closest('[inert]')) return;
-    const timer = window.setTimeout(() => {
+    if (!due) return;
+    let live = true;
+    let timer = 0;
+    const invite = async () => {
+      const loaded = await import('./ChannelSheet').catch(() => null);
+      if (!live || !loaded) return;
+      setPanel(() => loaded.ChannelSheet);
       invitedThisRun = true;
       const log = readInvite();
       try {
@@ -92,13 +100,26 @@ export function ChannelInvite({ blocked }: { blocked: boolean }) {
         /* без хранилища — не чаще раза за запуск */
       }
       setOpen(true);
-    }, INVITE_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    };
+    const start = () => { timer = window.setTimeout(() => void invite(), INVITE_DELAY_MS); };
+    const holder = probe.current?.closest('[inert]');
+    const shown = holder ? new MutationObserver(() => {
+      if (holder.hasAttribute('inert')) return;
+      shown?.disconnect();
+      start();
+    }) : null;
+    if (holder) shown?.observe(holder, { attributes: true, attributeFilter: ['inert'] });
+    else start();
+    return () => {
+      live = false;
+      shown?.disconnect();
+      window.clearTimeout(timer);
+    };
   }, [due]);
   return (
     <>
       <span ref={probe} hidden />
-      <ChannelSheet open={open} onClose={() => setOpen(false)} />
+      {Panel && <Panel open={open} onClose={() => setOpen(false)} />}
     </>
   );
 }

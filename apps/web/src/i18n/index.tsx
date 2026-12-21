@@ -107,7 +107,10 @@ export function guessLang(code?: string): UiLang {
   return uiLangFor(code ?? navigator.language);
 }
 
-/** Мова з профілю, якщо вона серед мов інтерфейсу (у старих профілях могла лишитися польська), інакше — здогадка. */
+/**
+ * Мова з профілю, якщо вона серед мов інтерфейсу (у старих профілях могла лишитися польська). Поки профілю немає (заставка,
+ * немає зв'язку) — мова минулого запуску, той самий словник, що вже вантажить main.tsx; інакше — здогадка.
+ */
 export function profileLang(saved: string | undefined, code?: string): UiLang {
-  return isUiLang(saved) ? saved : guessLang(code);
+  return isUiLang(saved) ? saved : lastLang() ?? guessLang(code);
 }

@@ -86,12 +86,12 @@ export function passSeasonCover(seasonSlug: string): { src: string; srcSet: stri
   return artImage('pass', PASS_SEASON_COVER[seasonSlug]);
 }
 
-/** Файл `<dir>/<file>.webp` и его узкий вариант `@640` для srcset (`width` — ширина основного файла) или null, если файла нет. */
+/** Файл `<dir>/<file>.webp` и его узкие варианты `@640`, `@800` для srcset (`width` — ширина основного файла) или null, если файла нет. */
 export function artImage(dir: string, entry: { file: string; width: number } | undefined): { src: string; srcSet: string | undefined } | null {
   const src = entry ? pick(dir, entry.file) : null;
   if (!entry || !src) return null;
-  const small = pick(dir, `${entry.file}@640`);
-  return { src, srcSet: small ? `${small} 640w, ${src} ${entry.width}w` : undefined };
+  const small = [640, 800].flatMap((w) => { const url = pick(dir, `${entry.file}@${w}`); return url ? [`${url} ${w}w`] : []; });
+  return { src, srcSet: small.length ? [...small, `${src} ${entry.width}w`].join(', ') : undefined };
 }
 
 export const cityAsset = (slug: string) => pick('cities', slug);
@@ -127,9 +127,11 @@ export function missionSceneArt(missionSlug: string): { art: SceneArt; src: stri
 /**
  * Значки — стикер-набор владельца (листы 2026-11-28, scripts/build-sticker-icons.mjs): рисунок в белой обводке на прозрачном фоне, 256×256; читается от 24 px.
  * Прежними остались level (на щит рисуется номер), passport, food, friends, dragon, gnome. Уменьшение размера не подменяет стиль вектором.
+ * `size` — размер на экране: мелкому значку хватает файла `@144` (8 КБ вместо 19, их на главной полтора десятка; scripts/build-start-variants.mjs).
  */
-export const TILE_ICON_MIN_PX = 28;
-export const iconAsset = (name: string, _size = TILE_ICON_MIN_PX) => pick('icons', name);
+export const SMALL_ICON_PX = 144;
+export const iconAsset = (name: string, size = Infinity, dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1) =>
+  (size * Math.min(dpr, 3) <= SMALL_ICON_PX ? pick('icons', `${name}@${SMALL_ICON_PX}`) : null) ?? pick('icons', name);
 export const brandAsset = (name: string) => pick('brand', name);
 /** Детали недельной лиги владельца (scripts/build-league-art.mjs): короны, медали 1–3, пьедесталы, кубки, Бобек с кубком и телефоном, иконки приглашения. */
 export const leagueArt = (name: string) => pick('league', name);

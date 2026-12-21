@@ -1,0 +1,58 @@
+/**
+ * Рисованный банер города, у которого ещё нет фото: для Кракова — художественная сцена с заставки (Вавель, Мариацкий костёл, каменицы),
+ * для остальных — улица старого города с его памятником. Отдельный файл: фото есть почти у всех городов, а рисунок весит 40 КБ кода,
+ * и в стартовой загрузке ему не место (CityHero подгружает его, только когда фото нет).
+ */
+import { CityLayers } from './CityScenes';
+import { FarCityArt, MidCityArt, PlazaArt } from './SplashWorld';
+
+function Signpost({ name }: { name: string }) {
+  const w = Math.max(70, name.length * 11 + 26);
+  return (
+    <g transform="translate(14 22)">
+      <rect x="10" y="10" width="7" height="120" fill="#8A5A36" stroke="#2A1B10" strokeWidth="2" />
+      <path d={`M0 0 H${w} L${w + 14} 15 L${w} 30 H0 Z`} fill="#B8834F" stroke="#2A1B10" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d={`M4 6 H${w - 2}`} stroke="#D9A86E" strokeWidth="2" />
+      <text x={w / 2 + 2} y="21" textAnchor="middle" fontSize="15" fontWeight="900" fill="#3A220F" fontFamily="Nunito, system-ui, sans-serif" letterSpacing="0.5">{name.toUpperCase()}</text>
+    </g>
+  );
+}
+
+export type CityDrawingProps = { slug: string; color: string; name: string; evening?: boolean; sign?: boolean; skyline?: boolean };
+
+export function CityDrawing({ slug, color, name, evening, sign, skyline }: CityDrawingProps) {
+  const krakow = slug === 'krakow';
+  return (
+    <svg viewBox="0 0 390 240" preserveAspectRatio={skyline ? 'xMaxYMax slice' : 'xMidYMax slice'} className="absolute inset-0 h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id="ch-sky" x1="0" y1="0" x2="0" y2="1">
+          {evening ? (
+            <><stop offset="0" stopColor="#24366E" /><stop offset="0.55" stopColor="#8C5E9E" /><stop offset="1" stopColor="#F7B27A" /></>
+          ) : (
+            <><stop offset="0" stopColor="#2C92EA" /><stop offset="0.6" stopColor="#8FD0FA" /><stop offset="1" stopColor="#F2E6CF" /></>
+          )}
+        </linearGradient>
+      </defs>
+      <rect width="390" height="240" fill="url(#ch-sky)" />
+      <circle cx="350" cy="30" r="40" fill="#FFF6D0" opacity={evening ? 0.25 : 0.45} />
+      {krakow && skyline ? (
+        <g transform="translate(70 -168) scale(0.74)">
+          <FarCityArt />
+        </g>
+      ) : krakow ? (
+        <>
+          <g transform="translate(-34 -118) scale(0.6)">
+            <FarCityArt />
+          </g>
+          <g transform="translate(-8 -424) scale(0.84)">
+            <PlazaArt />
+            <MidCityArt />
+          </g>
+        </>
+      ) : (
+        <CityLayers slug={slug} color={color} />
+      )}
+      {sign && name && <Signpost name={name} />}
+    </svg>
+  );
+}

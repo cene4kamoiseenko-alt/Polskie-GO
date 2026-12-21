@@ -29,7 +29,6 @@ import { sfx } from '../lib/audio';
 import { botCanMessage, haptic, requestWriteAccessResult } from '../lib/telegram';
 import { store } from '../lib/storage';
 import { missionsQuery } from '../components/MissionCard';
-import { Scene } from '../components/Illustrations';
 import { SeasonCover } from '../components/MissionScene';
 import { RecapCard } from '../components/RecapCard';
 import { readLastCity, rememberCity } from '../lib/lastCity';
@@ -48,7 +47,8 @@ export const rankFor = (level: number) => RANKS.find(([l]) => level >= l)![1];
 
 /** Логотип для шапки: «PolskiGo» владельца (2026-11-29, стикер с белой обводкой, 2,62 : 1). Он выше прежнего вытянутого «POLSKI GO», поэтому высота 2,2 × size (при size 19 — ~42 px, ширина ~110 px: уже прежних 132 px, шапка не тесная). */
 export function Wordmark({ size = 22 }: { size?: number }) {
-  const logo = brandAsset('logo');
+  // В шапке логотип ≈ 110 px шириной: хватает узкого файла (scripts/build-start-variants.mjs).
+  const logo = (size <= 20 ? brandAsset('logo@340') : null) ?? brandAsset('logo');
   if (logo) return <img src={logo} alt="POLSKI GO" height={size * 2.2} style={{ height: size * 2.2, width: 'auto' }} draggable={false} />;
   return (
     <svg viewBox="0 0 150 30" height={size * 1.36} aria-label="POLSKI GO" role="img">

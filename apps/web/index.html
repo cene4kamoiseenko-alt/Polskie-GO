@@ -8,9 +8,50 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <!-- Заставка: спершу логотип (він малюється першим і задає FCP), потім фон (Варшава, шари власника); той самий srcset і sizes, що в <img> нижче й у Splash.tsx. -->
+    <!-- Заставка: спершу логотип (він малюється першим і задає FCP), потім фон. -->
     <link rel="preload" as="image" href="/src/assets/splash/royal/logo.webp" fetchpriority="high" />
-    <link rel="preload" as="image" href="/src/assets/splash/royal/bg.webp" imagesrcset="/src/assets/splash/royal/bg@640.webp 640w, /src/assets/splash/royal/bg.webp 941w" imagesizes="(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw" fetchpriority="low" />
+    <!-- Фон заставки и фон главной: адреса картинок со сборки (Vite подставляет хеш); браузер такие <link> не грузит. Какие нужны,
+         решает скрипт — тем же правилом, что lib/heroArt.ts, Splash.tsx и market.ts в packages/shared (ярмарка 1 декабря — 15 января,
+         сохранённый выбор фона, иначе днём Варшава, вечером Краков; вне сезона — площадь Варшавы). В сезон у заставки и главной одна
+         картинка: грузим её одну, и заставка не меняет фон на глазах. Грузится сразу, а не после скрипта приложения: на медленной
+         сети фон успевает к концу заставки. -->
+    <link rel="x-hero-art" data-hero="day" href="/src/assets/winter/warsaw.webp" />
+    <link rel="x-hero-art" data-hero="night" href="/src/assets/winter/krakow.webp" />
+    <link rel="x-hero-art" data-hero="square" href="/src/assets/home/square.webp" />
+    <link rel="x-hero-art" data-hero="splash" href="/src/assets/splash/royal/bg.webp" />
+    <link rel="x-hero-art" data-hero="splash640" href="/src/assets/splash/royal/bg@640.webp" />
+    <script>
+      (function () {
+        var url = function (name) { return document.querySelector('link[data-hero="' + name + '"]').href; };
+        // Низкий приоритет: логотип и скрипты приложения важнее, картинка идёт в оставшуюся полосу. Ссылка на объект — чтобы загрузку не отменили.
+        var load = function (src, srcset, sizes) {
+          var img = new Image();
+          img.fetchPriority = 'low';
+          img.decoding = 'async';
+          if (srcset) { img.sizes = sizes; img.srcset = srcset; }
+          img.src = src;
+          return img;
+        };
+        var scene = 'normal';
+        try {
+          var d = new Date(), m = d.getMonth(), h = d.getHours(), season = m === 11 ? d.getFullYear() : m === 0 && d.getDate() <= 15 ? d.getFullYear() - 1 : null;
+          if (season !== null) {
+            var saved = (localStorage.getItem('pg:market') || '').split('@');
+            scene = saved[1] === String(season) && /^(day|night|normal)$/.test(saved[0]) ? saved[0] : h >= 16 || h < 7 ? 'night' : 'day';
+          }
+        } catch (e) {}
+        var splash = scene === 'normal'
+          ? { src: url('splash'), srcset: url('splash640') + ' 640w, ' + url('splash') + ' 941w', sizes: '(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw' }
+          : { src: url(scene) };
+        window.__pgSplash = splash;
+        window.__pgHero = [load(splash.src, splash.srcset, splash.sizes)];
+        if (scene !== 'normal') return;
+        try {
+          var city = JSON.parse(localStorage.getItem('pg:last-city') || 'null');
+          if (!city || !city.slug || city.slug === 'warszawa') window.__pgHero.push(load(url('square')));
+        } catch (e) {}
+      })();
+    </script>
     <script>
       // Профіль (і дані головної) запитуємо одразу, паралельно із завантаженням JS: збереженим токеном і лише для того ж
       // власника, що й api.ts (authOwner). Без токена чи для іншого користувача — нічого не робимо.
@@ -45,7 +86,7 @@
       .pre-splash { --u: max(calc(100vw / 941), calc(100vh / 1672)); position: fixed; inset: 0; overflow: hidden; background: #07182c; }
       @supports (height: 100dvh) { .pre-splash { --u: max(calc(100vw / 941), calc(100dvh / 1672)); } }
       .pre-stage { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 941); height: calc(var(--u) * 1672); transform: translate(-50%, -50%); }
-      .pre-bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.3s ease-out; }
+      .pre-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s ease-out; }
       .pre-bg.on { opacity: 1; }
       /* Логотип — группа под шапкой Telegram, масштаб по ширине экрана (те же числа, что в index.css и lib/splashArt.ts). */
       .pre-brandbar { position: absolute; left: 0; right: 0; top: max(calc(var(--safe-t, 0px) + 12px), 44px); display: flex; justify-content: center; }
@@ -60,46 +101,15 @@
   </head>
   <body>
     <div id="root"><div class="pre-splash" aria-hidden="true"><div class="pre-stage">
-      <img class="pre-bg" src="/src/assets/splash/royal/bg.webp" srcset="/src/assets/splash/royal/bg@640.webp 640w, /src/assets/splash/royal/bg.webp 941w" sizes="(max-aspect-ratio: 941/1672) calc(100vh * 0.5628), 100vw" width="941" height="1672" alt="" fetchpriority="low" />
+      <img class="pre-bg" width="941" height="1672" alt="" fetchpriority="low" />
     </div>
     <div class="pre-brandbar"><div class="pre-lockup">
       <img class="pre-logo" src="/src/assets/splash/royal/logo.webp" width="900" height="343" alt="" fetchpriority="high" />
     </div></div></div></div>
     <script>
-      // Фон проявляється, коли завантажився; якщо встиг раніше, ніж дійшло до цього скрипта, — одразу. Без атрибута onload:
+      // Фон — той, що вибрав скрипт у <head>; проявляється, коли завантажився. Без атрибута onload:
       // CSP (scripts/build-cf.mjs) дозволяє вбудовані скрипти лише за хешем, а обробники в атрибутах — ні.
-      (function () { var i = document.querySelector('.pre-bg'); if (!i) return; var on = function () { i.classList.add('on'); }; if (i.complete) on(); else i.addEventListener('load', on); })();
-    </script>
-    <!-- Фон главной (за Бобеком): адреса картинок со сборки (Vite подставляет хеш); браузер такие <link> не грузит. Какая нужна,
-         решает скрипт ниже — тем же правилом, что lib/heroArt.ts и market.ts в packages/shared (ярмарка 1 декабря — 15 января,
-         сохранённый выбор фона, иначе днём Варшава, вечером Краков; вне сезона — площадь Варшавы). Грузится сразу, а не после
-         скрипта приложения (575 КБ): на медленной сети фон успевает к концу заставки, а не прорисовывается на глазах. -->
-    <link rel="x-hero-art" data-hero="day" href="/src/assets/winter/warsaw.webp" />
-    <link rel="x-hero-art" data-hero="night" href="/src/assets/winter/krakow.webp" />
-    <link rel="x-hero-art" data-hero="square" href="/src/assets/home/square.webp" />
-    <script>
-      (function () {
-        try {
-          var d = new Date(), m = d.getMonth(), h = d.getHours(), season = m === 11 ? d.getFullYear() : m === 0 && d.getDate() <= 15 ? d.getFullYear() - 1 : null, scene = 'normal';
-          if (season !== null) {
-            var saved = (localStorage.getItem('pg:market') || '').split('@');
-            scene = saved[1] === String(season) && /^(day|night|normal)$/.test(saved[0]) ? saved[0] : h >= 16 || h < 7 ? 'night' : 'day';
-          }
-          if (scene === 'normal') {
-            var city = JSON.parse(localStorage.getItem('pg:last-city') || 'null');
-            if (city && city.slug && city.slug !== 'warszawa') return;
-            scene = 'square';
-          }
-          var link = document.querySelector('link[data-hero="' + scene + '"]');
-          if (!link) return;
-          // Низкий приоритет: скрипты приложения важнее, картинка идёт в оставшуюся полосу. Ссылка на объект — чтобы загрузку не отменили.
-          var img = new Image();
-          img.fetchPriority = 'low';
-          img.decoding = 'async';
-          img.src = link.href;
-          window.__pgHero = img;
-        } catch (e) {}
-      })();
+      (function () { var i = document.querySelector('.pre-bg'), a = window.__pgSplash; if (!i || !a) return; i.addEventListener('load', function () { i.classList.add('on'); }); if (a.srcset) { i.sizes = a.sizes; i.srcset = a.srcset; } i.src = a.src; })();
     </script>
     <!-- Офіційний SDK Telegram Mini Apps (після розмітки: заставку видно одразу) -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>

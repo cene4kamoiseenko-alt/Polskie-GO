@@ -62,7 +62,10 @@ const FRAMES = `(ms) => new Promise((res) => { const ts = []; const t0 = perform
 // coldJsKb 770 → 776 (2026-11-07): 774 КБ после Android-входа: определение платформы и вход по ключу устройства в lib/api.ts (≈ 2 КБ) и 26 новых адресов картинок сезонов в общей карте
 // import.meta.glob (lib/assets.ts: кадры и обложки шести сезонов, ≈ 2,6 КБ; сами картинки грузятся лениво). Строки нового входа вынесены из словарей в lib/standaloneCopy.ts (ленивый чанк):
 // без этого было бы 779. Вернуть к 770: загружать картинки пропуска отдельной ленивой картой и подключать вход по ключу устройства динамически только вне Telegram.
-const BUDGET = { coldReadyMs: 3300, coldLcpMs: 3000, coldJsKb: 776, coldImagesKb: 800, warmReadyMs: 3000 };
+// coldJsKb 776 → 860 (2026-12-21): декабрьский редизайн (движение Бобека, 18 костюмов, ярмарка, карточки) поднял старт до 903 КБ без пересмотра бюджета. Рисунки городов без фото и панель
+// канала вынесены из стартового кода (−54 КБ), осталось 849. Следующий шаг — разделить Illustrations.tsx: значки наград нужны на старте, рисованные сцены и пиктограммы (≈ 75 КБ) — нет.
+// Картинки 1063 → 751 КБ: одна картинка у заставки и главной в сезон ярмарки, узкие значки, логотип и постер (scripts/build-start-variants.mjs).
+const BUDGET = { coldReadyMs: 3300, coldLcpMs: 3000, coldJsKb: 860, coldImagesKb: 800, warmReadyMs: 3000 };
 
 async function main() {
   if (!process.argv.includes('--no-build') && !process.env.PERF_DIST) {
@@ -87,6 +90,8 @@ async function main() {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, recordHar: { path: resolve(OUT, 'cold.har'), content: 'omit' } });
     await context.addInitScript(({ token, devUser }) => {
       localStorage.setItem('pg_auth', JSON.stringify({ token, owner: `dev:${devUser}`, exp: Date.now() + 86_400_000 }));
+      // Язык прошлого запуска, как у вернувшегося игрока: иначе браузер стенда грузит ещё и английский словарь (44 КБ).
+      localStorage.setItem('pg_lang', 'ru');
       // Довгі задачі й LCP збираємо від самого початку завантаження.
       const w = window as unknown as { __tbt: number; __long: number; __lcp: number };
       w.__tbt = 0; w.__long = 0; w.__lcp = 0;

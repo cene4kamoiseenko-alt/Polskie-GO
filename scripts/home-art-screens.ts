@@ -101,12 +101,12 @@ async function main() {
       if (!route) check(false, `${tag}: маршрут waw-powitania найден`);
       else {
         await u.go(`/lesson/${route.lessons[0].id}`, '[data-action="start"]');
-        // Урок города: панорама города и Бобек игрока поверх (его образ виден в уроке), векторной MIESZKANIE нет.
+        // Урок города: фото урока (или панорама города), а под ним — Бобек игрока в его образе; векторной MIESZKANIE нет.
         const introStage = u.page.locator('.lesson-stage').first();
         check((await introStage.locator('svg[viewBox="0 0 360 170"]').count()) === 0, `${tag} вступление урока в городе: векторной MIESZKANIE нет`);
-        check((await introStage.locator('[data-look]').count()) === 1, `${tag} вступление урока в городе: Бобек игрока в его образе`);
+        check((await u.page.locator('[data-look]').count()) === 1, `${tag} вступление урока в городе: Бобек игрока в его образе`);
         const pano = await introStage.locator('img').first().evaluate((el: HTMLImageElement) => ({ ok: el.complete && el.naturalWidth > 0, src: el.currentSrc.split('/').pop() || '' })).catch(() => ({ ok: false, src: '' }));
-        check(pano.ok && /warszawa/.test(pano.src), `${tag} вступление: панорама Варшавы (${pano.src})`);
+        check(pano.ok && /warszawa|lekcja/.test(pano.src), `${tag} вступление: фото урока или панорама Варшавы (${pano.src})`);
         if (w === 390) await u.page.screenshot({ path: `${OUT}/intro-${w}.png` });
         await u.go(`/learn?city=${encodeURIComponent((journey.cities.find((c) => c.slug === 'warszawa') as unknown as { id: string }).id)}`, '.location-card');
         const thumbs = await u.page.locator('.location-card img[src*="home-keys"]').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0));
