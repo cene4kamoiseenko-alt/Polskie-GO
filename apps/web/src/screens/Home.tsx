@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from '../lib/motion';
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT, type TKey } from '../i18n';
@@ -226,7 +226,11 @@ function WeekStrip() {
   // Раньше нажатие вело в профиль, где о серии почти ничего нет (владелец 2026-11-15) — теперь панель серии прямо здесь.
   const [streakOpen, setStreakOpen] = useState(false);
   const toast = useToast();
-  const fmt = (day: string, weekday: 'short' | 'long') => new Intl.DateTimeFormat(lang, { weekday, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+  const weekdays = useMemo(() => ({
+    short: new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }),
+    long: new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }),
+  }), [lang]);
+  const fmt = (day: string, weekday: 'short' | 'long') => weekdays[weekday].format(new Date(`${day}T12:00:00Z`));
   const letter = (day: string) => fmt(day, 'short').slice(0, 2);
 
   // Пик дня: цель выполнена — один раз за день конфетти и вибрация, когда игрок видит главную (обычно сразу после урока).
@@ -292,14 +296,9 @@ function WeekStrip() {
               aria-pressed={sel}
               aria-label={d ? `${fmt(d.day, 'long')}: ${d.xp} XP` : undefined}
             >
-              <motion.span
-                className={cx('week-dot', on && 'is-on', today && 'is-today', sel && 'is-picked')}
-                initial={reduce || !d ? false : { scale: 0.55, opacity: 0 }}
-                animate={{ scale: sel ? 1.12 : 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 22, delay: stats.data && !sel ? i * 0.045 : 0 }}
-              >
+              <span className={cx('week-dot', on && 'is-on', today && 'is-today', sel && 'is-picked')}>
                 {on && <Icon name="check" size={14} strokeWidth={3.4} />}
-              </motion.span>
+              </span>
               <span className={cx('text-[10.5px] font-black uppercase leading-none', today || sel ? 'text-[var(--text)]' : 'muted')}>{d ? letter(d.day) : '·'}</span>
             </button>
           );

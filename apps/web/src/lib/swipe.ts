@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 
 /**
  * Свайпи (2026-10-31, запит власника «додай свайпи там, де доречно»). Лише сенсорні жести: на комп'ютері лишаються кнопки.
@@ -29,8 +29,12 @@ type Handlers = { onLeft?: () => void; onRight?: () => void; onDrag?: (dx: numbe
 export function useSwipe(handlers: Handlers, min = 56) {
   const latest = useRef(handlers);
   latest.current = handlers;
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => {
+  // React detaches a callback ref with null, including when a loading
+  // placeholder replaces the swipe zone. Attaching listeners needs no render.
+  const detach = useRef<() => void>();
+  return useCallback((el: HTMLElement | null) => {
+    detach.current?.();
+    detach.current = undefined;
     if (!el) return;
     el.setAttribute('data-swipe-zone', '');
     let g: { x: number; y: number; t: number; axis: 'x' | 'y' | null } | null = null;
@@ -73,15 +77,14 @@ export function useSwipe(handlers: Handlers, min = 56) {
     el.addEventListener('touchmove', move, { passive: true });
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', cancel);
-    return () => {
+    detach.current = () => {
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);
       el.removeEventListener('touchcancel', cancel);
       el.removeAttribute('data-swipe-zone');
     };
-  }, [el, min]);
-  return setEl;
+  }, [min]);
 }
 
 /**

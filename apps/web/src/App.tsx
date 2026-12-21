@@ -135,6 +135,33 @@ function prefetchScreens() {
   idle(() => wave(0));
 }
 
+// Only the boot timers need the global request count. Keep unrelated query
+// changes from rendering the current screen and navigation again.
+function IdleFeatures() {
+  const [ready, setReady] = useState(false);
+  return ready ? (
+    <Suspense fallback={null}><PullToRefresh /></Suspense>
+  ) : (
+    <WaitForIdle onReady={setReady} />
+  );
+}
+
+function WaitForIdle({ onReady }: { onReady: (ready: boolean) => void }) {
+  const fetching = useIsFetching();
+  useEffect(() => {
+    if (fetching > 0) return;
+    // The gap between /me and the initial screen requests is also idle.
+    // Wait for a continuous quiet window before starting the other chunks.
+    const prefetch = setTimeout(prefetchScreens, 600);
+    const refresh = setTimeout(() => onReady(true), 1500);
+    return () => {
+      clearTimeout(prefetch);
+      clearTimeout(refresh);
+    };
+  }, [fetching, onReady]);
+  return null;
+}
+
 export function App() {
   const me = useMe();
   const loc = useLocation();
@@ -173,24 +200,6 @@ export function App() {
     const route = takeLaunchRoute();
     if (route) nav(route, { replace: true });
   }, [me.data?.onboarded, nav]);
-
-  // Передзавантаження екранів — лише коли перший екран отримав свої дані: 600 мс поспіль без запитів у польоті.
-  // Між відповіддю /me і запитами головної теж є «тиша» — без паузи чанки уроку й навчання (≈100 КБ) змагалися б
-  // за мережу із запитами головної (замір npm run perf, 2026-10-31).
-  const fetching = useIsFetching();
-  useEffect(() => {
-    if (!me.data?.onboarded || fetching > 0) return;
-    const timer = setTimeout(prefetchScreens, 600);
-    return () => clearTimeout(timer);
-  }, [me.data?.onboarded, fetching]);
-
-  // Жест «потянуть вниз — обновить» подключаем, когда экран загрузил свои данные и стало тихо (как и предзагрузку экранов).
-  const [pullReady, setPullReady] = useState(false);
-  useEffect(() => {
-    if (pullReady || !me.data?.onboarded || fetching > 0) return;
-    const timer = setTimeout(() => setPullReady(true), 1500);
-    return () => clearTimeout(timer);
-  }, [pullReady, me.data?.onboarded, fetching]);
 
   const showNav = TAB_ROUTES.includes(loc.pathname);
   const reduced = me.data?.settings.reducedMotion;
@@ -381,11 +390,7 @@ export function App() {
           <ToastProvider>
             <div className="safe-top mx-auto min-h-full max-w-xl">{shown}</div>
             <EdgeSwipeBack />
-            {pullReady && (
-              <Suspense fallback={null}>
-                <PullToRefresh />
-              </Suspense>
-            )}
+            {me.data?.onboarded && <IdleFeatures />}
           </ToastProvider>
         </MotionConfig>
       </LazyMotion>

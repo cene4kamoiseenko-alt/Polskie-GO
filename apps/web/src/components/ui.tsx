@@ -1,5 +1,5 @@
 /** Базові компоненти дизайн-системи. */
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from '../lib/motion';
+import { AnimatePresence, motion, useDragControls } from '../lib/motion';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useT, type TKey } from '../i18n';
@@ -415,7 +415,6 @@ const navArt = (name: string) => pick('nav', name);
 export function BottomNav({ badge }: { badge?: Partial<Record<string, number>> }) {
   const { t } = useT();
   const loc = useLocation();
-  const reduce = useReducedMotion();
   return (
     <nav className="app-nav fixed inset-x-0 bottom-0 z-40">
       <div className="app-nav-dock mx-auto flex max-w-xl justify-around px-1">
@@ -435,15 +434,9 @@ export function BottomNav({ badge }: { badge?: Partial<Record<string, number>> }
               {active && <span className="nav-indicator" aria-hidden />}
               <span className="relative grid h-10 w-12 place-items-center">
                 {/* Значки владельца (растр), как во всей игре; неактивные приглушены, активный — в цвете, приподнят и «подпрыгивает» при выборе. */}
-                <motion.span
-                  key={active ? 'on' : 'off'}
-                  className={cx('nav-art relative', active ? 'is-on' : 'is-off')}
-                  initial={active && !reduce ? { scale: 0.82, y: 2 } : false}
-                  animate={{ scale: active ? 1.06 : 1, y: active ? -2 : 0 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 15 }}
-                >
+                <span className={cx('nav-art relative', active ? 'is-on' : 'is-off')}>
                   {navArt(tab.art) ? <img src={navArt(tab.art)!} alt="" width={30} height={30} decoding="async" draggable={false} /> : <Icon name={tab.icon} size={24} strokeWidth={active ? 2.4 : 2} />}
-                </motion.span>
+                </span>
               </span>
               <span className={cx('text-[11px] leading-none', active ? 'font-black' : 'font-bold')}>{t(tab.key)}</span>
               {!!badge?.[tab.id] && <span className="absolute right-[22%] top-2 h-2.5 w-2.5 rounded-full bg-pl-red ring-2 ring-[var(--bg-elev)]" />}

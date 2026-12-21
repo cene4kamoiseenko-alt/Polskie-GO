@@ -73,6 +73,12 @@ button.chip.chip-on,.chip-tab.is-active,.study-switch-pill {background:#2857ba;c
 .nav-tab .nav-art {filter:none}
 .nav-tab .nav-art img {width:27px;height:27px}
 .nav-tab .nav-art.is-off {opacity:.85}
+.nav-tab .nav-art.is-on {transform:translateY(-2px) scale(1.06)}
+.week-dot.is-picked {transform:scale(1.12)}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .nav-tab .nav-art,
+  html:not(.reduced-motion) .week-dot {transition:transform .19s cubic-bezier(.2,1.5,.4,1), opacity .12s}
+}
 .nav-tab>span.relative {height:32px}
 .nav-tab>span.relative>span.absolute {background:none}
 @media(min-width:600px){
