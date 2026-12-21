@@ -12,6 +12,7 @@ import { Card, EmptyState, ErrorState, useToast, ScreenHeader, Sheet, Skeleton, 
 import { Icon } from '../components/Icon';
 
 const FILTERS = ['all', 'mine', 'learned', 'favorites', 'due'] as const;
+const LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2'] as const;
 
 export default function DictionaryScreen() {
   const { t, tr } = useT();
@@ -23,6 +24,7 @@ export default function DictionaryScreen() {
   const [debounced, setDebounced] = useState(search);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [topic, setTopic] = useState<string | null>(null);
+  const [level, setLevel] = useState<(typeof LEVELS)[number] | null>(null);
   const [open, setOpen] = useState<VocabEntry | null>(null);
   // Свайп по списку листает фильтры (Все → Мои → Выученные → Избранные → К повторению), как вкладки в Квестах.
   const swipe = useTabSwipe(FILTERS, filter, (k) => { haptic.select(); setFilter(k); });
@@ -34,12 +36,13 @@ export default function DictionaryScreen() {
 
   const topics = useQuery({ queryKey: ['topics'], queryFn: () => api<{ key: string; name: never }[]>('/vocab/topics'), staleTime: Infinity });
   const list = useInfiniteQuery({
-    queryKey: ['vocab', debounced, filter, topic],
+    queryKey: ['vocab', debounced, filter, topic, level],
     initialPageParam: '' as string,
     queryFn: ({ pageParam, signal }) => {
       const q = new URLSearchParams({ filter });
       if (debounced) q.set('search', debounced);
       if (topic) q.set('topic', topic);
+      if (level) q.set('cefr', level);
       if (pageParam) q.set('cursor', pageParam);
       return api<{ items: VocabEntry[]; nextCursor: string | null }>(`/vocab?${q}`, { signal });
     },
@@ -76,6 +79,13 @@ export default function DictionaryScreen() {
           {FILTERS.map((f) => (
             <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cx('chip shrink-0', filter === f && 'chip-on')}>
               {t(`dict_filter_${f}` as TKey)}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2" role="group" aria-label={t('dict_level')} data-dict-levels>
+          {LEVELS.map((l) => (
+            <button key={l} aria-pressed={level === l} onClick={() => { haptic.select(); setLevel(level === l ? null : l); }} className={cx('chip flex-1 justify-center text-xs', level === l && 'chip-on')}>
+              {l}
             </button>
           ))}
         </div>

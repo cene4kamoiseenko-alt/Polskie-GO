@@ -769,6 +769,7 @@ export const uk = {
   dict_filter_favorites: 'Обрані',
   dict_filter_due: 'На повторення',
   dict_topics: 'Теми',
+  dict_level: 'Рівень',
   dict_empty: 'Нічого не знайдено',
   dict_forms: 'Форми',
   dict_examples: 'Приклади',
@@ -783,6 +784,8 @@ export const uk = {
   pos_pron: 'займенник',
   pos_phrase: 'фраза',
   pos_interj: 'вигук',
+  pos_conj: 'сполучник',
+  pos_prep: 'прийменник',
   pos_particle: 'частка',
 
   // Іспити
