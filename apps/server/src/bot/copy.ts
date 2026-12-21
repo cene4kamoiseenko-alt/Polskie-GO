@@ -91,7 +91,7 @@ const ru: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
-      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, все с озвучкой.`),
+      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, большинство — с озвучкой.`),
       '',
       'Я Бобек! 🦫 Твой друг и проводник по Польше.',
       '',
@@ -118,7 +118,7 @@ const ru: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
-      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, все с озвучкой.`),
+      sentWord(v, (pl, tr, n) => `📩 Тебе прислали слово ${pl} — ${tr}. Здесь таких больше ${n}, большинство — с озвучкой.`),
       '',
       'Бобек рад тебя видеть. Продолжим там, где остановились?',
       v.lesson && `📍 Следующий урок: «${h(v.lesson.title)}» — ${h(v.lesson.city)}`,
@@ -352,7 +352,7 @@ const uk: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
-      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, усі з озвучкою.`),
+      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, більшість — з озвучкою.`),
       '',
       'Я Бобек! 🦫 Твій друг і провідник Польщею.',
       '',
@@ -379,7 +379,7 @@ const uk: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
-      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, усі з озвучкою.`),
+      sentWord(v, (pl, tr, n) => `📩 Тобі надіслали слово ${pl} — ${tr}. Тут таких понад ${n}, більшість — з озвучкою.`),
       '',
       'Бобек радий тебе бачити. Продовжимо там, де зупинилися?',
       v.lesson && `📍 Наступний урок: «${h(v.lesson.title)}» — ${h(v.lesson.city)}`,
@@ -613,7 +613,7 @@ const en: LangCopy = {
   start: (v) => ({
     text: lines(
       `🇵🇱 Cześć${nm(v)}! 👋`,
-      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, all with audio.`),
+      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, most of them with audio.`),
       '',
       'I’m Bobek! 🦫 Your friend and guide around Poland.',
       '',
@@ -640,7 +640,7 @@ const en: LangCopy = {
   startBack: (v) => ({
     text: lines(
       `🇵🇱 Witaj z powrotem${nm(v)}! 🦫`,
-      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, all with audio.`),
+      sentWord(v, (pl, tr, n) => `📩 Someone sent you the word ${pl} — ${tr}. There are over ${n} like it here, most of them with audio.`),
       '',
       'Bobek is happy to see you. Shall we pick up where we left off?',
       v.lesson && `📍 Next lesson: “${h(v.lesson.title)}” — ${h(v.lesson.city)}`,

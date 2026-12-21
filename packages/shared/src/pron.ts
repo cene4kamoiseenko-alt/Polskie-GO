@@ -6,6 +6,8 @@
  *    у кінці слова ę → ɛ, ą → ɔ̃; перед щілинними — носовий голосний;
  *  - уподібнення за дзвінкістю в межах слова і з прийменниками w/z; w/rz після глухого оглушуються;
  *    дзвінкі в кінці слова оглушуються; ł між приголосним і приголосним/кінцем випадає (jabłko, mógł);
+ *  - прийменники на дзвінкий (od, bez, pod, przez…) вимовляються разом із наступним словом: перед голосним, сонорним і дзвінким
+ *    лишаються дзвінкими (bez mięsa, od razu, pod domem), перед глухим оглушуються (bez cukru);
  *  - наголос на передостанньому складі (винятки на кшталт muzyka/byliśmy не враховано).
  * Кирилиця — лише наближення (позначається «≈») і ніколи не озвучується польським голосом.
  */
@@ -82,8 +84,8 @@ function parse(word: string): Seg[] {
   return out;
 }
 
-/** Уподібнення, носові, оглушення в межах фонетичного слова (з прийменником w/z). */
-function shape(segs: Seg[]): Seg[] {
+/** Уподібнення, носові, оглушення в межах фонетичного слова (з прийменником w/z). after — перший звук слова, що вимовляється разом із цим (прийменники). */
+function shape(segs: Seg[], after?: Seg): Seg[] {
   let s = segs.map((x) => ({ ...x }));
   // ł після проривного перед приголосним або в кінці випадає: jabłko [ˈjapkɔ], mógł [muk] (але pomysł — [w]).
   const PLOSIVES = ['p', 'b', 't', 'd', 'k', 'ɡ', 'kʲ', 'ɡʲ'];
@@ -118,7 +120,8 @@ function shape(segs: Seg[]): Seg[] {
     else if (!voiceless(next.p) && s[i].p in VOICE) s[i].p = VOICE[s[i].p];
   }
   // Оглушення в кінці слова (уся кінцева група шумних).
-  for (let i = s.length - 1; i >= 0 && isObstruent(s[i]); i--) if (s[i].p in DEVOICE) s[i].p = DEVOICE[s[i].p];
+  const voicedAfter = !!after && !(isObstruent(after) && voiceless(after.p));
+  if (!voicedAfter) for (let i = s.length - 1; i >= 0 && isObstruent(s[i]); i--) if (s[i].p in DEVOICE) s[i].p = DEVOICE[s[i].p];
   // ć/dź перед dzi/ci зливаються з ним в один звук: pięćdziesiąt [pʲjɛɲˈd͡ʑɛɕɔnt], sześćdziesiąt (czczo, dżdżownica — без змін).
   return s.filter((x, i) => !((x.p === 'd͡ʑ' || x.p === 't͡ɕ') && s[i + 1]?.p === x.p));
 }
@@ -147,17 +150,23 @@ const LETTER_NAMES: Record<string, string> = {
   b: 'be', c: 'ce', ć: 'cie', d: 'de', f: 'ef', g: 'gie', h: 'ha', j: 'jot', k: 'ka', l: 'el', ł: 'eł', m: 'em', n: 'en', ń: 'eń',
   p: 'pe', q: 'ku', r: 'er', s: 'es', ś: 'eś', t: 'te', v: 'fał', w: 'wu', x: 'iks', z: 'zet', ź: 'ziet', ż: 'żet',
 };
-/** Абревіатура без голосних (CV, SMS, NFZ) читається по буквах; з голосними (PESEL, ZUS) — як слово; XX, XV — римські числа. */
-const isSpelled = (w: string) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() && [...w.toLowerCase()].every((c) => c in LETTER_NAMES) && !/^[XVLM]+$/.test(w);
+const VOWEL_NAMES: Record<string, string> = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', y: 'igrek' };
+/** Абревіатури з голосними, які теж читаються по буквах (решта з голосними — як слово: PESEL, ZUS, NIP). */
+const SPELLED_WITH_VOWELS = new Set(['OC', 'AC', 'UE', 'USA', 'AGH', 'UJ']);
+/** Абревіатура без голосних (CV, SMS, NFZ) читається по буквах; з голосними (PESEL, ZUS) — як слово, крім списку вище; XX, XV — римські числа. */
+const isSpelled = (w: string) => SPELLED_WITH_VOWELS.has(w) || w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() && [...w.toLowerCase()].every((c) => c in LETTER_NAMES) && !/^[XVLM]+$/.test(w);
 
 /** Абревіатура: кожна літера — окремий склад зі своїми уподібненнями, наголос на останній (en-ef-ZET). */
 function spelled(word: string): PronWord {
-  const pieces = [...word.toLowerCase()].map((c) => shape(parse(LETTER_NAMES[c])));
+  const pieces = [...word.toLowerCase()].map((c) => shape(parse(LETTER_NAMES[c] ?? VOWEL_NAMES[c])));
   const parts: number[] = [];
   let at = 0;
   for (const piece of pieces.slice(0, -1)) parts.push((at += piece.length));
   return { segs: pieces.flat(), stress: at, parts, sep: '-' };
 }
+
+/** Прийменники на дзвінкий приголосний: кінець залежить від першого звука наступного слова (w/z — перед абревіатурою, решту разів вони приєднані). */
+const VOICED_PREPS = new Set(['w', 'z', 'od', 'bez', 'pod', 'nad', 'przed', 'przez', 'spod', 'znad', 'sprzed', 'ponad', 'poprzez']);
 
 /** Фонетичні слова: прийменники w/z приєднуються до наступного слова. */
 export function polishPron(text: string): PronWord[] {
@@ -171,14 +180,18 @@ export function polishPron(text: string): PronWord[] {
       i++;
     } else units.push([w]);
   }
-  return units.map((u) => {
-    if (!Array.isArray(u)) return u;
+  const done: PronWord[] = [];
+  // З кінця: прийменнику потрібен перший звук уже розібраного наступного слова.
+  for (let n = units.length - 1; n >= 0; n--) {
+    const u = units[n];
+    if (!Array.isArray(u)) { done.unshift(u); continue; }
     const parsed = u.map(parse);
-    const segs = shape(parsed.flat());
+    const segs = shape(parsed.flat(), VOICED_PREPS.has(u[u.length - 1]) ? done[0]?.segs[0] : undefined);
     // Межі слів усередині одиниці (для кирилиці з пробілом після прийменника).
     const parts = parsed.length > 1 ? [parsed[0].length] : [];
-    return { segs, stress: stressAt(segs), parts };
-  });
+    done.unshift({ segs, stress: stressAt(segs), parts });
+  }
+  return done;
 }
 
 /** Широка транскрипція IPA без дужок: «d͡ʑɛɲ ˈdɔbrɨ». */

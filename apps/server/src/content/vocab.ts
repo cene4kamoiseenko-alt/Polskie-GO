@@ -28,6 +28,10 @@ import { ZAKOPANE_VOCAB } from './vocab-zakopane';
 import { LODZ_VOCAB } from './vocab-lodz';
 import { WROCLAW_VOCAB } from './vocab-wroclaw';
 import { ESCAPE_VOCAB } from './vocab-escape';
+import { PEOPLE_B_VOCAB } from './vocab-b-people';
+import { WORK_B_VOCAB } from './vocab-b-work';
+import { LIFE_B_VOCAB } from './vocab-b-life';
+import { WORLD_B_VOCAB } from './vocab-b-world';
 
 export type VocabSeed = {
   pl: string;
@@ -344,4 +348,8 @@ export const VOCAB: VocabSeed[] = [
   ...ZAKOPANE_VOCAB,
   ...WROCLAW_VOCAB,
   ...ESCAPE_VOCAB,
+  ...PEOPLE_B_VOCAB,
+  ...WORK_B_VOCAB,
+  ...LIFE_B_VOCAB,
+  ...WORLD_B_VOCAB,
 ];

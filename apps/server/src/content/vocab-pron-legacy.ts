@@ -287,4 +287,8 @@ export const LEGACY_PRON: [pl: string, pos: string, from: string][] = [
   ['późno', 'adv', 'пужно'],
   ['zapraszać', 'verb', 'запрашач'],
   ['CV', 'noun', 'це-фау'],
+  // 2026-12-21: прийменники od/bez перед голосним і дзвінким лишаються дзвінкими (у БД — значення з 19 грудня).
+  ['bez mięsa', 'phrase', 'бес м’єнса'],
+  ['od zaraz', 'phrase', 'от зарас'],
+  ['odstąpić od umowy', 'phrase', 'отстомпіць от умови'],
 ];

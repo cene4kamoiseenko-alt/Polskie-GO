@@ -324,7 +324,13 @@ describe('Польська вимова: IPA за правилами напис�
     ['drogi', 'ˈdrɔɡʲi'],
     ['trzydzieści', 'tʂɨˈd͡ʑɛɕt͡ɕi'],
     ['wegetariański', 'vɛɡɛtaˈrjaɲskʲi'],
-    ['bez mięsa', 'bɛs ˈmjɛ̃sa'],
+    // Прийменник на дзвінкий: перед сонорним, голосним і дзвінким — дзвінкий, перед глухим — глухий; наголос лишається на іменнику.
+    ['bez mięsa', 'bɛz ˈmjɛ̃sa'],
+    ['od razu', 'ɔd ˈrazu'],
+    ['bez cukru', 'bɛs ˈt͡sukru'],
+    ['przez las', 'pʂɛz las'],
+    ['bez wstydu', 'bɛs ˈfstɨdu'],
+    ['z USA', 'z uɛsˈa'],
     ['rozkład jazdy', 'ˈrɔskwat ˈjazdɨ'],
     ['zaświadczenie', 'zaɕfjatˈt͡ʂɛɲɛ'],
     ['z ketchupem', 'skɛˈt͡ʂupɛm'],
@@ -335,6 +341,7 @@ describe('Польська вимова: IPA за правилами напис�
     // Абревіатура без голосних — по буквах, наголос на останній; PESEL — як слово.
     ['NFZ', 'ɛnɛfˈzɛt'],
     ['PESEL', 'ˈpɛsɛl'],
+    ['OC', 'ɔˈt͡sɛ'],
   ];
   for (const [pl, ipa] of cases) it(pl, () => expect(polishIpa(pl)).toBe(ipa));
 });

@@ -162,7 +162,7 @@ describe('отправленная карточка и переход по не�
     const id = 7108;
     await hook({ update_id: ++upd, message: { message_id: upd, chat: { id, type: 'private' }, from: { id, first_name: 'Оля', language_code: 'uk' }, text: `/start w_${code}` } });
     const card = calls.find((c: TgCall) => c.method === 'sendPhoto')!;
-    expect(String(card.params.caption)).toContain('📩 Тобі надіслали слово <b>dziękuję</b> — дякую. Тут таких понад 1500');
+    expect(String(card.params.caption)).toContain(`📩 Тобі надіслали слово <b>dziękuję</b> — дякую. Тут таких понад ${Math.floor(VOCAB.length / 100) * 100}, більшість — з озвучкою.`);
     const urls = (card.params.reply_markup.inline_keyboard as { web_app?: { url: string } }[][]).flat().flatMap((b) => b.web_app?.url ?? []);
     expect(urls.some((u) => u.includes('startapp=inline'))).toBe(true);
     const src = await db.select().from(userSources).where(eq(userSources.telegramId, id));

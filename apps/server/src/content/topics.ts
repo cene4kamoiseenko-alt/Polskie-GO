@@ -41,4 +41,11 @@ export const TOPICS: Record<string, I18n> = {
   nature: t('Природа', 'Природа', 'Nature'),
   sport: t('Спорт', 'Спорт', 'Sport'),
   holidays: t('Свята й традиції', 'Праздники и традиции', 'Holidays & traditions'),
+  feelings: t('Почуття й характер', 'Чувства и характер', 'Feelings & character'),
+  opinion: t('Думка й суперечка', 'Мнение и спор', 'Opinions & arguments'),
+  society: t('Суспільство й новини', 'Общество и новости', 'Society & news'),
+  education: t('Навчання', 'Учёба', 'Education'),
+  tech: t('Телефон та інтернет', 'Телефон и интернет', 'Phone & internet'),
+  culture: t('Культура', 'Культура', 'Culture'),
+  weather: t('Погода', 'Погода', 'Weather'),
 };

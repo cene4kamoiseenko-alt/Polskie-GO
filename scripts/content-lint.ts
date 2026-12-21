@@ -179,6 +179,12 @@ const PLAIN_OK: Record<string, string[]> = {
     'zak-7-opinia#0 potrzebuje', 'zak-7-opinia#3 zaleta', 'zak-8-pozegnanie#0 pomoc', 'zak-8-pozegnanie#9 pomoc', 'zak-8-pozegnanie#10 pomoc',
     'zak-boss#7 zaleta',
   ],
+  'Після словника B1–B2 (форми szkołę, dobrą, firmą, swoją у прикладах): тут місцевий «w szkole», називний «firma», вигук «Dobra, …» або навмисний дистрактор': [
+    'lodz-2-dwuznaki#0 szkole', 'lodz-4-oni-one#4 szkole', 'lodz-4-oni-one#10 szkole', 'opo-1-siema#0 dobra', 'opo-1-siema#7 dobra', 'opo-1-siema#9 dobra',
+    'opo-boss#7 dobra', 'opo-boss#11 dobra', 'pzn-6-targi#0 firma', 'pzn-6-targi#11 firma', 'pzn-boss#7 firma', 'szc-1-ogloszenie#0 firma',
+    'szc-boss#5 firma', 'gdy-1-grac#6 szkole', 'byd-3-dziecinstwo#0 szkole', 'byd-3-dziecinstwo#7 szkole', 'tor-3-zamiary#0 firma', 'tor-4-kariera#8 swoja',
+    'tor-5-wakacje#7 firma', 'kie-8-legenda#10 dobra',
+  ],
   'Вправа на розрізнення літер: варіант без діакритики — навмисний дистрактор (ż / z, rz / r)': [
     'lodz-1-alfabet#6 zaba', 'lodz-2-dwuznaki#2 reka', 'lodz-boss#1 reka',
   ],

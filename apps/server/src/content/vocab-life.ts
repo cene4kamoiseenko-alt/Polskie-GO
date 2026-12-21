@@ -35,7 +35,7 @@ export const LIFE_VOCAB: VocabSeed[] = [
   w('ruskie', 'adj', 'руські (pierogi з картоплею і сиром)', 'русские (pierogi с картошкой и творогом)', 'ruskie (potato & cheese pierogi)', 'рускє', ['pierogi', 'food']),
   w('z mięsem', 'phrase', 'з м\'ясом', 'с мясом', 'with meat', 'з м’єнсем', ['pierogi', 'food']),
   w('z kapustą i grzybami', 'phrase', 'з капустою і грибами', 'с капустой и грибами', 'with cabbage and mushrooms', 'с капустон і ґжибамі', ['pierogi', 'food']),
-  w('bez mięsa', 'phrase', 'без м\'яса', 'без мяса', 'without meat', 'бес м’єнса', ['pierogi', 'food']),
+  w('bez mięsa', 'phrase', 'без м\'яса', 'без мяса', 'without meat', 'без м’єнса', ['pierogi', 'food']),
   w('gotowane', 'adj', 'варені', 'варёные', 'boiled', 'ґотоване', ['pierogi', 'food']),
   w('smażone', 'adj', 'смажені', 'жареные', 'fried', 'смажоне', ['pierogi', 'food']),
   w('porcja', 'noun', 'порція', 'порция', 'portion', 'порц’я', ['pierogi', 'restaurants'], { acc: 'porcję' }),
