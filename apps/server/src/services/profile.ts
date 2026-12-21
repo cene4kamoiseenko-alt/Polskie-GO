@@ -13,7 +13,7 @@ import { giftKey, giftKeys } from './premium-gift';
 import { libraryEnabled, libraryFingerprint, libraryVoice } from './audio-library';
 import { audioGenerationMode } from './audio-policy';
 import { activeSubWhere } from './premium';
-import { outfit } from './shop';
+import { profileOutfit } from './shop';
 import { unseenLeagueAward } from './league';
 import { activeLessonProgress } from './active-lesson';
 import { comebackOffer } from './comeback';
@@ -47,7 +47,7 @@ export async function getMe(userId: string) {
       db.select({ n: sql<number>`(SELECT count(*) FROM user_achievements WHERE user_id = ${userId} AND seen = 0) + (SELECT count(*) FROM user_badges WHERE user_id = ${userId} AND seen = 0 AND level > 0)` }).from(users).where(eq(users.id, userId)),
       db.select({ key: walletTransactions.idempotencyKey }).from(walletTransactions).where(inArray(walletTransactions.idempotencyKey, giftKeys(userId, now))),
     ]),
-    outfit(userId),
+    profileOutfit(userId),
     getRewards(),
     // Вопрос дня в боте — по Telegram ID игрока (нет строки — присылаем). Отдельным мягким запросом: на базе без таблиц бота
     // (до миграции 0009) профиль обязан открываться.

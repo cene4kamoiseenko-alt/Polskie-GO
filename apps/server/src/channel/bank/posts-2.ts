@@ -176,7 +176,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: оцінки в Польщі — від 1 до 6, і «szóstka» — найкраща!',
   ]),
-  p('ch-p-niche-auto', 'niche', 'taksowka', [
+  p('ch-p-niche-auto', 'niche', 'nauka-jazdy', [
     '<b>🚗 Нішеві слова: за кермом</b>',
     '',
     '• <b>prawo jazdy</b> [пра́во я́зди] — посвідчення водія;',
@@ -247,7 +247,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Słucham?» — це й «алло», і ввічливе «перепрошую, що ви сказали?».',
   ]),
-  p('ch-p-native-pozegnania', 'native', 'pralnia-2', [
+  p('ch-p-native-pozegnania', 'native', 'taksowka', [
     '<b>💬 Як кажуть поляки: на прощання</b>',
     '',
     '• <b>Do widzenia!</b> [до відзе́ня] — до побачення (офіційно);',
@@ -310,7 +310,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Szef jest w delegacji» — шеф у відрядженні, а не на переговорах з делегацією.',
   ]),
-  p('ch-p-ff-ludzie', 'false-friends', 'kino', [
+  p('ch-p-ff-ludzie', 'false-friends', 'pralnia-2', [
     '<b>⚠️ Фальшиві друзі: який він?</b>',
     '',
     '• <b>sympatyczny</b> [симпати́чни] — привітний, приємний (а не «гарненький»);',
@@ -413,7 +413,7 @@ export const CHANNEL_POSTS_2: ChannelPost[] = [
     '',
     '🦫 Бобек радить: не кажіть «Кракув» — поляки чують і кажуть «Кракуф».',
   ]),
-  p('ch-p-pron-dz', 'pronunciation', 'szkola', [
+  p('ch-p-pron-dz', 'pronunciation', 'szkola-2', [
     '<b>🗣 Вимова: dz, dź, dż</b>',
     '',
     'Три різні звуки, які польською пишуть двома літерами:',

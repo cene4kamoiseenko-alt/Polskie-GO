@@ -112,7 +112,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: багато хто отримує частину податку назад — зазирніть у свій PIT, а раптом і вам належить «zwrot».',
   ]),
-  p('ch-p-niche-zus', 'niche', 'fotobudka', [
+  p('ch-p-niche-zus', 'niche', 'urzad-miasta-2', [
     '<b>🏢 Нішеві слова: ZUS і страхування</b>',
     '',
     '• <b>ZUS</b> [зус] — Заклад соціального страхування;',
@@ -150,7 +150,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: набір у публічні садочки зазвичай починається взимку чи навесні. Стежте за сайтом своєї гміни заздалегідь.',
   ]),
-  p('ch-p-niche-awaria', 'niche', 'sprzatanie', [
+  p('ch-p-niche-awaria', 'niche', 'hydraulik', [
     '<b>🔧 Нішеві слова: щось зламалося вдома</b>',
     '',
     '• <b>hydraulik</b> [хидра́ўлік] — сантехнік;',
@@ -189,7 +189,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Szczerze mówiąc» добре пом’якшує критику: «Szczerze mówiąc, wolę herbatę».',
   ]),
-  p('ch-p-native-narzekanie', 'native', 'dentysta', [
+  p('ch-p-native-narzekanie', 'native', 'muzeum', [
     '<b>💬 Як кажуть поляки: поскаржитися</b>',
     '',
     'Поскаржитися — улюблений польський спосіб почати розмову:',
@@ -227,7 +227,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Gratuluję» — коли вітаєте з досягненням. А з днем народження — «Wszystkiego najlepszego!».',
   ]),
-  p('ch-p-native-dziekuje', 'native', 'kuchnia', [
+  p('ch-p-native-dziekuje', 'native', 'hotel', [
     '<b>💬 Як кажуть поляки: дякую і нема за що</b>',
     '',
     '• <b>Dziękuję bardzo!</b> [дзєнку́є ба́рдзо] — щиро дякую!;',
@@ -239,7 +239,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Proszę» — і «прошу», і «будь ласка», і «нема за що». Одне слово — три значення!',
   ]),
-  p('ch-p-native-niedowierzanie', 'native', 'pralnia', [
+  p('ch-p-native-niedowierzanie', 'native', 'szewc', [
     '<b>💬 Як кажуть поляки: не може бути!</b>',
     '',
     '• <b>Serio?</b> [се́рйо] — серйозно?;',
@@ -253,7 +253,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
   ]),
 
   // ───────────── фальшиві друзі ─────────────
-  p('ch-p-ff-rzad', 'false-friends', 'fotobudka', [
+  p('ch-p-ff-rzad', 'false-friends', 'urzad-miasta', [
     '<b>⚠️ Фальшиві друзі: уряд, ряд, рада</b>',
     '',
     '• <b>rząd</b> [жонт] — і уряд, і ряд: <b>siedzę w pierwszym rzędzie</b> — сиджу в першому ряду;',
@@ -305,7 +305,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Nie dziw się» — не дивуйся. А «Patrz!» — дивись!',
   ]),
-  p('ch-p-ff-ubrania', 'false-friends', 'sklep-odziezowy', [
+  p('ch-p-ff-ubrania', 'false-friends', 'krawcowa', [
     '<b>⚠️ Фальшиві друзі: одяг</b>',
     '',
     '• <b>spodnie</b> [спо́днє] — штани (а спідня білизна — <b>bielizna</b> [бєлі́зна]);',
@@ -333,7 +333,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
   ]),
 
   // ───────────── вимова ─────────────
-  p('ch-p-pron-j', 'pronunciation', 'dentysta', [
+  p('ch-p-pron-j', 'pronunciation', 'kino', [
     '<b>🗣 Вимова: j</b>',
     '',
     'Польська <b>j</b> — це українська «й». Перед голосною вона дає наші «я», «є», «ю»:',
@@ -348,7 +348,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Jajko na jutro» — яйце на завтра. Три «j» в одній фразі — гарна розминка!',
   ]),
-  p('ch-p-pron-obce', 'pronunciation', 'praca-zdalna', [
+  p('ch-p-pron-obce', 'pronunciation', 'park', [
     '<b>🗣 Вимова: англійські слова по-польськи</b>',
     '',
     'Запозичення поляки часто пишуть по-своєму, а вимовляють майже як в оригіналі:',
@@ -393,7 +393,7 @@ export const CHANNEL_POSTS_4: ChannelPost[] = [
     '',
     '🦫 Бобек радить: потренуйтеся продиктувати своє прізвище польською заздалегідь — у банку й в установах це знадобиться.',
   ]),
-  p('ch-p-pron-intonacja', 'pronunciation', 'kregle', [
+  p('ch-p-pron-intonacja', 'pronunciation', 'fotobudka', [
     '<b>🗣 Вимова: інтонація питання</b>',
     '',
     'Без слова «czy» питання тримається на мелодії — голос у кінці піднімається:',

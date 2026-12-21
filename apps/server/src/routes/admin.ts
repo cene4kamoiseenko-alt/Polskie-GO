@@ -54,6 +54,7 @@ import { benchmarkPlan } from '../services/tts-benchmark';
 import { LIBRARY_MODELS, generateBatch, libraryAccount, libraryAvailable, libraryEnabled, librarySummary, libraryVoice, readyUnits, verifyUnits } from '../services/audio-library';
 import { readBotConfig } from '../bot/maintain';
 import { runSetup } from '../bot/setup';
+import { inlineSummary } from '../bot/inline';
 
 const i18n = z.object({ uk: z.string().min(1), ru: z.string().optional(), en: z.string().optional(), pl: z.string().optional() });
 const status = z.enum(['DRAFT', 'REVIEW', 'PUBLISHED', 'ARCHIVED']);
@@ -710,7 +711,8 @@ a.post('/exercise-reports/resolve', async (c) => {
 // ── Бот: перевірка та налаштування (команди, меню, webhook із callback_query, серверний секрет) ──
 a.get('/bot', async (c) => {
   needRole(c, 'SUPERADMIN');
-  return c.json({ report: await runSetup('check'), maintenance: await readBotConfig() });
+  const [report, maintenance, inline] = await Promise.all([runSetup('check'), readBotConfig(), inlineSummary(new Date()).catch(() => null)]);
+  return c.json({ report, maintenance, inline });
 });
 a.post('/bot/setup', rateLimit(10, 10 * 60_000, 'admin-bot'), async (c) => {
   needRole(c, 'SUPERADMIN');

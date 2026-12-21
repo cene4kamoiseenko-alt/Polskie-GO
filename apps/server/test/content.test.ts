@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAnswer, EXERCISE_TYPES, spreadByType, type ExerciseItem, type OrderData, type ChoiceData } from '@polski-go/shared';
+import { checkAnswer, EXERCISE_TYPES, polishCyrillic, spreadByType, type ExerciseItem, type OrderData, type ChoiceData } from '@polski-go/shared';
 import { CITY_CONTENT } from '../src/content/seed';
 import { PLACEMENT, EXAM_A1 } from '../src/content/exams';
 import { VOCAB } from '../src/content/vocab';
@@ -22,6 +22,11 @@ describe('Навчальний контент', () => {
     const keys = new Set(VOCAB.map((v) => v.pl));
     for (const l of lessons) for (const w of l.words) expect(keys.has(w), `${l.slug}: ${w}`).toBe(true);
     expect(new Set(VOCAB.map((v) => `${v.pl}|${v.pos}`)).size).toBe(VOCAB.length);
+  });
+
+  it('прочитання кирилицею у словнику — за правилами (pron.ts), без ручних варіантів на кшталт «дженкує»', () => {
+    const off = VOCAB.filter((w) => w.pron !== polishCyrillic(w.pl, 'uk').replace(/\u0301/g, '')).map((w) => `${w.pl}: ${w.pron}`);
+    expect(off).toEqual([]);
   });
 
   it('кожна вправа коректна: правильна відповідь проходить перевірку', () => {

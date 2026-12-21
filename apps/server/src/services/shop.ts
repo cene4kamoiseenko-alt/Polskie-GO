@@ -303,13 +303,23 @@ export async function equipItem(userId: string, itemId: string, equipped: boolea
 }
 
 /** Вдягнені предмети: { HAT: 'cap-green', ... }, розставлені в домику речі та обране житло (`home`, за замовчуванням безкоштовна кімната). */
-export async function outfit(userId: string) {
-  const rows = await db
-    .select({ slot: cosmeticItems.slot, assetKey: cosmeticItems.assetKey })
+/** Надетое плюс строка рождественского подарка (она остаётся в инвентаре и после того, как костюм сняли). */
+function lookRows(userId: string) {
+  return db
+    .select({ slot: cosmeticItems.slot, assetKey: cosmeticItems.assetKey, slug: cosmeticItems.slug, equipped: userInventory.equipped })
     .from(userInventory)
     .innerJoin(cosmeticItems, eq(cosmeticItems.id, userInventory.itemId))
-    .where(and(eq(userInventory.userId, userId), eq(userInventory.equipped, true)));
-  return wearOf(rows);
+    .where(and(eq(userInventory.userId, userId), or(eq(userInventory.equipped, true), eq(cosmeticItems.slug, CHRISTMAS_GIFT))));
+}
+
+export async function outfit(userId: string) {
+  return wearOf((await lookRows(userId)).filter((r) => r.equipped));
+}
+
+/** Образ для профиля (/api/me): то же надетое и giftTaken — рождественский костюм хоть раз надет, значок подарка на главной больше не нужен. */
+export async function profileOutfit(userId: string) {
+  const rows = await lookRows(userId);
+  return { ...wearOf(rows.filter((r) => r.equipped)), giftTaken: rows.some((r) => r.slug === CHRISTMAS_GIFT) };
 }
 
 /** Надетое по строкам инвентаря (только `equipped`): одежда по слотам, мебель дома, жильё. Профиль игрока читает их своим пакетом. */
@@ -326,7 +336,10 @@ export function wearOf(rows: readonly { slot: string; assetKey: string }[]) {
   return { wear, house, home };
 }
 
+/** Рождественский подарок: бесплатный костюм, в инвентарь записывается при первом «Надеть». */
+const CHRISTMAS_GIFT = 'costume-mikolaj';
+
 /** Only the Christmas gift and starter housing are free. Other zero-price rewards must be earned. */
 function isFreeItem(i: { slot: string; price: number; slug: string }) {
-  return i.price === 0 && (i.slot === HOUSING_SLOT || (i.slot === 'COSTUME' && i.slug === 'costume-mikolaj'));
+  return i.price === 0 && (i.slot === HOUSING_SLOT || (i.slot === 'COSTUME' && i.slug === CHRISTMAS_GIFT));
 }

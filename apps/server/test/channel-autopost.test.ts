@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../src/db';
 import { appState, channelPosts } from '../src/db/schema';
 import { CHANNEL_ITEM_BY_ID, CHANNEL_POSTS, CHANNEL_TESTS, pollOf, type ChannelPost } from '../src/channel/bank';
-import { ensureChannelPlan, planRows, stockDays } from '../src/channel/plan';
+import { ensureChannelPlan, planRows, soonDay, stockDays } from '../src/channel/plan';
 import { runChannelTick } from '../src/channel/tick';
 import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK, replaceItem } from '../src/channel/bot';
 import { createLinkCode, readChannelSettings, slotAt, writeChannelSettings, type ChannelSlot } from '../src/channel/state';
@@ -64,12 +64,38 @@ describe('план на 14 дней', () => {
     expect(await planRows('2027-01-10', 14)).toEqual(rows);
   });
 
-  it('новые посты к сезону (soon, зимние «Міні-правило») — первыми, но рубрика не подряд: через день с первого дня', async () => {
+  it('новые посты к сезону (soon: зимние «Міні-правило» и каток) — первыми, но рубрика и картинка не как вчера', async () => {
     const soon = CHANNEL_POSTS.filter((p) => p.soon);
-    expect(soon.length).toBeGreaterThanOrEqual(4);
+    expect(soon.length).toBeGreaterThanOrEqual(6);
     await ensureChannelPlan('2027-01-10');
-    const days = (await planRows('2027-01-10', 14)).filter((r) => r.slot === 'post' && soon.some((p) => p.id === r.itemId)).map((r) => r.day).sort();
-    expect(days).toEqual(soon.map((_, i) => `2027-01-${String(10 + 2 * i).padStart(2, '0')}`));
+    const posts = (await planRows('2027-01-10', 14)).filter((r) => r.slot === 'post').sort((a, b) => a.day.localeCompare(b.day));
+    const placed = new Set<string>();
+    posts.forEach((r, i) => {
+      const before = i ? (CHANNEL_ITEM_BY_ID.get(posts[i - 1].itemId) as ChannelPost) : null;
+      const post = CHANNEL_ITEM_BY_ID.get(r.itemId) as ChannelPost;
+      if (before) expect(post.rubric, r.day).not.toBe(before.rubric);
+      // Обычный пост — только когда каждый оставшийся сезонный совпал бы со вчерашним рубрикой или картинкой.
+      const open = soon.filter((p) => !placed.has(p.id) && (!before || (p.rubric !== before.rubric && p.image !== before.image)));
+      if (post.soon) placed.add(post.id);
+      else expect(open.map((p) => p.id), r.day).toEqual([]);
+    });
+    expect(placed.size).toBe(soon.length);
+  });
+
+  it('новые вечерние тесты (soon, «нішеве й корисне» 2026-12-18) — через вечер, по очереди со старыми', async () => {
+    const soon = CHANNEL_TESTS.filter((t) => t.soon);
+    expect(soon.length).toBeGreaterThanOrEqual(40);
+    for (const t of soon) expect(t.level, t.id).toBe('B2-C1');
+    await ensureChannelPlan('2027-01-10');
+    const rows = await planRows('2027-01-10', 14);
+    const evenings = rows.filter((r) => r.slot === 'test2');
+    expect(evenings.filter((r) => soonDay('test2', r.day))).toHaveLength(7);
+    for (const r of evenings) if (soonDay('test2', r.day)) expect(CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon, r.day).toBe(true);
+    // В остальные вечера — обычный порядок: старые тесты (идиомы, сленг) не пропадают.
+    const old = evenings.filter((r) => !CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon);
+    expect(old.length).toBeGreaterThanOrEqual(3);
+    // Утро — как раньше: новые тесты только вечерние.
+    for (const r of rows.filter((x) => x.slot === 'test1')) expect(CHANNEL_ITEM_BY_ID.get(r.itemId)!.soon, r.day).toBeUndefined();
   });
 
   it('запас кончился — новые дни не планируются (повторов нет), «осталось дней» = 0', async () => {

@@ -1,7 +1,11 @@
 import type { Cefr, CheckResult, I18n, StudyLevel, UiLang } from '@polski-go/shared';
 
 /** `home` — обране житло домика (assetKey `housing-…`; за замовчуванням безкоштовна кімната). */
-export type Outfit = { wear: Partial<Record<string, string>>; house: string[]; home: string };
+export type Outfit = {
+  wear: Partial<Record<string, string>>; house: string[]; home: string;
+  /** Рождественский костюм уже забран (хоть раз надет): значок подарка на главной скрыт. Может отсутствовать у старого сервера. */
+  giftTaken?: boolean;
+};
 
 export type Me = {
   id: string;

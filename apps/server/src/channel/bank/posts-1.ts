@@ -88,7 +88,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
   ]),
 
   // ───────────── нішеві слова ─────────────
-  p('ch-p-niche-przychodnia', 'niche', 'weterynarz', [
+  p('ch-p-niche-przychodnia', 'niche', 'dentysta-2', [
     '<b>🩺 Нішеві слова: у поліклініці</b>',
     '',
     '• <b>przychodnia</b> [пшихо́дня] — поліклініка;',
@@ -100,7 +100,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: на реєстрації вам скажуть «Proszę o PESEL» — тримайте номер під рукою.',
   ]),
-  p('ch-p-niche-urzad', 'niche', 'fotobudka', [
+  p('ch-p-niche-urzad', 'niche', 'urzad-miasta', [
     '<b>🏛 Нішеві слова: в установі</b>',
     '',
     '• <b>urząd</b> [у́жонт] — установа, відомство;',
@@ -173,7 +173,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Siema» до начальника — погана ідея. До колеги на перерві — саме те.',
   ]),
-  p('ch-p-native-kurcze', 'native', 'segregacja', [
+  p('ch-p-native-kurcze', 'native', 'fotobudka', [
     '<b>💬 Як кажуть поляки: здивування й досада</b>',
     '',
     '• <b>O kurczę!</b> [о ку́рче] — ох ти ж! (м’яко, без лайки);',
@@ -184,7 +184,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «kurczę» — дослівно «курча», так поляки уникають грубого слова.',
   ]),
-  p('ch-p-native-no', 'native', 'park', [
+  p('ch-p-native-no', 'native', 'segregacja', [
     '<b>💬 Як кажуть поляки: маленьке слово «no»</b>',
     '',
     'Польське <b>no</b> [но] — не «ні»! Ось як його вживають:',
@@ -211,7 +211,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «w sumie» — найпростіший спосіб виграти секунду на роздуми.',
   ]),
-  p('ch-p-native-zyczenia', 'native', 'kwiaciarnia-2', [
+  p('ch-p-native-zyczenia', 'native', 'urodziny', [
     '<b>💬 Як кажуть поляки: побажання</b>',
     '',
     '• <b>Sto lat!</b> [сто лат] — з днем народження (і пісня за столом);',
@@ -353,7 +353,7 @@ export const CHANNEL_POSTS_1: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «ś» і «sz» — різні звуки: <b>ślub</b> — шлюб, <b>szum</b> — шум.',
   ]),
-  p('ch-p-pron-akcent', 'pronunciation', 'taksowka', [
+  p('ch-p-pron-akcent', 'pronunciation', 'lotnisko', [
     '<b>🗣 Вимова: наголос</b>',
     '',
     'У польській наголос майже завжди падає на <b>передостанній склад</b>:',

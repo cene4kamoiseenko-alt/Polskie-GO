@@ -320,3 +320,17 @@ it('Christmas gift is wearable without a purchase and does not unlock other rewa
   expect((await putOn(call, 'costume-mikolaj', false)).body.wear.COSTUME).toBeUndefined();
   expect(await balance(user.id)).toBe(before);
 });
+
+it('забранный рождественский подарок помнится и после того, как костюм сняли: значок на главной гаснет', async () => {
+  const { call } = await login();
+  expect((await call('GET', '/api/me')).body.outfit.giftTaken).toBe(false);
+  // Примерка в магазине ничего не записывает: подарок ещё не забран.
+  await call('GET', '/api/shop');
+  expect((await call('GET', '/api/me')).body.outfit.giftTaken).toBe(false);
+  expect((await putOn(call, 'costume-mikolaj', true)).body.wear.COSTUME).toBe('costume-mikolaj');
+  expect((await call('GET', '/api/me')).body.outfit).toMatchObject({ giftTaken: true, wear: { COSTUME: 'costume-mikolaj' } });
+  await putOn(call, 'costume-mikolaj', false);
+  const me = (await call('GET', '/api/me')).body.outfit;
+  expect(me.giftTaken).toBe(true);
+  expect(me.wear.COSTUME).toBeUndefined();
+});

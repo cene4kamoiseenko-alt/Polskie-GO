@@ -1526,3 +1526,23 @@ export const channelPosts = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.slot] }), index('channel_posts_item_idx').on(t.itemId)],
 );
+
+// ───────────────────────── Слово в любом чате: inline-режим @бота (2026-12-19) ─────────────────────────
+
+/** query — запрос в inline-режиме (непустой); pick — человек отправил карточку (нужен /setinlinefeedback в BotFather). */
+export const INLINE_KINDS = ['query', 'pick'] as const;
+
+/**
+ * Счётчики inline-режима по дням (Варшава): word — код слова (inlineCode) для pick, «» для query.
+ * Сколько людей пришло по карточкам — в «Источниках» (метка inline), здесь не дублируется.
+ */
+export const botInlineStats = sqliteTable(
+  'bot_inline_stats',
+  {
+    day: text('day').notNull(),
+    kind: text('kind', { enum: INLINE_KINDS }).notNull(),
+    word: text('word').notNull().default(''),
+    n: integer('n').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.kind, t.word] })],
+);

@@ -40,7 +40,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до незнайомих замість наказу кажіть «Proszę» + інфінітив: <b>Proszę usiąść</b> — сідайте, будь ласка.',
   ]),
-  p('ch-p-rule-stopniowanie', 'rule', 'muzeum', [
+  p('ch-p-rule-stopniowanie', 'rule', 'taksowka', [
     '<b>📏 Правило: кращий, найкращий</b>',
     '',
     'Вищий ступінь — суфікс <b>-szy</b>, найвищий — ще й <b>naj-</b> на початку:',
@@ -147,7 +147,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: в оголошенні «praca od zaraz» означає, що починати можна одразу, без очікування.',
   ]),
-  p('ch-p-niche-lotnisko', 'niche', 'taksowka', [
+  p('ch-p-niche-lotnisko', 'niche', 'lotnisko', [
     '<b>✈️ Нішеві слова: в аеропорту</b>',
     '',
     '• <b>odprawa</b> [отпра́ва] — реєстрація на рейс;',
@@ -187,7 +187,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
   ]),
 
   // ───────────── як кажуть поляки ─────────────
-  p('ch-p-native-odmowa', 'native', 'park', [
+  p('ch-p-native-odmowa', 'native', 'dentysta', [
     '<b>💬 Як кажуть поляки: ввічлива відмова</b>',
     '',
     '• <b>Nie, dziękuję.</b> [нє, дзєнку́є] — ні, дякую;',
@@ -211,7 +211,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Trzymaj się!» [тши́май сє] — і «бувай», і «тримайся». Скажіть це на прощання тому, кому зараз важко.',
   ]),
-  p('ch-p-native-weekend', 'native', 'gory', [
+  p('ch-p-native-weekend', 'native', 'dzialka', [
     '<b>💬 Як кажуть поляки: як минули вихідні?</b>',
     '',
     'У понеділок у польському офісі це питання звучить ледь не від кожного:',
@@ -300,7 +300,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «Zepsuł się zamek w kurtce» — зламалася блискавка, а не дверний замок. Контекст вирішує все.',
   ]),
-  p('ch-p-ff-wypadek', 'false-friends', 'taksowka', [
+  p('ch-p-ff-wypadek', 'false-friends', 'warsztat', [
     '<b>⚠️ Фальшиві друзі: випадок чи аварія?</b>',
     '',
     '• <b>wypadek</b> [ви́падек] — аварія, нещасний випадок: wypadek samochodowy — ДТП;',
@@ -382,7 +382,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: до старшої колеги кажуть «pani» з ім’ям у кличному відмінку: <b>pani Agnieszko</b>.',
   ]),
-  p('ch-p-pron-zbitki', 'pronunciation', 'segregacja', [
+  p('ch-p-pron-zbitki', 'pronunciation', 'kurs-polskiego', [
     '<b>🗣 Вимова: збіги приголосних</b>',
     '',
     'Польська любить кілька приголосних поспіль. Не вставляйте між ними голосних:',
@@ -397,7 +397,7 @@ export const CHANNEL_POSTS_3: ChannelPost[] = [
     '',
     '🦫 Бобек радить: «W Szczebrzeszynie…» уже вмієте? Тоді «pszczoła» для вас — дрібниця.',
   ]),
-  p('ch-p-pron-pary', 'pronunciation', 'hotel', [
+  p('ch-p-pron-pary', 'pronunciation', 'segregacja', [
     '<b>🗣 Вимова: sz чи ś, cz чи ć</b>',
     '',
     'Тверді й м’які пари легко сплутати — а від них залежить значення:',

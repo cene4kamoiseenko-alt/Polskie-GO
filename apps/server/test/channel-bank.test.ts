@@ -138,6 +138,11 @@ describe('запас канала', () => {
       expect(used.get(a) ?? 0, a).toBeLessThanOrEqual(6);
     }
     expect(CHANNEL_ART_MANUAL.has('jarmark')).toBe(true);
+    // Каток на ярмарке — зимний: только у своих зимних постов, и они `soon` — выходят зимой, а не летом.
+    expect(CHANNEL_ART_MANUAL.has('lodowisko')).toBe(true);
+    const rink = CHANNEL_POSTS.filter((p) => p.image === 'lodowisko');
+    expect(rink.length).toBeGreaterThanOrEqual(2);
+    for (const p of rink) expect(p.soon, p.id).toBe(true);
     // Имена не совпадают со сценами бота: по ним старые правки (сцена бота) отличаются от новых.
     for (const s of QUIZ_SCENES) expect(isChannelArt(s), s).toBe(false);
   });
@@ -155,7 +160,8 @@ describe('запас канала', () => {
       expect(post.soon, art).toBe(true);
       for (const l of lines) expect(post.html, `${art}: ${l}`).toContain(`<b>${l}</b>`);
     }
-    for (const p of CHANNEL_POSTS.filter((x) => x.soon)) expect(p.image.startsWith('mini-'), p.id).toBe(true);
+    // К сезону — только зимние картинки: карточки «Міні-правило» и каток на ярмарке.
+    for (const p of CHANNEL_POSTS.filter((x) => x.soon)) expect(p.image.startsWith('mini-') || p.image === 'lodowisko', p.id).toBe(true);
   });
 
   it('старые правки со сценой бота: у поста из запаса — его новая картинка, у своего поста — ближайшая из набора', () => {
@@ -163,7 +169,7 @@ describe('запас канала', () => {
     expect(contentOf(post.id, { image: 'urzad' })).toMatchObject({ kind: 'post', image: post.image });
     expect(contentOf(post.id, { image: 'kino' })).toMatchObject({ image: 'kino' });
     const html = '<b>Свій пост</b>\n\nТекст';
-    expect(contentOf('own-1', { kind: 'post', html, image: 'urzad' })).toMatchObject({ image: 'fotobudka' });
+    expect(contentOf('own-1', { kind: 'post', html, image: 'urzad' })).toMatchObject({ image: 'urzad-miasta' });
     expect(contentOf('own-2', { kind: 'post', html, image: 'poczta' })).toMatchObject({ image: 'poczta' });
     expect(contentOf('own-3', { kind: 'post', html, image: 'нет такой' })).toBeNull();
     for (const s of QUIZ_SCENES) expect(isChannelArt(ART_FOR_SCENE[s]), s).toBe(true);

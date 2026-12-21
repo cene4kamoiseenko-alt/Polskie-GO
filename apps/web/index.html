@@ -70,6 +70,37 @@
       // CSP (scripts/build-cf.mjs) дозволяє вбудовані скрипти лише за хешем, а обробники в атрибутах — ні.
       (function () { var i = document.querySelector('.pre-bg'); if (!i) return; var on = function () { i.classList.add('on'); }; if (i.complete) on(); else i.addEventListener('load', on); })();
     </script>
+    <!-- Фон главной (за Бобеком): адреса картинок со сборки (Vite подставляет хеш); браузер такие <link> не грузит. Какая нужна,
+         решает скрипт ниже — тем же правилом, что lib/heroArt.ts и market.ts в packages/shared (ярмарка 1 декабря — 15 января,
+         сохранённый выбор фона, иначе днём Варшава, вечером Краков; вне сезона — площадь Варшавы). Грузится сразу, а не после
+         скрипта приложения (575 КБ): на медленной сети фон успевает к концу заставки, а не прорисовывается на глазах. -->
+    <link rel="x-hero-art" data-hero="day" href="/src/assets/winter/warsaw.webp" />
+    <link rel="x-hero-art" data-hero="night" href="/src/assets/winter/krakow.webp" />
+    <link rel="x-hero-art" data-hero="square" href="/src/assets/home/square.webp" />
+    <script>
+      (function () {
+        try {
+          var d = new Date(), m = d.getMonth(), h = d.getHours(), season = m === 11 ? d.getFullYear() : m === 0 && d.getDate() <= 15 ? d.getFullYear() - 1 : null, scene = 'normal';
+          if (season !== null) {
+            var saved = (localStorage.getItem('pg:market') || '').split('@');
+            scene = saved[1] === String(season) && /^(day|night|normal)$/.test(saved[0]) ? saved[0] : h >= 16 || h < 7 ? 'night' : 'day';
+          }
+          if (scene === 'normal') {
+            var city = JSON.parse(localStorage.getItem('pg:last-city') || 'null');
+            if (city && city.slug && city.slug !== 'warszawa') return;
+            scene = 'square';
+          }
+          var link = document.querySelector('link[data-hero="' + scene + '"]');
+          if (!link) return;
+          // Низкий приоритет: скрипты приложения важнее, картинка идёт в оставшуюся полосу. Ссылка на объект — чтобы загрузку не отменили.
+          var img = new Image();
+          img.fetchPriority = 'low';
+          img.decoding = 'async';
+          img.src = link.href;
+          window.__pgHero = img;
+        } catch (e) {}
+      })();
+    </script>
     <!-- Офіційний SDK Telegram Mini Apps (після розмітки: заставку видно одразу) -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script type="module" src="/src/main.tsx"></script>

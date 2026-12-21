@@ -21,7 +21,8 @@ export const LOCALIZED = ['uk', 'pl', 'en'] as const;
 
 /** Какие обновления присылает Telegram: сообщения и команды, нажатия inline-кнопок (быстрые вопросы), проверка оплаты Stars. */
 /** my_chat_member — блокировка и разблокировка бота (аудитория в админке). */
-export const ALLOWED_UPDATES = ['message', 'callback_query', 'pre_checkout_query', 'my_chat_member'] as const;
+/** inline_query и chosen_inline_result — слово в любом чате (bot/inline.ts); cron сам переставит webhook с новым списком. */
+export const ALLOWED_UPDATES = ['message', 'callback_query', 'pre_checkout_query', 'my_chat_member', 'inline_query', 'chosen_inline_result'] as const;
 
 /** Команды бота: русские описания по умолчанию, затем локализации. Совпадает с `buildCalls` скрипта setup-bot. */
 export function commandCalls(): SetupCall[] {
@@ -70,7 +71,7 @@ export type SetupStep = { step: string; ok: boolean; code?: number; error?: stri
 export type SetupReport = {
   ok: boolean;
   mode: SetupMode;
-  bot?: { id: number; username: string };
+  bot?: { id: number; username: string; inline?: boolean };
   steps: SetupStep[];
   webhook?: { url: string; pending: number; lastError: string | null; lastErrorAt: string | null; allowedUpdates: string[] };
   /** Поколение серверного секрета webhook (0 — ещё действует переменная окружения). Сам секрет не показывается. */
@@ -121,9 +122,14 @@ export async function runSetup(mode: SetupMode): Promise<SetupReport> {
   }
 
   try {
-    const me = await botApi<{ id: number; username: string }>('getMe', {});
-    report.bot = { id: me.id, username: me.username };
+    const me = await botApi<{ id: number; username: string; supports_inline_queries?: boolean }>('getMe', {});
+    report.bot = { id: me.id, username: me.username, inline: !!me.supports_inline_queries };
     report.steps.push({ step: 'getMe', ok: true });
+    if (!me.supports_inline_queries) {
+      report.hints.push(
+        `Слово в любом чате («@${me.username} слово») выключено: в @BotFather отправьте /setinline, выберите @${me.username} и впишите подсказку, например «слово польською або українською». Чтобы считать отправленные карточки — ещё /setinlinefeedback → Enabled.`,
+      );
+    }
     if (config.botUsernameConfigured && me.username.toLowerCase() !== config.botUsername.toLowerCase()) {
       report.hints.push(`Токен принадлежит боту @${me.username}, а TELEGRAM_BOT_USERNAME = ${config.botUsername}: поправьте имя или токен.`);
     }
