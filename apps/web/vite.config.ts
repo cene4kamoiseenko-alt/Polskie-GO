@@ -39,6 +39,9 @@ export default defineConfig(({ mode }) => ({
     // чанками: кешуються між деплоями. framer-motion не чіпаємо: його можливості вже вантажаться ліниво (lib/motion).
     rollupOptions: {
       output: {
+        // Без «@» в имени: Cloudflare отвечает на /assets/x@640.webp перенаправлением 307 на %40 — лишний круг до сервера
+        // на каждую картинку (замечено 2026-12-22). Исходники остаются с «@640», «@144».
+        assetFileNames: (file) => `assets/${(file.names[0] ?? 'asset').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-')}-[hash][extname]`,
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (/[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run)[\\/]/.test(id)) return 'react';

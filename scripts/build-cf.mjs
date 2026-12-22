@@ -1,7 +1,7 @@
 // Збирає статичні файли для Cloudflare Workers: Mini App у корені, адмінка — у /admin.
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const out = new URL('../dist-cf/', import.meta.url);
 rmSync(out, { recursive: true, force: true });
@@ -47,5 +47,9 @@ const headers = readFileSync(headersFile, 'utf8');
 if (!headers.includes('/*\n')) throw new Error('_headers: нет блока /*');
 writeFileSync(headersFile, headers.replace('/*\n', `/*\n  Content-Security-Policy-Report-Only: ${csp}\n`));
 console.log(`CSP Report-Only: встроенных скриптов по хешу — ${hashes.length}`);
+
+// «@» в имени файла сборки = лишнее перенаправление 307 на каждую картинку (см. assetFileNames в apps/web/vite.config.ts).
+const withAt = readdirSync(new URL('assets/', out)).filter((name) => name.includes('@'));
+if (withAt.length) throw new Error(`В dist-cf/assets имена с «@» (${withAt.length}): ${withAt.slice(0, 3).join(', ')}`);
 
 console.log('dist-cf готово', commit.slice(0, 7));
