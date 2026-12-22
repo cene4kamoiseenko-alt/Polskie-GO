@@ -465,6 +465,17 @@
   },
   "integrated": [
     {
+      "scene": "welcome_new",
+      "command": "/start (новичок: приветствие с двумя кнопками)",
+      "file": "welcome/<lang>.jpg",
+      "source": "scripts/bot-welcome-art.ts (docs/design/v19/loading/clean + снимок карты)",
+      "langs": [
+        "ru",
+        "uk",
+        "en"
+      ]
+    },
+    {
       "scene": "welcome",
       "command": "/start (новый пользователь)",
       "file": "scenes/ru/start.jpg",

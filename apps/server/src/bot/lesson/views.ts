@@ -8,7 +8,7 @@ import type { InlineKeyboard } from '../quiz/engine';
 import { BUTTON_TEXT_MAX, LETTERS } from '../quiz/layout';
 import { screenUrl } from '../send';
 import { LESSON_COPY } from './copy';
-import { LESSON_LEVELS, said, tilesOf, type DialMove, type LessonMove, type LessonScene, type Partner } from './types';
+import { LESSON_LEVELS, LESSON_OPEN, said, tilesOf, type DialMove, type LessonMove, type LessonScene, type Partner } from './types';
 
 export const LESSON_STEPS = 5;
 /** С первого раза, со второго. Не вышло — ноль, ответ показан. */
@@ -23,13 +23,20 @@ export const CAPTION_MAX = 1024;
 export type LessonView = { text: string; keyboard: InlineKeyboard };
 type Row = InlineKeyboard['inline_keyboard'][number];
 
-/** Выбор уровня: новичку — приветствием, остальным — короткой карточкой. */
-export function levelCard(vars: Vars, lang: UiLang, newcomer: boolean): Card {
+/** Приветствие новичка: сначала сама игра, вторым — разговор в чате (владелец 2026-12-22: продукт должен быть виден сразу). */
+export function welcomeCard(vars: Vars, lang: UiLang): Card {
   const c = LESSON_COPY[lang];
   const n = safeName(vars.name);
   const word = vars.word ? c.word(h(vars.word.pl), h(vars.word.tr), vars.word.total) : null;
+  return { text: c.hello(n && `, ${n}`, word), buttons: [{ label: c.openGame, screen: 'home' }, { label: c.tryTalk, data: LESSON_OPEN }] };
+}
+
+/** Выбор уровня перед разговором. */
+export function levelCard(vars: Vars, lang: UiLang): Card {
+  const c = LESSON_COPY[lang];
+  const n = safeName(vars.name);
   return {
-    text: newcomer ? c.hello(n && `, ${n}`, word) : c.again(n && `, ${n}`),
+    text: c.again(n && `, ${n}`),
     buttons: [...LESSON_LEVELS.map((lv) => ({ label: c.levels[lv], data: `fl:lv:${lv}` })), { label: c.app, screen: 'home' as const }],
   };
 }

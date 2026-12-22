@@ -14,7 +14,7 @@ import { cardView } from '../src/bot/engage/views';
 import { LESSON_COPY } from '../src/bot/lesson/copy';
 import { LESSON_SCENES, SCENE_BY_ID } from '../src/bot/lesson/scenes';
 import { lessonSummary } from '../src/bot/lesson/stats';
-import { allDoneView, doneView, finishView, introView, levelCard, moveView, replySound } from '../src/bot/lesson/views';
+import { allDoneView, doneView, finishView, introView, levelCard, moveView, replySound, welcomeCard } from '../src/bot/lesson/views';
 import { LESSON_LEVELS, tilesOf } from '../src/bot/lesson/types';
 import { disposeEnv, getEnv, login, request } from './helpers';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
@@ -118,31 +118,32 @@ async function play(id: number, hows: ('first' | 'second' | 'miss')[], level = '
 }
 const ALL = ['first', 'first', 'first', 'first', 'first'] as const;
 
-describe('/start новичку: разговор вместо списка возможностей', () => {
-  it('приветствие с выбором уровня и входом в приложение, следом — меню внизу; записи в базе ещё нет', async () => {
+describe('/start новичку: сама игра и разговор в чате', () => {
+  it('приветствие: картинка с картой игры, «Открыть игру» и «Поговорить в чате», следом — меню внизу; записи в базе ещё нет', async () => {
     const { calls } = await say(tg, '/start');
     expect(calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage']);
-    // Меню — сразу, а не после разговора: кто не договорил, тоже остаётся с кнопками (2026-12-22). Подпись зовёт обратно к уровню.
-    expect(textOf(calls[1])).toBe('👆 Выбери уровень — и поговорим. А быстрое меню всегда внизу 👇');
+    // Меню — сразу, а не после разговора: кто не договорил, тоже остаётся с кнопками (2026-12-22).
+    expect(textOf(calls[1])).toBe('🔕 Сам пишу редко — не чаще раза в три дня, и только по делу. Быстрое меню всегда внизу 👇');
     expect(calls[1].params.reply_markup).toMatchObject({ is_persistent: true, resize_keyboard: true });
-    expect(textOf(calls[0])).toMatch(/^🇵🇱 Cześć, Оля! 👋\n\nЯ Бобек 🦫/);
-    expect(textOf(calls[0])).toContain('не чаще раза в три дня');
-    expect(buttons(calls[0])).toEqual([
-      { text: '🌱 С нуля', callback_data: 'fl:lv:A1' },
-      { text: '🙂 Кое-что понимаю', callback_data: 'fl:lv:A2' },
-      { text: '💬 Говорю, хочу лучше', callback_data: 'fl:lv:B1' },
-      { text: '🚀 Сразу в приложение', web_app: { url: BASE } },
-    ]);
+    expect(textOf(calls[0])).toBe(
+      '🇵🇱 Cześć, Оля! Я Бобек 🦫\n\n<b>Polski Go</b> — игра, где ты учишь польский, путешествуя по Польше: карта городов, уроки, миссии и костюмы.\n\nОткрой её сразу или сначала попробуй поговорить по-польски прямо здесь.',
+    );
+    expect(calls[0].params.photo).toContain('/bot/welcome/ru.jpg?v=');
+    expect(rows(calls[0])).toEqual([[{ text: '🚀 Открыть игру', web_app: { url: BASE } }], [{ text: '🗣 Поговорить в чате, 2 минуты', callback_data: 'fl:open' }]]);
     expect(await lessonOf(tg)).toBeUndefined();
   });
 
   it('язык Telegram: украинский и английский', async () => {
     const uk = (await say(tg, '/start', { lang: 'uk' })).calls;
-    expect(textOf(uk[0])).toContain('Як у тебе з польською?');
-    expect(textOf(uk[1])).toContain('Обери рівень');
+    expect(textOf(uk[0])).toContain('гра, де ти вчиш польську');
+    expect(uk[0].params.photo).toContain('/bot/welcome/uk.jpg');
+    expect(buttons(uk[0]).map((b) => b.text)).toEqual(['🚀 Відкрити гру', '🗣 Поговорити в чаті, 2 хвилини']);
+    expect(textOf(uk[1])).toContain('не частіше ніж раз на три дні');
     const en = (await say(tg, '/start', { lang: 'en' })).calls;
-    expect(textOf(en[0])).toContain('How is your Polish?');
-    expect(textOf(en[1])).toContain('Pick a level');
+    expect(textOf(en[0])).toContain('a game where you learn Polish');
+    expect(en[0].params.photo).toContain('/bot/welcome/en.jpg');
+    expect(buttons(en[0]).map((b) => b.text)).toEqual(['🚀 Open the game', '🗣 Talk in the chat, 2 minutes']);
+    expect(textOf(en[1])).toContain('at most once every three days');
   });
 
   it('меню не отправилось — приветствие не повторяется', async () => {
@@ -153,15 +154,15 @@ describe('/start новичку: разговор вместо списка во
 
   it('метка ссылки остаётся у кнопки приложения', async () => {
     const { calls } = await say(tg, '/start promo-2026_A');
-    expect(buttons(calls[0]).at(-1)!.web_app!.url).toBe(`${BASE}&startapp=promo-2026_A`);
+    expect(buttons(calls[0])[0].web_app!.url).toBe(`${BASE}&startapp=promo-2026_A`);
   });
 
-  it('приглашение друга: реферер записан, новичок говорит в чате', async () => {
+  it('приглашение друга: реферер записан, метка — у кнопки игры', async () => {
     const inviter = await login();
     const { calls } = await say(tg, `/start ref_${inviter.user.referralCode}`);
     expect((await db.query.users.findFirst({ where: eq(users.telegramId, tg) }))?.referredById).toBe(inviter.user.id);
-    expect(buttons(calls[0])[0].callback_data).toBe('fl:lv:A1');
-    expect(buttons(calls[0]).at(-1)!.web_app!.url).toContain(`startapp=ref_${inviter.user.referralCode}`);
+    expect(buttons(calls[0])[0].web_app!.url).toContain(`startapp=ref_${inviter.user.referralCode}`);
+    expect(buttons(calls[0])[1].callback_data).toBe('fl:open');
   });
 
   it('игрок после знакомства видит возвращение; по ссылке ?start=lekcja — выбор уровня', async () => {
@@ -174,6 +175,10 @@ describe('/start новичку: разговор вместо списка во
     expect(buttons(calls[0])[0].callback_data).toBe('fl:lv:A1');
     // Меню у игрока уже есть — второй раз не ставим.
     expect(sent(calls)).toHaveLength(1);
+    // Новичок по этой же ссылке пришёл поговорить — ему тоже сразу уровень, и меню внизу.
+    const fresh = (await say(tg, '/start lekcja')).calls;
+    expect(buttons(fresh[0]).map((b) => b.callback_data ?? 'app')).toEqual(['fl:lv:A1', 'fl:lv:A2', 'fl:lv:B1', 'app']);
+    expect(sent(fresh)).toHaveLength(2);
   });
 
   it('группа, выключатель и сбой базы — прежнее приветствие', async () => {
@@ -215,7 +220,7 @@ describe('/start новичку: разговор вместо списка во
     }
   });
 
-  it('кнопка «Поговорить» в карточке бота открывает выбор уровня', async () => {
+  it('кнопка «Поговорить» в приветствии и в карточке бота открывает выбор уровня', async () => {
     const card = cardView({ kind: 'start' }, 'ru');
     const btn = card.keyboard.inline_keyboard.flat().find((b) => 'callback_data' in b && b.callback_data === 'fl:open');
     expect(btn?.text).toBe('🗣 Поговорить прямо в чате');
@@ -226,8 +231,8 @@ describe('/start новичку: разговор вместо списка во
 
 describe('ход разговора', () => {
   it('уровень → сведения и шпаргалка; кнопки уровней исчезают, вход в приложение остаётся', async () => {
-    const hello = (await say(tg, '/start')).calls[0];
-    const { calls } = await press(tg, 'fl:lv:A1', { markup: rows(hello) });
+    const open = sent((await press(tg, 'fl:open')).calls)[0];
+    const { calls } = await press(tg, 'fl:lv:A1', { markup: rows(open) });
     expect(await lessonOf(tg)).toMatchObject({ scene: 'kawiarnia', level: 'A1', lang: 'ru', source: 'start', step: 0, phase: 'INTRO' });
     const intro = sent(calls)[0];
     expect(intro.method).toBe('sendPhoto');
@@ -605,7 +610,9 @@ describe('тексты и отчёт', () => {
         }
       }
       views.push(allDoneView(lang, true));
-      const card = levelCard({ name: 'Ж'.repeat(64), word: { pl: 'przedsiębiorstwo', tr: 'предприятие', total: 1500 } }, lang, true);
+      const vars = { name: 'Ж'.repeat(64), word: { pl: 'przedsiębiorstwo', tr: 'предприятие', total: 1500 } };
+      expect(visible(welcomeCard(vars, lang).text)).toBeLessThanOrEqual(1024);
+      const card = levelCard(vars, lang);
       expect(visible(card.text)).toBeLessThanOrEqual(1024);
       expect(LESSON_LEVELS.every((lv) => card.buttons.some((b) => 'data' in b && b.data === `fl:lv:${lv}`))).toBe(true);
     }

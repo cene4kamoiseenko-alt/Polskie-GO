@@ -18,7 +18,7 @@ import { eq } from 'drizzle-orm';
 import { UI_LANGS, type UiLang } from '@polski-go/shared';
 import { db } from '../src/db';
 import { botQuizPlayers, botQuizRounds } from '../src/db/schema';
-import { COMMANDS, REMINDER_IMAGES, commandImage, reminderImage, startBackImage } from '../src/bot/catalog';
+import { COMMANDS, REMINDER_IMAGES, commandImage, reminderImage, startBackImage, welcomeImage } from '../src/bot/catalog';
 import { getBindings, setEnv } from '../src/env';
 import { quizImage, startQuiz } from '../src/bot/quiz/engine';
 import { QUIZ_QUESTIONS } from '../src/bot/quiz/questions';
@@ -49,6 +49,7 @@ function sendableFiles(): Set<string> {
   for (const lang of UI_LANGS) {
     for (const command of COMMANDS) files.add(commandImage(command, lang));
     files.add(startBackImage(lang));
+    files.add(welcomeImage(lang));
   }
   for (const kind of Object.keys(REMINDER_IMAGES) as (keyof typeof REMINDER_IMAGES)[]) files.add(reminderImage(kind));
   for (const q of QUIZ_QUESTIONS) for (const lang of UI_LANGS) {
@@ -59,14 +60,15 @@ function sendableFiles(): Set<string> {
 }
 
 describe('каждая картинка бота существует и проверена по файлу', () => {
-  it('команды, возвращение, напоминания и быстрые вопросы на всех языках → реальные JPEG 1280×720', () => {
+  it('команды, возвращение, напоминания и быстрые вопросы на всех языках → реальные JPEG 1280×720, приветствие — 1080×1080', () => {
     const files = sendableFiles();
     expect(files.size).toBeGreaterThanOrEqual(18);
     for (const file of files) {
       const url = new URL(file, PUBLIC_BOT);
       expect(existsSync(url), `${file}: файла нет`).toBe(true);
       const bytes = readFileSync(url);
-      expect(jpegSize(bytes), file).toEqual({ width: 1280, height: 720 });
+      // Приветствие новичка — квадрат: в чате он крупнее, и экран игры на нём читается.
+      expect(jpegSize(bytes), file).toEqual(file.startsWith('welcome/') ? { width: 1080, height: 1080 } : { width: 1280, height: 720 });
       expect(bytes.length, `${file} < 10 МБ (лимит sendPhoto)`).toBeLessThan(10 * 1024 * 1024);
       if (file.startsWith('scenes/')) expect(existsSync(new URL(file.replace(/\.jpg$/, '@640.jpg'), PUBLIC_BOT)), `${file}: нет @640`).toBe(true);
     }

@@ -20,7 +20,7 @@ import { handleQuizCallback, sendQuizBlocked, startQuiz, type CallbackQuery } fr
 import { handleEngageCallback } from './engage/callbacks';
 import { handleNotifyCallback } from './notify';
 import { readEngageState } from './engage/state';
-import { handleLessonCallback, sendLevelCard } from './lesson/engine';
+import { handleLessonCallback, sendLevelCard, sendWelcomeCard } from './lesson/engine';
 import { LESSON_START } from './lesson/types';
 import { setQuizPush } from './daily/answer';
 import { INLINE_SOURCE, inlineEnabled, wordFromStart } from './inline';
@@ -148,11 +148,13 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
         vars.word = { pl: word.pl, tr: word.tr[lang] ?? word.tr.uk, total: Math.floor(VOCAB.length / 100) * 100 };
         startapp = INLINE_SOURCE;
       }
-      // Новичок (и любой по ссылке ?start=lekcja) сразу говорит по-польски в чате: выбор уровня вместо списка возможностей (2026-12-21).
+      // Новичок видит саму игру и две кнопки: открыть её или сначала поговорить в чате (2026-12-22). Ссылка ?start=lekcja — сразу к уровню.
       const newcomer = !user?.onboarded;
-      if ((newcomer || arg === LESSON_START) && (await chatLesson())) {
-        const sent = await sendLevelCard({ chatId: msg.chat.id, startapp }, vars, lang, newcomer);
-        // Меню внизу новичок получает сразу (2026-12-22): раньше оно приходило после разговора, и кто не договорил, оставался без него.
+      const talk = arg === LESSON_START;
+      if ((newcomer || talk) && (await chatLesson())) {
+        const target = { chatId: msg.chat.id, startapp };
+        const sent = talk ? await sendLevelCard(target, vars, lang) : await sendWelcomeCard(target, vars, lang);
+        // Меню внизу новичок получает сразу: кто не договорил, тоже остаётся с кнопками.
         if (newcomer) await sendPanel(msg.chat.id, lang, true);
         return { command, sent };
       }

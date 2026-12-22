@@ -57,6 +57,9 @@ export function commandImage(command: CommandName, lang: UiLang): string {
   return (lang === 'ru' && RU_COMMAND_IMAGES[command]) || `commands/${COMMAND_IMAGES[command]}`;
 }
 
+/** Приветствие новичка: Бобек и телефон с настоящей картой игры на языке человека, квадрат 1080×1080 (scripts/bot-welcome-art.ts). */
+export const welcomeImage = (lang: UiLang): string => `welcome/${lang}.jpg`;
+
 /** Главный экран команды (первая кнопка карточки ведёт туда). */
 export const COMMAND_LANDING: Record<CommandName, BotScreen> = {
   start: 'home',

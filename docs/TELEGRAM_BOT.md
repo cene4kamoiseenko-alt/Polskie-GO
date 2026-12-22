@@ -100,13 +100,17 @@
 
 ## 1e. Разговор прямо в чате (2026-12-21)
 
-Новичок после `/start` вместо списка возможностей выбирает уровень и играет сценку: собеседник говорит голосом, ответ собирают из слов. Любой может
+Новичок после `/start` видит игру (картинка `welcome/<язык>.jpg`) и две кнопки: «🚀 Открыть игру» (`home`, с меткой ссылки) и «🗣 Поговорить в чате,
+2 минуты» (`fl:open` → выбор уровня). В сценке собеседник говорит голосом, ответ собирают из слов. Любой может
 открыть его кнопкой «🗣 Разговор в чате» в карточке «📚 Урок» или ссылкой `?start=lekcja`. Механика, база сценок и связка с каналом — [CHAT_LESSON_RU.md](CHAT_LESSON_RU.md). Кнопки `fl:*`, таблица
 `bot_lessons`, выключатель `lesson` в «Карточках бота».
 
 ## 2. Картинки
 
-Файлы лежат в `apps/web/public/bot/commands/` и публикуются Workers Static Assets на origin приложения (`WEB_APP_URL`):
+Приветствие новичка — `bot/welcome/ru.jpg`, `uk.jpg`, `en.jpg`, квадрат 1080×1080: Бобек и телефон с настоящей картой игры. Пересобрать после
+смены карты или логотипа: `node --import tsx scripts/bot-welcome-art.ts`, затем `node scripts/validate-assets.mjs --write-versions`.
+
+Остальные файлы лежат в `apps/web/public/bot/commands/` и публикуются Workers Static Assets на origin приложения (`WEB_APP_URL`):
 
 ```
 https://<origin>/bot/commands/start.jpg   lesson.jpg   map.jpg   words.jpg   quests.jpg

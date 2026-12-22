@@ -21,11 +21,11 @@ const items = (labels: [string, string, string, string, string, string, string])
   { command: 'quiz', label: labels[6] },
 ];
 
-/** `first` — новичку сразу после выбора уровня: меню не должно увести от первого разговора. */
+/** `first` — новичку сразу после приветствия: заодно обещание не надоедать. */
 export const PANEL: Record<UiLang, { text: string; first: string; items: Item[] }> = {
-  ru: { text: '⌨️ Быстрое меню внизу — нажимай кнопки 👇', first: '👆 Выбери уровень — и поговорим. А быстрое меню всегда внизу 👇', items: items(['📚 Урок', '🗺 Карта', '📖 Слова', '🎯 Задания', '🏆 Профиль', '⚙️ Настройки', '🧠 Быстрый вопрос']) },
-  uk: { text: '⌨️ Швидке меню внизу — натискай кнопки 👇', first: '👆 Обери рівень — і поговоримо. А швидке меню завжди внизу 👇', items: items(['📚 Урок', '🗺 Карта', '📖 Слова', '🎯 Завдання', '🏆 Профіль', '⚙️ Налаштування', '🧠 Швидке питання']) },
-  en: { text: '⌨️ Quick menu below — tap a button 👇', first: '👆 Pick a level and we’ll talk. The quick menu is always down here 👇', items: items(['📚 Lesson', '🗺 Map', '📖 Words', '🎯 Tasks', '🏆 Profile', '⚙️ Settings', '🧠 Quick question']) },
+  ru: { text: '⌨️ Быстрое меню внизу — нажимай кнопки 👇', first: '🔕 Сам пишу редко — не чаще раза в три дня, и только по делу. Быстрое меню всегда внизу 👇', items: items(['📚 Урок', '🗺 Карта', '📖 Слова', '🎯 Задания', '🏆 Профиль', '⚙️ Настройки', '🧠 Быстрый вопрос']) },
+  uk: { text: '⌨️ Швидке меню внизу — натискай кнопки 👇', first: '🔕 Сам пишу рідко — не частіше ніж раз на три дні, і лише у справі. Швидке меню завжди внизу 👇', items: items(['📚 Урок', '🗺 Карта', '📖 Слова', '🎯 Завдання', '🏆 Профіль', '⚙️ Налаштування', '🧠 Швидке питання']) },
+  en: { text: '⌨️ Quick menu below — tap a button 👇', first: '🔕 I rarely write first: at most once every three days, and only when it matters. The quick menu is always down here 👇', items: items(['📚 Lesson', '🗺 Map', '📖 Words', '🎯 Tasks', '🏆 Profile', '⚙️ Settings', '🧠 Quick question']) },
 };
 
 /**

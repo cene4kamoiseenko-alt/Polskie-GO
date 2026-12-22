@@ -3,9 +3,11 @@ import type { UiLang } from '@polski-go/shared';
 import type { LessonLevel } from './types';
 
 export type LessonCopy = {
-  /** Приветствие новичка вместо списка возможностей. name уже экранировано и с запятой; word — строка о присланном слове или null. */
+  /** Приветствие новичка: что это за игра и две кнопки под ним. name уже экранировано и с запятой; word — строка о присланном слове или null. */
   hello: (name: string, word: string | null) => string;
-  /** Тот же выбор уровня для тех, кто бота уже знает (ссылка ?start=lekcja, кнопка в карточке). */
+  openGame: string;
+  tryTalk: string;
+  /** Выбор уровня: кнопка разговора в приветствии и в карточках, ссылка ?start=lekcja. */
   again: (name: string) => string;
   word: (pl: string, tr: string, total: number) => string;
   levels: Record<LessonLevel, string>;
@@ -69,15 +71,15 @@ export type LessonCopy = {
 export const LESSON_COPY: Record<UiLang, LessonCopy> = {
   ru: {
     hello: (name, word) => [
-      `🇵🇱 Cześć${name}! 👋`,
+      `🇵🇱 Cześć${name}! Я Бобек 🦫`,
       ...(word ? ['', word] : []),
       '',
-      'Я Бобек 🦫 Давай не читать, что я умею, а сразу поговорим по-польски. Разыграем сценку прямо здесь: собеседник говорит голосом, а отвечаешь ты — за меня. Пара минут — и первый разговор твой.',
+      '<b>Polski Go</b> — игра, где ты учишь польский, путешествуя по Польше: карта городов, уроки, миссии и костюмы.',
       '',
-      '<b>Как у тебя с польским?</b>',
-      '',
-      '🔕 Сам пишу редко — не чаще раза в три дня, и только по делу.',
+      'Открой её сразу или сначала попробуй поговорить по-польски прямо здесь.',
     ].join('\n'),
+    openGame: '🚀 Открыть игру',
+    tryTalk: '🗣 Поговорить в чате, 2 минуты',
     again: (name) => `🎬 <b>Разговор прямо в чате</b>${name}\n\nСценка из жизни: собеседник говорит голосом, а отвечаешь ты — за Бобека. Пять реплик, пара минут.\n\n<b>С какого уровня начнём?</b>`,
     word: (pl, tr, n) => `📩 Тебе прислали слово <b>${pl}</b> — ${tr}. Здесь таких больше ${n}, большинство — с озвучкой.`,
     levels: { A1: '🌱 С нуля', A2: '🙂 Кое-что понимаю', B1: '💬 Говорю, хочу лучше' },
@@ -137,15 +139,15 @@ export const LESSON_COPY: Record<UiLang, LessonCopy> = {
   },
   uk: {
     hello: (name, word) => [
-      `🇵🇱 Cześć${name}! 👋`,
+      `🇵🇱 Cześć${name}! Я Бобек 🦫`,
       ...(word ? ['', word] : []),
       '',
-      'Я Бобек 🦫 Давай не читати, що я вмію, а одразу поговоримо польською. Розіграємо сценку просто тут: співрозмовник говорить голосом, а відповідаєш ти — за мене. Кілька хвилин — і перша розмова твоя.',
+      '<b>Polski Go</b> — гра, де ти вчиш польську, подорожуючи Польщею: карта міст, уроки, місії та костюми.',
       '',
-      '<b>Як у тебе з польською?</b>',
-      '',
-      '🔕 Сам пишу рідко — не частіше ніж раз на три дні, і лише у справі.',
+      'Відкрий її одразу або спершу спробуй поговорити польською просто тут.',
     ].join('\n'),
+    openGame: '🚀 Відкрити гру',
+    tryTalk: '🗣 Поговорити в чаті, 2 хвилини',
     again: (name) => `🎬 <b>Розмова просто в чаті</b>${name}\n\nСценка з життя: співрозмовник говорить голосом, а відповідаєш ти — за Бобека. П’ять реплік, кілька хвилин.\n\n<b>З якого рівня почнемо?</b>`,
     word: (pl, tr, n) => `📩 Тобі надіслали слово <b>${pl}</b> — ${tr}. Тут таких понад ${n}, більшість — з озвучкою.`,
     levels: { A1: '🌱 З нуля', A2: '🙂 Дещо розумію', B1: '💬 Говорю, хочу краще' },
@@ -205,15 +207,15 @@ export const LESSON_COPY: Record<UiLang, LessonCopy> = {
   },
   en: {
     hello: (name, word) => [
-      `🇵🇱 Cześć${name}! 👋`,
+      `🇵🇱 Cześć${name}! I’m Bobek 🦫`,
       ...(word ? ['', word] : []),
       '',
-      'I’m Bobek 🦫 Instead of reading what I can do, let’s just talk in Polish. We’ll act out a scene right here: the other person speaks out loud, and you answer for me. A couple of minutes and your first conversation is done.',
+      '<b>Polski Go</b> is a game where you learn Polish by travelling around Poland: a city map, lessons, missions and outfits.',
       '',
-      '<b>How is your Polish?</b>',
-      '',
-      '🔕 I rarely write first: at most once every three days, and only when it matters.',
+      'Open it right away, or try talking in Polish right here first.',
     ].join('\n'),
+    openGame: '🚀 Open the game',
+    tryTalk: '🗣 Talk in the chat, 2 minutes',
     again: (name) => `🎬 <b>A conversation right in the chat</b>${name}\n\nA scene from real life: the other person speaks out loud and you answer for Bobek. Five lines, a couple of minutes.\n\n<b>Which level shall we start with?</b>`,
     word: (pl, tr, n) => `📩 Someone sent you the word <b>${pl}</b> — ${tr}. There are over ${n} like it here, most of them with audio.`,
     levels: { A1: '🌱 From scratch', A2: '🙂 I know a little', B1: '💬 I speak, want better' },

@@ -21,11 +21,11 @@ import type { BotUser } from '../data';
 import { escapeHtml as h } from '../html';
 import { awardXp, sendWithPhoto, showResult, type CallbackQuery, type InlineKeyboard } from '../quiz/engine';
 import { sendCard } from '../send';
-import { commandImage } from '../catalog';
+import { commandImage, welcomeImage } from '../catalog';
 import { LESSON_COPY } from './copy';
 import { nextScene, SCENE_BY_ID } from './scenes';
 import { accepted, flat, goodPrefix, LESSON_LEVELS, LESSON_OPEN, said, tilesOf, type LessonLevel, type LessonMove, type LessonScene } from './types';
-import { allDoneView, doneView, FINISH_IMAGE, finishView, FULL, HALF, introView, LESSON_MAX, LESSON_STEPS, levelCard, moveView, replySound, type LessonView, type Media, type Turn } from './views';
+import { allDoneView, doneView, FINISH_IMAGE, finishView, FULL, HALF, introView, LESSON_MAX, LESSON_STEPS, levelCard, moveView, replySound, welcomeCard, type LessonView, type Media, type Turn } from './views';
 
 /** Два разговора подряд быстрее четырёх секунд — двойное нажатие. */
 const START_GAP_MS = 4_000;
@@ -83,9 +83,14 @@ async function write(l: Lesson, patch: Patch): Promise<Lesson | null> {
   return rows[0] ?? null;
 }
 
-/** Карточка выбора уровня (приветствие новичка, ссылка ?start=lekcja, кнопка «разговор в чате»). */
-export async function sendLevelCard(target: { chatId: number; startapp?: string }, vars: Vars, lang: UiLang, newcomer: boolean) {
-  return sendCard({ ...target, chatType: 'private' }, levelCard(vars, lang, newcomer), commandImage(newcomer ? 'start' : 'lesson', lang));
+/** Приветствие новичка: картинка с картой игры, «Открыть игру» и «Поговорить в чате». */
+export async function sendWelcomeCard(target: { chatId: number; startapp?: string }, vars: Vars, lang: UiLang) {
+  return sendCard({ ...target, chatType: 'private' }, welcomeCard(vars, lang), welcomeImage(lang));
+}
+
+/** Карточка выбора уровня (кнопка разговора в приветствии и карточках, ссылка ?start=lekcja). */
+export async function sendLevelCard(target: { chatId: number; startapp?: string }, vars: Vars, lang: UiLang) {
+  return sendCard({ ...target, chatType: 'private' }, levelCard(vars, lang), commandImage('lesson', lang));
 }
 
 /** Начать сцену: строка разговора (одна на двойное нажатие) и вступление со шпаргалкой. */
@@ -239,7 +244,7 @@ async function press(cb: CallbackQuery, data: string, user: BotUser | null, lang
   }
   if (data === LESSON_OPEN) {
     await toast(cb);
-    await sendLevelCard({ chatId: chat.id }, { name: cb.from.first_name ?? user?.firstName ?? '' }, lang, false);
+    await sendLevelCard({ chatId: chat.id }, { name: cb.from.first_name ?? user?.firstName ?? '' }, lang);
     return 'lesson_open';
   }
 

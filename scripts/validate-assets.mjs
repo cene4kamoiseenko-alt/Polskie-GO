@@ -44,10 +44,11 @@ for (const file of files) {
   // Постеры призёрам недельной лиги (scripts/build-league-art.mjs) — вертикальные, ширина 1080; картинки приглашения друга
   // (invite/<язык>.jpg, исходники docs/design/invite) — 1024×1536, как прислал владелец; постеры «Мой год» (recap/, scripts/build-recap-posters.ts) —
   // 1080×1350 для сообщения и 1080×1920 для истории. Правило 16:9 к ним не относится.
-  const poster = /^(league|invite|recap)\//.test(rel);
+  // Приветствие новичка (welcome/<язык>.jpg, scripts/bot-welcome-art.ts) — квадрат 1080×1080.
+  const poster = /^(league|invite|recap|welcome)\//.test(rel);
   const [w, h] = isSmall ? [640, 360] : [1280, 720];
   const recapHeight = rel.endsWith('-story.jpg') ? 1920 : 1350;
-  const [pw, phMin, phMax] = rel.startsWith('invite/') ? [1024, 1536, 1536] : rel.startsWith('recap/') ? [1080, recapHeight, recapHeight] : [1080, 1000, 1600];
+  const [pw, phMin, phMax] = rel.startsWith('welcome/') ? [1080, 1080, 1080] : rel.startsWith('invite/') ? [1024, 1536, 1536] : rel.startsWith('recap/') ? [1080, recapHeight, recapHeight] : [1080, 1000, 1600];
   if (meta.format !== 'jpeg') errors.push(`${rel}: не JPEG`);
   if (poster ? meta.width !== pw || meta.height < phMin || meta.height > phMax : meta.width !== w || meta.height !== h) {
     errors.push(`${rel}: ${meta.width}×${meta.height}, нужно ${poster ? `${pw}×(${phMin}…${phMax})` : `${w}×${h}`}`);
