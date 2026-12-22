@@ -18,7 +18,8 @@ const OUT = new URL('../apps/web/public/bot/scenes/ru/', import.meta.url);
 
 /** сцена → файл доски. Русский заголовок на доске: кадры идут только в русский интерфейс. */
 export const SCENES = {
-  start: 'tg-welcome.webp',
+  // Доска владельца с новым логотипом PolskiGo (2026-12-22); прежняя, со старым «POLSKI GO», — tg-welcome.webp.
+  start: 'tg-welcome-2026-12-22.webp',
   lesson: 'tg-lessons.webp',
   words: 'tg-words.webp',
   settings: 'tg-settings.webp',

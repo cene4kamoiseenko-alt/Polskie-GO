@@ -67,7 +67,7 @@
         "ru": "POLSKI GO; «ВПЕРЁД К НОВЫМ ЗНАНИЯМ!»"
       },
       "used_in_code": true,
-      "owner_board": "docs/design/a10/telegram/tg-welcome.webp",
+      "owner_board": "docs/design/a10/telegram/tg-welcome-2026-12-22.webp",
       "owner_text": "русский заголовок и подпись; ru-only",
       "needs_art": "нужна версия без текста для uk/pl/en",
       "notes": "доска владельца «POLSKI GO» подходит как тематический кадр для ru"
@@ -468,7 +468,7 @@
       "scene": "welcome",
       "command": "/start (новый пользователь)",
       "file": "scenes/ru/start.jpg",
-      "source": "tg-welcome.webp",
+      "source": "tg-welcome-2026-12-22.webp",
       "langs": [
         "ru"
       ],

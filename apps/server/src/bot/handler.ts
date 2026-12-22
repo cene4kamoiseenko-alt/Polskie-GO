@@ -132,6 +132,9 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
     return { command: 'quiz', sent: { method: res.status === 'sent' ? 'sendPhoto' : 'sendMessage', messageId: null, photoError: null } };
   }
 
+  /** Разговор в чате включён (выключатель в админке) и возможен здесь: только личный чат и живая база. */
+  const chatLesson = async () => priv && !dbDown && (await soft('chat lesson flag', async () => (await readEngageState()).lesson, false)).value;
+
   let card: Card;
   let image: string = commandImage(command === 'unknown' ? 'help' : command, lang);
   let startapp: string | undefined;
@@ -146,8 +149,12 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
         startapp = INLINE_SOURCE;
       }
       // Новичок (и любой по ссылке ?start=lekcja) сразу говорит по-польски в чате: выбор уровня вместо списка возможностей (2026-12-21).
-      if (priv && !dbDown && (!user?.onboarded || arg === LESSON_START) && (await soft('chat lesson flag', async () => (await readEngageState()).lesson, false)).value) {
-        return { command, sent: await sendLevelCard({ chatId: msg.chat.id, startapp }, vars, lang, !user?.onboarded) };
+      const newcomer = !user?.onboarded;
+      if ((newcomer || arg === LESSON_START) && (await chatLesson())) {
+        const sent = await sendLevelCard({ chatId: msg.chat.id, startapp }, vars, lang, newcomer);
+        // Меню внизу новичок получает сразу (2026-12-22): раньше оно приходило после разговора, и кто не договорил, оставался без него.
+        if (newcomer) await sendPanel(msg.chat.id, lang, true);
+        return { command, sent };
       }
       if (user?.onboarded && !dbDown) {
         vars.lesson = (await soft('next lesson', () => nextLessonOf(user!.id, lang), null)).value;
@@ -160,6 +167,7 @@ export async function handleBotMessage(msg: BotMessage, now = new Date()): Promi
     }
     case 'lesson': {
       if (user && !dbDown) vars.lesson = (await soft('next lesson', () => nextLessonOf(user!.id, lang), null)).value;
+      vars.chatLesson = await chatLesson();
       card = copy.lesson(vars);
       break;
     }

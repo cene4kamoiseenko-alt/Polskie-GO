@@ -9,6 +9,8 @@ import { BOT_SCREENS, UI_LANGS, type UiLang } from '@polski-go/shared';
 import { COMMANDS, COMMAND_IMAGES, COMMAND_LANDING, COMMAND_MENU, MENU, REMINDER_IMAGES, RU_COMMAND_IMAGES, RU_START_BACK_IMAGE, commandImage, reminderImage, startBackImage } from '../src/bot/catalog';
 import { COPY, NOTIFY_OFF, QUICK_QUESTION, daysWord, headlineOf, type Vars } from '../src/bot/copy';
 import { escapeHtml, safeName } from '../src/bot/html';
+import { LESSON_OPEN } from '../src/bot/lesson/types';
+import { PANEL } from '../src/bot/panel';
 import { pickLang } from '../src/bot/data';
 import { parseCommand } from '../src/bot/handler';
 import { CAPTION_LIMIT, buildKeyboard, splitCaption } from '../src/bot/send';
@@ -24,6 +26,7 @@ const FULL: Vars = {
   lesson: { title: 'L'.repeat(80), city: 'C'.repeat(40) },
   profile: { level: 12, xp: 123456, streak: 99, lessons: 345 },
   quests: [1, 2, 3].map((i) => ({ title: `Quest ${i} `.repeat(4), progress: i, target: 5, xp: 30 })),
+  chatLesson: true,
 };
 
 describe('копирайт бота', () => {
@@ -37,9 +40,9 @@ describe('копирайт бота', () => {
           expect(b.label.length).toBeGreaterThan(3);
           expect(b.label.length).toBeLessThanOrEqual(40);
           // Ссылка — только на наш канал (кнопка в /start, 2026-11-23); действие в чате — только быстрый вопрос в приветствии
-          // (11.12); остальное — экраны белого списка.
+          // (11.12) и разговор в карточке урока (22.12); остальное — экраны белого списка.
           if ('url' in b) expect(b.url, `${lang}/${command}`).toBe('https://t.me/polskigoo');
-          else if ('data' in b) expect([command, b.data]).toEqual(['start', QUICK_QUESTION]);
+          else if ('data' in b) expect([command, b.data]).toEqual(command === 'lesson' ? ['lesson', LESSON_OPEN] : ['start', QUICK_QUESTION]);
           else expect(Object.keys(BOT_SCREENS)).toContain(b.screen);
         }
         // Приветствие (новичку и вернувшемуся) заканчивается кнопкой канала.
@@ -50,6 +53,10 @@ describe('копирайт бота', () => {
         expect((card.buttons[0] as { screen: string }).screen, `${lang}/${command} landing`).toBe(COMMAND_LANDING[command]);
       }
     }
+  });
+
+  it('меню внизу обращается на «ты», как и весь бот', () => {
+    for (const text of [PANEL.ru.text, PANEL.ru.first, PANEL.uk.text, PANEL.uk.first]) expect(text).not.toMatch(/(йте|ите|іть)(?![а-яіїє])/i);
   });
 
   it('подпись к фото ≤ 1024 знаков даже с самыми длинными данными', () => {

@@ -19,7 +19,6 @@ import { libraryAudio, libraryAvailable } from '../../services/audio-library';
 import type { Vars } from '../copy';
 import type { BotUser } from '../data';
 import { escapeHtml as h } from '../html';
-import { sendPanel } from '../panel';
 import { awardXp, sendWithPhoto, showResult, type CallbackQuery, type InlineKeyboard } from '../quiz/engine';
 import { sendCard } from '../send';
 import { commandImage } from '../catalog';
@@ -186,8 +185,6 @@ async function finish(l: Lesson, scene: LessonScene, who: Who, now: Date): Promi
     const next = nextScene(scene.level, new Set(done.map((d) => d.scene)), l.score === LESSON_MAX);
     const view = finishView({ scene, answers: l.answers, lang, first, player, next, post: await channelPostFor(scene) });
     await sendWithPhoto(l.chatId, view.text, view.keyboard, FINISH_IMAGE);
-    // Быстрое меню внизу новичок получает после разговора, а не вместо него: до этого оно отвлекало бы от первой реплики.
-    if (first && !player) await sendPanel(l.chatId, lang);
   } catch (e) {
     await write(closed, { phase: 'SHOWN', finishedAt: null }).catch(() => {});
     throw e;

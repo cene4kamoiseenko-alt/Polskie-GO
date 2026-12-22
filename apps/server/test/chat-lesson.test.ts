@@ -119,9 +119,12 @@ async function play(id: number, hows: ('first' | 'second' | 'miss')[], level = '
 const ALL = ['first', 'first', 'first', 'first', 'first'] as const;
 
 describe('/start новичку: разговор вместо списка возможностей', () => {
-  it('приветствие с выбором уровня и входом в приложение; ни панели, ни записи в базе ещё нет', async () => {
+  it('приветствие с выбором уровня и входом в приложение, следом — меню внизу; записи в базе ещё нет', async () => {
     const { calls } = await say(tg, '/start');
-    expect(calls.map((c) => c.method)).toEqual(['sendPhoto']);
+    expect(calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage']);
+    // Меню — сразу, а не после разговора: кто не договорил, тоже остаётся с кнопками (2026-12-22). Подпись зовёт обратно к уровню.
+    expect(textOf(calls[1])).toBe('👆 Выбери уровень — и поговорим. А быстрое меню всегда внизу 👇');
+    expect(calls[1].params.reply_markup).toMatchObject({ is_persistent: true, resize_keyboard: true });
     expect(textOf(calls[0])).toMatch(/^🇵🇱 Cześć, Оля! 👋\n\nЯ Бобек 🦫/);
     expect(textOf(calls[0])).toContain('не чаще раза в три дня');
     expect(buttons(calls[0])).toEqual([
@@ -134,8 +137,18 @@ describe('/start новичку: разговор вместо списка во
   });
 
   it('язык Telegram: украинский и английский', async () => {
-    expect(textOf((await say(tg, '/start', { lang: 'uk' })).calls[0])).toContain('Як у тебе з польською?');
-    expect(textOf((await say(tg, '/start', { lang: 'en' })).calls[0])).toContain('How is your Polish?');
+    const uk = (await say(tg, '/start', { lang: 'uk' })).calls;
+    expect(textOf(uk[0])).toContain('Як у тебе з польською?');
+    expect(textOf(uk[1])).toContain('Обери рівень');
+    const en = (await say(tg, '/start', { lang: 'en' })).calls;
+    expect(textOf(en[0])).toContain('How is your Polish?');
+    expect(textOf(en[1])).toContain('Pick a level');
+  });
+
+  it('меню не отправилось — приветствие не повторяется', async () => {
+    const { calls, res } = await say(tg, '/start', { script: (c) => (c.method === 'sendMessage' ? tgError(502, 'Bad Gateway') : undefined) });
+    expect(res.status).toBe(200);
+    expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
   });
 
   it('метка ссылки остаётся у кнопки приложения', async () => {
@@ -159,6 +172,8 @@ describe('/start новичку: разговор вместо списка во
     const { calls } = await say(u.telegramId, '/start lekcja');
     expect(textOf(calls[0])).toContain('Разговор прямо в чате');
     expect(buttons(calls[0])[0].callback_data).toBe('fl:lv:A1');
+    // Меню у игрока уже есть — второй раз не ставим.
+    expect(sent(calls)).toHaveLength(1);
   });
 
   it('группа, выключатель и сбой базы — прежнее приветствие', async () => {
@@ -170,6 +185,31 @@ describe('/start новичку: разговор вместо списка во
       const off = await say(tg, '/start');
       expect(off.calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage']);
       expect(buttons(off.calls[0])[0].text).toBe('🚀 Начать путешествие');
+    } finally {
+      await writeEngageState({ lesson: true });
+    }
+  });
+
+  it('«📚 Урок»: у игрока и новичка есть кнопка «Разговор в чате»; в группе и с выключенным разговором её нет', async () => {
+    const u = await login();
+    await db.update(users).set({ onboardedAt: new Date() }).where(eq(users.id, u.user.id));
+    await db.update(userSettings).set({ uiLanguage: 'ru' }).where(eq(userSettings.userId, u.user.id));
+    const talk = (c: TgCall) => buttons(c).find((b) => b.callback_data === 'fl:open')?.text;
+    for (const [id, text] of [[u.telegramId, '/lesson'], [u.telegramId, '📚 Урок'], [tg, '/lesson']] as const) {
+      const { calls } = await say(id, text);
+      expect(calls.map((c) => c.method)).toEqual(['sendPhoto']);
+      expect(buttons(calls[0]).map((b) => b.text)).toEqual(['▶️ Продолжить обучение', '🗣 Разговор в чате', '🗺 Выбрать город', '📖 Повторить слова']);
+    }
+    expect(talk((await say(tg, '/lesson', { lang: 'uk' })).calls[0])).toBe('🗣 Розмова в чаті');
+    expect(talk((await say(tg, '/lesson', { lang: 'en' })).calls[0])).toBe('🗣 Talk in the chat');
+    // Нажал — выбор уровня без приветствия новичка.
+    const open = await press(u.telegramId, 'fl:open');
+    expect(textOf(sent(open.calls)[0])).toContain('Разговор прямо в чате');
+
+    expect(talk((await say(tg, '/lesson', { type: 'supergroup' })).calls[0])).toBeUndefined();
+    await writeEngageState({ lesson: false });
+    try {
+      expect(talk((await say(u.telegramId, '/lesson')).calls[0])).toBeUndefined();
     } finally {
       await writeEngageState({ lesson: true });
     }
@@ -440,9 +480,10 @@ describe('ход разговора', () => {
 });
 
 describe('финал, XP и следующая сценка', () => {
-  it('новичок: первый разговор целиком, XP ждут в приложении, потом быстрое меню; после знакомства XP начислены один раз', async () => {
+  it('новичок: первый разговор целиком, XP ждут в приложении, меню второй раз не приходит; после знакомства XP начислены один раз', async () => {
     const calls = await play(tg, ['first', 'first', 'second', 'first', 'miss']);
-    const [card, panel] = sent(calls);
+    expect(sent(calls)).toHaveLength(1);
+    const [card] = sent(calls);
     expect(card.params.photo).toContain('/channel/brawo-1.jpg');
     expect(textOf(card)).toMatch(/^🏆 <b>Твой первый разговор по-польски!<\/b>/);
     expect(textOf(card)).toContain('☕ В кафе: 🟩🟩🟨🟩🟥 11 из 15');
@@ -450,7 +491,6 @@ describe('финал, XP и следующая сценка', () => {
     expect(textOf(card)).toContain('🧑‍🍳 Razem osiemnaście złotych.\n🦫 <b>18 zł</b>');
     expect(textOf(card)).toContain('⭐ 11 XP уже ждут тебя в приложении.');
     expect(buttons(card).map((b) => b.text)).toEqual(['🚀 Забрать 11 XP и играть', '🎬 Ещё сценка: Новый друг', '📣 Тесты и правила — в канале']);
-    expect(panel.params.reply_markup.is_persistent).toBe(true);
     expect(await lessonOf(tg)).toMatchObject({ phase: 'DONE', score: 11, xp: 0 });
 
     // Вошёл в приложение тот же человек: helper сам выдаёт Telegram ID, поэтому разговор переписан на него.

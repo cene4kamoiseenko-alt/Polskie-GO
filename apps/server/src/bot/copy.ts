@@ -6,6 +6,7 @@
  */
 import { SOCIAL_LINKS, type BotScreen, type UiLang } from '@polski-go/shared';
 import { escapeHtml as h, safeName } from './html';
+import { LESSON_OPEN } from './lesson/types';
 
 export type LessonRef = { title: string; city: string };
 export type ProfileRef = { level: number; xp: number; streak: number; lessons: number };
@@ -24,6 +25,8 @@ export type Vars = {
   word?: { pl: string; tr: string; total: number } | null;
   /** Inline-режим включён: имя бота для подсказки «@бот слово» в /help. */
   inlineBot?: string | null;
+  /** Разговор в чате включён: в карточке «📚 Урок» есть кнопка, которая его открывает. */
+  chatLesson?: boolean;
 };
 /**
  * Кнопка экрана Mini App, прямая ссылка (только наш канал @polskigoo в приветствии, 2026-11-23) или действие прямо в чате
@@ -37,6 +40,8 @@ const channel = (label: string): Button => ({ label, url: SOCIAL_LINKS.telegram 
  * Приветствие было единственным сообщением, после которого человек решал, оставить ли бота, и в нём не было ничего, кроме ссылок.
  */
 export const QUICK_QUESTION = 'qz:start';
+/** Кнопка «🗣 Разговор в чате» в карточке урока (2026-12-22): у игроков, которые уже прошли знакомство, другого пути к нему не было. */
+const talk = (v: Vars, label: string): Button[] => (v.chatLesson ? [{ label, data: LESSON_OPEN }] : []);
 /** Выключатель уведомлений под напоминанием и рассылкой. */
 export const NOTIFY_OFF = 'nt:off';
 export const NOTIFY_ON = 'nt:on';
@@ -146,6 +151,7 @@ const ru: LangCopy = {
     ),
     buttons: [
       { label: '▶️ Продолжить обучение', screen: 'learn' },
+      ...talk(v, '🗣 Разговор в чате'),
       { label: '🗺 Выбрать город', screen: 'map' },
       { label: '📖 Повторить слова', screen: 'dictionary' },
     ],
@@ -407,6 +413,7 @@ const uk: LangCopy = {
     ),
     buttons: [
       { label: '▶️ Продовжити навчання', screen: 'learn' },
+      ...talk(v, '🗣 Розмова в чаті'),
       { label: '🗺 Обрати місто', screen: 'map' },
       { label: '📖 Повторити слова', screen: 'dictionary' },
     ],
@@ -668,6 +675,7 @@ const en: LangCopy = {
     ),
     buttons: [
       { label: '▶️ Continue learning', screen: 'learn' },
+      ...talk(v, '🗣 Talk in the chat'),
       { label: '🗺 Choose a city', screen: 'map' },
       { label: '📖 Review words', screen: 'dictionary' },
     ],
