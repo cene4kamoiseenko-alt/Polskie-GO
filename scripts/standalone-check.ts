@@ -49,6 +49,31 @@ async function main() {
     check((await a.page.evaluate(() => document.documentElement.scrollWidth)) <= 390, '1. нет горизонтальной прокрутки на 390 px');
     await a.page.screenshot({ path: `${OUT}/welcome.png` });
 
+    // 1b. Вид приветствия (2026-12-22): сцена и логотип владельца, заголовок в одну строку, всё в кадре, лицо Бобека и логотип не закрыты.
+    for (const locale of ['ru-RU', 'uk-UA', 'en-US']) {
+      const v = await newPage(locale);
+      for (const [w, h] of [[320, 568], [360, 740], [390, 844], [430, 932]] as const) {
+        await v.page.setViewportSize({ width: w, height: h });
+        await v.page.goto(url('/'));
+        await v.page.locator('[data-welcome-guest]').waitFor({ timeout: 30_000 });
+        await v.page.waitForTimeout(900); // Бобек появляется с анимацией
+        const m = await v.page.evaluate(() => {
+          // Без именованных функций: tsx добавляет к ним __name, а на странице его нет.
+          const [logoBox, bobek, card, sheet] = ['.splash-logo', '.splash-beaver', '.welcome-card', '[data-welcome]'].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return { x: b.x, y: b.y, r: b.right, b: b.bottom, h: b.height }; });
+          const h1 = document.querySelector('h1')!, logo = document.querySelector<HTMLImageElement>('.splash-logo')!;
+          return { logo: logoBox, loaded: logo.naturalWidth > 0, bobek, card, sheet, lines: Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight)), sw: document.documentElement.scrollWidth };
+        });
+        check(m.loaded && m.logo.x >= 0 && m.logo.r <= w && m.lines === 1, `1b. ${locale} ${w}px: логотип владельца в кадре, заголовок в одну строку`);
+        check(m.sheet.b <= h + 1 && m.sheet.y >= 0 && m.sw <= w, `1b. ${locale} ${w}px: карточка и кнопки целиком в кадре`);
+        check(m.card.y >= m.bobek.y + m.bobek.h * 0.4, `1b. ${locale} ${w}px: карточка не закрывает лицо Бобека (карточка с ${Math.round(m.card.y)}, подбородок ≈ ${Math.round(m.bobek.y + m.bobek.h * 0.4)})`);
+        await v.page.locator('[data-welcome-have-code]').click();
+        await v.page.locator('[data-welcome-code]').waitFor({ timeout: 10_000 });
+        const c = await v.page.evaluate(() => ({ card: document.querySelector('.welcome-card')!.getBoundingClientRect().y, logo: document.querySelector('.splash-logo')!.getBoundingClientRect().bottom, end: document.querySelector('[data-welcome]')!.getBoundingClientRect().bottom }));
+        check(c.card >= c.logo - 2 && c.end <= h + 1, `1b. ${locale} ${w}px: ввод кода не закрывает логотип и помещается в кадр`);
+      }
+      await v.context.close();
+    }
+
     // 2. Гость.
     await a.page.locator('[data-welcome-guest]').click();
     await a.page.locator('[data-welcome]').waitFor({ state: 'detached', timeout: 30_000 });

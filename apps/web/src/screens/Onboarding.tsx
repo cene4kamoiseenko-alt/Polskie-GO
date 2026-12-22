@@ -15,7 +15,6 @@ import type { Me } from '../lib/types';
 import { Beaver } from '../components/Beaver';
 import { Progress, cx } from '../components/ui';
 import { MapPreview } from '../components/IllustratedMap';
-import { Logo, Skyline } from '../components/Scenery';
 import { LangFlag } from '../components/pictograms/Flag';
 import { PictoTile } from '../components/pictograms/Pictogram';
 import { inkOn } from '../lib/color';
@@ -36,7 +35,8 @@ const GOAL_ICONS: Record<(typeof GOALS)[number], [LineIconName, string]> = {
   life: ['home', '#35C88A'], work: ['layers', '#55BDF4'], study: ['book', '#9568F5'], exam: ['trophy', '#F45159'], travel: ['map', '#FFBD42'], fun: ['star', '#FF8A3D'],
 };
 const TIMES = [5, 10, 15, 20] as const;
-const HOURS = [8, 12, 18, 20];
+/** Те же часы, что в настройках: 19:00 стоит по умолчанию и должен быть виден как выбранный. */
+const HOURS = [8, 12, 18, 19, 20, 21];
 
 function Option({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -223,7 +223,7 @@ export default function Onboarding() {
           {id === 'reminder' && (
             <div className="space-y-3">
               <Header mood="sleep" title={t('ob_reminder')} />
-              <p className="muted -mt-2 mb-2 text-center font-semibold">{t('ob_reminder_text')}</p>
+              <p className="muted -mt-2 mb-2 text-balance text-center font-semibold">{t('ob_reminder_text')}</p>
               <div className="grid grid-cols-2 gap-3">
                 {HOURS.map((h) => (
                   <Option key={h} selected={hour === h} onClick={() => setHour(h)}>

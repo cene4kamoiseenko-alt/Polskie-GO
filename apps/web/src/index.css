@@ -819,6 +819,21 @@ html.reduced-motion .tab-enter-next, html.reduced-motion .tab-enter-prev { anima
     linear-gradient(180deg, rgb(2 14 52 / 0.16) 0%, rgb(2 14 52 / 0) 22%),
     linear-gradient(180deg, rgb(8 22 46 / 0) 52%, rgb(8 22 46 / 0.4) 72%, rgb(7 24 44 / 0.9) 90%, var(--splash-ink) 100%);
 }
+/* Вход вне Telegram (screens/Welcome.tsx): карточка и кнопки стоят внизу сцены; с открытой клавиатурой или на низком экране — прокручиваются. */
+.welcome-sheet {
+  max-height: 100%;
+  padding-top: 12px;
+  padding-bottom: max(calc(var(--safe-b) + 8px), 14px);
+}
+.welcome-card { padding: 14px 20px; }
+/* Заголовок — в одну строку на любом телефоне: размер идёт за шириной экрана. */
+.welcome-title { font-size: clamp(15px, 4.6vw, 20px); }
+.welcome-text { font-size: 14px; }
+/* Низкий экран: карточка плотнее, чтобы лицо Бобека было видно. */
+@media (max-height: 640px) {
+  .welcome-card { padding: 9px 14px 10px; border-radius: 20px; }
+  .welcome-text { font-size: 12.5px; }
+}
 /* Логотип с украшением: группа под шапкой Telegram (safe area + запас, не выше 44 px — поверх WebView бывают кнопки «закрыть» и «ещё»), масштаб по ширине экрана:
    --ug — пикселей экрана на пиксель кадра (на высоких телефонах сцена шире экрана, а логотип от этого не растёт). Слоган и шаги знакомства — под ней. */
 .splash {

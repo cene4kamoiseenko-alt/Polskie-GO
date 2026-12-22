@@ -132,7 +132,7 @@ export const en: Dict = {
   ob_time_20: 'Intense',
   ob_min: '{n} min',
   ob_reminder: 'Remind you to practise?',
-  ob_reminder_text: 'Bobek will message you in Telegram if you forget. At most once a day.',
+  ob_reminder_text: 'Bobek will message you in Telegram if you forget. At most once every three days.',
   ob_reminder_no: 'No reminders',
   ob_map_title: 'Your journey',
   ob_map_text: '20 Polish cities — 20 chapters. Each city has lessons, quests, souvenirs and a final exam. Pass it to get a ticket onward!',
