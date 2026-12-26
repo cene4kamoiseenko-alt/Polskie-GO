@@ -7,6 +7,7 @@ import { botImageUrl } from '../bot/catalog';
 import { isQuizScene } from '../bot/quiz/scenes';
 import type { ChannelEdit } from '../db/schema';
 import { ART_FOR_SCENE, CHANNEL_ITEM_BY_ID, captionLength, channelArtFile, isChannelArt, pollOf, RUBRIC_LABELS, type ChannelArt, type ChannelRubric } from './bank';
+import { moveCode, moveOptions } from './move';
 import type { ChannelSlot } from './state';
 
 export type ChannelTestView = { kind: 'test'; id: string; question: string; options: string[]; explanation: string; level: string | null };
@@ -106,10 +107,10 @@ export function publishRequest(c: ChannelContent): { method: 'sendPoll' | 'sendP
   };
 }
 
-export type CardAction = 'a' | 'n' | 'r' | 's';
+export type CardAction = 'a' | 'n' | 'r' | 's' | 'm' | 'b';
 export const cardData = (action: CardAction | 'x', day: string, slot: ChannelSlot) => `ch:${action}:${day}:${slot}`;
 
-/** Кнопки карточки предпросмотра: «Опублікувати о …», «Зараз», «Інший», «Пропустити». */
+/** Кнопки карточки предпросмотра: «Опублікувати о …», «Зараз», «Інший», «Пропустити», «Перенести». */
 export function previewKeyboard(day: string, slot: ChannelSlot, time: string) {
   return {
     inline_keyboard: [
@@ -121,16 +122,41 @@ export function previewKeyboard(day: string, slot: ChannelSlot, time: string) {
         { text: '🔁 Інший', callback_data: cardData('r', day, slot) },
         { text: '⏭ Пропустити', callback_data: cardData('s', day, slot) },
       ],
+      [{ text: '🕒 Перенести на інший час', callback_data: cardData('m', day, slot) }],
     ],
   };
+}
+
+/** Одобренный пост: строка статуса и смена времени. */
+export const approvedKeyboard = (text: string, day: string, slot: ChannelSlot) => ({
+  inline_keyboard: [[{ text, callback_data: cardData('x', day, slot) }], [{ text: '🕒 Змінити час', callback_data: cardData('m', day, slot) }]],
+});
+
+/** Не вышедший пост: опубликовать сейчас или перенести. */
+export const missedKeyboard = (time: string, day: string, slot: ChannelSlot) => ({
+  inline_keyboard: [
+    [{ text: `⏳ Не вийшов о ${time}`, callback_data: cardData('x', day, slot) }],
+    [
+      { text: '⚡ Зараз', callback_data: cardData('n', day, slot) },
+      { text: '🕒 Перенести', callback_data: cardData('m', day, slot) },
+    ],
+  ],
+});
+
+/** Выбор нового времени — по две кнопки в ряд; «← Назад» возвращает прежние кнопки карточки. */
+export function moveKeyboard(day: string, slot: ChannelSlot, now: Date) {
+  const buttons = moveOptions(now).map((o) => ({ text: o.label, callback_data: `ch:t:${day}:${slot}:${moveCode(o.at)}` }));
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  return { inline_keyboard: [...rows, [{ text: '← Назад', callback_data: cardData('b', day, slot) }]] };
 }
 
 /** Карточка становится строкой статуса: одна кнопка без действия. */
 export const statusKeyboard = (text: string, day: string, slot: ChannelSlot) => ({ inline_keyboard: [[{ text, callback_data: cardData('x', day, slot) }]] });
 
 /** Предпросмотр владельцу «в том виде, в каком выйдет»: тест — текстом с отметкой верного; пост — фото с той же подписью. */
-export function previewRequest(c: ChannelContent, chatId: number, day: string, slot: ChannelSlot, time: string): { method: 'sendMessage' | 'sendPhoto'; params: Record<string, unknown> } {
-  const keyboard = previewKeyboard(day, slot, time);
+export function previewRequest(c: ChannelContent, chatId: number, day: string, slot: ChannelSlot, time: string, missed = false): { method: 'sendMessage' | 'sendPhoto'; params: Record<string, unknown> } {
+  const keyboard = missed ? missedKeyboard(time, day, slot) : previewKeyboard(day, slot, time);
   if (c.kind === 'test') {
     const poll = pollOf({ id: c.id, options: c.options });
     const lines = [

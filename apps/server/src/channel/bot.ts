@@ -1,16 +1,17 @@
 /**
  * Бот и канал: привязка владельца командой «/kanal КОД» (код из админки «Канал», 10 минут, один раз) и кнопки карточек
- * предпросмотра «✅ Опублікувати» / «⚡ Зараз» / «🔁 Інший» / «⏭ Пропустити». Кнопки принимаются только от привязанного владельца
+ * предпросмотра «✅ Опублікувати» / «⚡ Зараз» / «🔁 Інший» / «⏭ Пропустити» / «🕒 Перенести». Кнопки принимаются только от привязанного владельца
  * и только на актуальной карточке; после нажатия карточка становится строкой статуса.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db';
 import { channelPosts } from '../db/schema';
 import { botApi } from '../lib/telegram';
-import { contentOf, statusKeyboard } from './content';
+import { approvedKeyboard, contentOf, missedKeyboard, moveKeyboard, previewKeyboard, statusKeyboard } from './content';
+import { moveRow, parseMoveCode, whenLabel } from './move';
 import { pickItem, TAKEN, type ChannelRow } from './plan';
 import { claimPublish, publishRow, sendPreview } from './tick';
-import { consumeLinkCode, readChannelSettings, slotAt, type ChannelSlot } from './state';
+import { consumeLinkCode, readChannelSettings, rowAt, type ChannelSlot } from './state';
 import { addDays } from '../bot/daily/state';
 import { CHANNEL_POSTS } from './bank';
 
@@ -31,30 +32,85 @@ const answer = (cb: CallbackQuery, text: string, alert = false) => botApi('answe
 const markCard = (cb: CallbackQuery, text: string, day: string, slot: ChannelSlot) =>
   cb.message ? botApi('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: statusKeyboard(text, day, slot) }).catch(() => {}) : Promise.resolve();
 
-const DATA = /^ch:([anrsx]):(\d{4}-\d{2}-\d{2}):(test1|post|test2)$/;
+const setKeyboard = (cb: CallbackQuery, reply_markup: Record<string, unknown>) =>
+  cb.message ? botApi('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup }).catch(() => {}) : Promise.resolve();
+
+const DATA = /^ch:([anrsxmbt]):(\d{4}-\d{2}-\d{2}):(test1|post|test2)(?::(\d{12}))?$/;
 
 /** Кнопка карточки канала. null — это не кнопка канала (обрабатывает остальной бот). */
 export async function handleChannelCallback(cb: CallbackQuery, now = new Date()): Promise<string | null> {
   const m = cb.data ? DATA.exec(cb.data) : null;
   if (!m) return null;
-  const [, action, day, slot] = m as unknown as [string, string, string, ChannelSlot];
-  if (action === 'x') {
+  const [, action, day, slot, code] = m as unknown as [string, string, string, ChannelSlot, string | undefined];
+  const s = await readChannelSettings();
+  if (action === 'x' && cb.from.id !== s.ownerTelegramId) {
     await answer(cb, '');
     return 'channel_noop';
   }
-  const s = await readChannelSettings();
   if (!s.ownerTelegramId || cb.from.id !== s.ownerTelegramId) {
     await answer(cb, 'Ці кнопки — лише для власника каналу.', true);
     return 'channel_forbidden';
   }
   const row = await db.select().from(channelPosts).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot))).get();
   if (!row || (cb.message && row.previewMessageId !== cb.message.message_id)) {
+    if (action === 'x') {
+      await answer(cb, '');
+      return 'channel_noop';
+    }
     await markCard(cb, '🔁 Замінено', day, slot);
     await answer(cb, 'Ця картка вже неактуальна.');
     return 'channel_stale';
   }
-  const at = slotAt(day, s.times[slot]).getTime();
+  const when = whenLabel(rowAt(row, s), now);
+  const at = rowAt(row, s).getTime();
   const open = row.status === 'planned' || row.status === 'approved';
+  const missed = row.status === 'missed';
+
+  if (action === 'x') {
+    // Карточка не вышедшего поста, присланная до появления переноса: по нажатию на статус у неё появляются кнопки.
+    if (missed) await setKeyboard(cb, missedKeyboard(when, day, slot));
+    await answer(cb, '');
+    return missed ? 'channel_missed_menu' : 'channel_noop';
+  }
+  if (missed || open) {
+    if (action === 'm') {
+      await setKeyboard(cb, moveKeyboard(day, slot, now));
+      await answer(cb, 'Оберіть новий час');
+      return 'channel_move_menu';
+    }
+    if (action === 'b') {
+      await setKeyboard(cb, missed ? missedKeyboard(when, day, slot) : row.status === 'approved' ? approvedKeyboard(`✅ Вийде: ${when}`, day, slot) : previewKeyboard(day, slot, when));
+      await answer(cb, '');
+      return 'channel_move_back';
+    }
+    if (action === 't') {
+      const to = parseMoveCode(code ?? '');
+      const res = await moveRow(row, to, now);
+      if (res === 'moved') {
+        const label = whenLabel(to, now);
+        await setKeyboard(cb, approvedKeyboard(`🕒 Вийде: ${label}`, day, slot));
+        await answer(cb, `Перенесено: вийде ${label}`);
+        return 'channel_moved';
+      }
+      if (res === 'bad_time') {
+        await setKeyboard(cb, moveKeyboard(day, slot, now));
+        await answer(cb, 'Цей час уже минув — оберіть інший.', true);
+        return 'channel_late';
+      }
+      await answer(cb, res === 'taken' ? 'Цей пост уже стоїть у плані на інший день.' : 'Цей пост уже не чекає рішення.', true);
+      return res === 'taken' ? 'channel_taken' : 'channel_closed';
+    }
+  }
+  if (missed && action === 'n') {
+    const content = contentOf(row.itemId, row.edit);
+    if (!content || !(await claimPublish(row, ['missed']))) {
+      await answer(cb, 'Не вдалося: цей пост уже вийшов або стоїть у плані на інший день.', true);
+      return 'channel_taken';
+    }
+    const ok = await publishRow(row, content, now);
+    await answer(cb, ok ? 'Опубліковано' : 'Помилка Telegram — деталі в повідомленні');
+    return ok ? 'channel_published' : 'channel_failed';
+  }
   if (!open) {
     await answer(cb, 'Цей пост уже не чекає рішення.');
     return 'channel_closed';
@@ -62,11 +118,12 @@ export async function handleChannelCallback(cb: CallbackQuery, now = new Date())
 
   if (action === 'a') {
     if (now.getTime() >= at) {
-      await answer(cb, 'Час цього поста вже минув.');
+      await setKeyboard(cb, moveKeyboard(day, slot, now));
+      await answer(cb, 'Час цього поста вже минув — оберіть новий.');
       return 'channel_late';
     }
     await db.update(channelPosts).set({ status: 'approved' }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot), eq(channelPosts.status, 'planned')));
-    await markCard(cb, `✅ Схвалено — вийде о ${s.times[slot]}`, day, slot);
+    await setKeyboard(cb, approvedKeyboard(`✅ Схвалено — вийде: ${when}`, day, slot));
     await answer(cb, 'Схвалено');
     return 'channel_approved';
   }
@@ -106,7 +163,7 @@ export async function handleChannelCallback(cb: CallbackQuery, now = new Date())
   await markCard(cb, '🔁 Замінено', day, slot);
   const content = contentOf(next.itemId, null)!;
   try {
-    await sendPreview(next, content, s);
+    await sendPreview(next, content, s, now);
   } catch {
     // карточку не прислали — пост остаётся в плане, его видно в админке
   }

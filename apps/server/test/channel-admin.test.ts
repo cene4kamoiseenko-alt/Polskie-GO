@@ -3,12 +3,12 @@
  * проверкой лимитов Telegram, свой пост, замена и пропуск, время слотов, журнал действий. Telegram подменён.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import { db } from '../src/db';
 import { adminAuditLogs, channelPosts, userSources } from '../src/db/schema';
 import { addDays, warsawDay } from '../src/bot/daily/state';
 import { handleChannelLink } from '../src/channel/bot';
-import { readChannelSettings } from '../src/channel/state';
+import { readChannelSettings, slotAt } from '../src/channel/state';
 import { CHANNEL_ART, CHANNEL_TESTS } from '../src/channel/bank';
 import { TAKEN } from '../src/channel/plan';
 import { disposeEnv, getEnv, login, request } from './helpers';
@@ -130,6 +130,45 @@ describe('админка «Канал»', () => {
     expect((await root('PATCH', '/channel/settings', { enabled: true })).status).toBe(200);
     expect(await lastAudit('channel_start')).toBeTruthy();
     expect((await root('PATCH', '/channel/settings', { enabled: false })).status).toBe(200);
+  });
+
+  it('перенос: не вышедший вчера виден в «Не вышли» и переносится (= одобрен); прошлое время, чужая роль и занятый пост — отказ', async () => {
+    const calls = fakeTelegram();
+    const today = warsawDay(new Date());
+    const yesterday = addDays(today, -1);
+    const day2 = addDays(today, 5);
+    await root('GET', '/channel');
+    const evening = (await row(day2, 'test2'))!;
+    const used = new Set((await db.select({ id: channelPosts.itemId }).from(channelPosts)).map((r) => r.id));
+    const [a, b] = CHANNEL_TESTS.filter((t) => t.level === 'A2-B1' && !used.has(t.id));
+    await db.insert(channelPosts).values([
+      { day: yesterday, slot: 'test1', itemId: a.id, status: 'missed', previewChatId: 9, previewMessageId: 77 },
+      // Уже снова стоит в плане — в списке его нет и перенести нельзя.
+      { day: addDays(today, -2), slot: 'test1', itemId: (await row(day2, 'test1'))!.itemId, status: 'missed' },
+      { day: addDays(today, -9), slot: 'test1', itemId: b.id, status: 'missed' },
+    ]);
+    const carried = async () => (await root('GET', '/channel')).body.carried as { day: string; slot: string; itemId: string; movable: boolean; editable: boolean; moved: boolean; outDay: string; time: string; status: string }[];
+    expect(await carried()).toMatchObject([{ day: yesterday, slot: 'test1', itemId: a.id, movable: true, editable: false, status: 'missed' }]);
+
+    const support = await makeAdmin('SUPPORT');
+    const path = `/channel/plan/${yesterday}/test1`;
+    expect((await support('PATCH', path, { move: { day: day2, time: '20:30' } })).status).toBe(403);
+    expect((await root('PATCH', path, { move: { day: yesterday, time: '20:30' } })).body.error).toBe('channel_bad_move');
+    expect((await root('PATCH', path, { move: { day: day2, time: '25:00' } })).status).toBe(400);
+    expect((await root('PATCH', `/channel/plan/${addDays(today, -2)}/test1`, { move: { day: day2, time: '20:30' } })).body.error).toBe('channel_item_taken');
+
+    expect((await root('PATCH', path, { move: { day: day2, time: '20:30' } })).status).toBe(200);
+    expect(await row(yesterday, 'test1')).toMatchObject({ status: 'approved', publishAt: slotAt(day2, '20:30') });
+    expect(calls.some((c) => c.method === 'editMessageReplyMarkup' && c.params.message_id === 77)).toBe(true);
+    expect(await carried()).toMatchObject([{ day: yesterday, outDay: day2, time: '20:30', moved: true, editable: true, status: 'approved' }]);
+    expect((await lastAudit('channel_plan'))?.entityId).toBe(`${yesterday}:test1`);
+    // Пост плана тоже переносится, его соседи — нет.
+    expect((await root('PATCH', `/channel/plan/${day2}/test2`, { move: { day: day2, time: '21:15' } })).status).toBe(200);
+    const plan = (await root('GET', '/channel')).body.plan as { day: string; slot: string; time: string; status: string }[];
+    expect(plan.find((p) => p.day === day2 && p.slot === 'test2')).toMatchObject({ time: '21:15', status: 'approved' });
+    // Следующий тест считает план с начала: свои строки убрать, вечерний тест вернуть как был.
+    await db.delete(channelPosts).where(lt(channelPosts.day, today));
+    await db.update(channelPosts).set(evening).where(and(eq(channelPosts.day, day2), eq(channelPosts.slot, 'test2')));
   });
 
   it('пересборка с завтра: не вышедшие посты — первыми, одобренные и свои остаются, сегодня не меняется', async () => {

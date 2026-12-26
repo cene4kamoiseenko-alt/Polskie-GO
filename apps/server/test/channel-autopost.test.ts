@@ -12,6 +12,8 @@ import { ensureChannelPlan, planRows, soonDay, stockDays } from '../src/channel/
 import { runChannelTick } from '../src/channel/tick';
 import { handleChannelCallback, handleChannelLink, LINK_BAD, LINK_OK, replaceItem } from '../src/channel/bot';
 import { createLinkCode, readChannelSettings, slotAt, writeChannelSettings, type ChannelSlot } from '../src/channel/state';
+import { moveOptions, moveRow } from '../src/channel/move';
+import { rebuildChannelPlan } from '../src/channel/plan';
 import { disposeEnv, getEnv } from './helpers';
 import { fakeTelegram, tgError, type TgCall } from './tg-fake';
 
@@ -191,7 +193,7 @@ describe('тик', () => {
     expect(test.kind).toBe('test');
     if (test.kind === 'test') expect(card.params.text).toContain(`✅ ${test.options[0]}`);
     const buttons = (card.params.reply_markup.inline_keyboard as { callback_data: string }[][]).flat().map((b) => b.callback_data);
-    expect(buttons).toEqual([`ch:a:${DAY}:test1`, `ch:n:${DAY}:test1`, `ch:r:${DAY}:test1`, `ch:s:${DAY}:test1`]);
+    expect(buttons).toEqual([`ch:a:${DAY}:test1`, `ch:n:${DAY}:test1`, `ch:r:${DAY}:test1`, `ch:s:${DAY}:test1`, `ch:m:${DAY}:test1`]);
     const post = (await row(DAY, 'post'))!;
     const photo = mine.find((c) => c.method === 'sendPhoto')!;
     expect(photo.params.caption).toBe((CHANNEL_ITEM_BY_ID.get(post.itemId) as ChannelPost).html);
@@ -322,5 +324,153 @@ describe('тик', () => {
     expect(toChannel(calls)).toEqual([]);
     await runChannelTick(new Date('2027-07-12T08:00:00Z'));
     expect(toChannel(calls)).toHaveLength(1);
+  });
+});
+
+// Просьба владельца 26.12: не успел нажать «Опублікувати» — тест пропадал совсем. Теперь пост можно перенести на другое время.
+describe('перенос на другое время', () => {
+  const DAY = '2027-01-11';
+  const NEXT = '2027-01-12';
+  const keyboard = (c: TgCall) => (c.params.reply_markup?.inline_keyboard ?? []) as { text: string; callback_data: string }[][];
+  const data = (c: TgCall) => keyboard(c).flat().map((b) => b.callback_data);
+
+  it('не одобрен вовремя — новая карточка «Не вийшов» с тем же постом; «Перенести» → сегодня 20:00 → выходит в 20:00 один раз', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    const old = (await row(DAY, 'test1'))!;
+    expect((await runChannelTick(slotAt(DAY, '10:00'))).missed).toBe(1);
+    const r = (await row(DAY, 'test1'))!;
+    expect(r).toMatchObject({ status: 'missed', itemId: old.itemId });
+    expect(r.previewMessageId).not.toBe(old.previewMessageId);
+    const card = calls.find((c) => c.method === 'sendMessage' && data(c).includes(`ch:x:${DAY}:test1`))!;
+    expect(keyboard(card)[0][0].text).toBe('⏳ Не вийшов о 10:00');
+    expect(data(card)).toEqual([`ch:x:${DAY}:test1`, `ch:n:${DAY}:test1`, `ch:m:${DAY}:test1`]);
+    // Вторая такая карточка не приходит.
+    const sent = calls.length;
+    await runChannelTick(slotAt(DAY, '10:01'));
+    expect(calls).toHaveLength(sent);
+
+    expect(await press('m', DAY, 'test1', OWNER, slotAt(DAY, '18:47'))).toBe('channel_move_menu');
+    const menu = calls.filter((c) => c.method === 'editMessageReplyMarkup').at(-1)!;
+    expect(keyboard(menu).flat().map((b) => b.text)).toEqual(['Через годину · 19:50', 'Сьогодні 20:00', 'Сьогодні 21:00', 'Сьогодні 22:00', 'Завтра 11:30', 'Завтра 16:00', 'Завтра 21:00', '← Назад']);
+    expect(data(menu)).toContain(`ch:t:${DAY}:test1:202701112000`);
+    for (const d of data(menu)) expect(d.length).toBeLessThanOrEqual(64);
+    const now = slotAt(DAY, '18:48');
+    const to20 = { id: 'cb', from: { id: OWNER }, data: `ch:t:${DAY}:test1:202701112000`, message: { message_id: r.previewMessageId!, chat: { id: OWNER } } };
+    expect(await handleChannelCallback({ ...to20, from: { id: STRANGER } }, now)).toBe('channel_forbidden');
+    expect(await handleChannelCallback(to20, now)).toBe('channel_moved');
+    expect((await row(DAY, 'test1'))!).toMatchObject({ status: 'approved', publishAt: slotAt(DAY, '20:00') });
+    expect(keyboard(calls.filter((c) => c.method === 'editMessageReplyMarkup').at(-1)!)[0][0].text).toBe('🕒 Вийде: 20:00');
+
+    await runChannelTick(slotAt(DAY, '19:59'));
+    expect(toChannel(calls)).toEqual([]);
+    expect((await runChannelTick(slotAt(DAY, '20:00'))).published).toBe(1);
+    await runChannelTick(slotAt(DAY, '20:01'));
+    expect(toChannel(calls)).toHaveLength(1);
+    expect((await row(DAY, 'test1'))!.status).toBe('published');
+  });
+
+  it('не вышедший вечерний тест — на завтра 21:00: выходит вне обычного окна, план завтрашнего дня не задет', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    await runChannelTick(slotAt(DAY, '19:00'));
+    const tomorrow = (await planRows(NEXT, 1)).map((r) => [r.slot, r.itemId, r.status]);
+    const r = (await row(DAY, 'test2'))!;
+    expect(r.status).toBe('missed');
+    expect(await handleChannelCallback({ id: 'cb', from: { id: OWNER }, data: `ch:t:${DAY}:test2:202701122100`, message: { message_id: r.previewMessageId!, chat: { id: OWNER } } }, slotAt(DAY, '23:10'))).toBe('channel_moved');
+    expect((await planRows(NEXT, 1)).map((x) => [x.slot, x.itemId, x.status])).toEqual(tomorrow);
+    // Пересборка плана с завтра перенесённый пост не теряет и второй раз не ставит.
+    await rebuildChannelPlan(NEXT, 13);
+    expect((await planRows(NEXT, 13)).some((x) => x.itemId === r.itemId)).toBe(false);
+    expect((await runChannelTick(slotAt(NEXT, '20:59'))).published).toBe(0);
+    expect((await runChannelTick(slotAt(NEXT, '21:00'))).published).toBe(1);
+    expect(toChannel(calls)).toHaveLength(1);
+  });
+
+  it('пост, который ещё ждёт, можно перенести заранее; в старое время он не выходит; время меняется ещё раз', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    const r = (await row(DAY, 'test1'))!;
+    const move = (code: string, now: Date) => handleChannelCallback({ id: 'cb', from: { id: OWNER }, data: `ch:t:${DAY}:test1:${code}`, message: { message_id: r.previewMessageId!, chat: { id: OWNER } } }, now);
+    expect(await move('202701111430', slotAt(DAY, '09:00'))).toBe('channel_moved');
+    await runChannelTick(slotAt(DAY, '10:00'));
+    expect(toChannel(calls)).toEqual([]);
+    expect((await row(DAY, 'test1'))!.status).toBe('approved');
+    expect(await move('202701111600', slotAt(DAY, '11:00'))).toBe('channel_moved');
+    await runChannelTick(slotAt(DAY, '14:30'));
+    expect(toChannel(calls)).toEqual([]);
+    await runChannelTick(slotAt(DAY, '16:00'));
+    expect(toChannel(calls)).toHaveLength(1);
+  });
+
+  it('«← Назад» возвращает прежние кнопки; прошедшее время не принимается', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    const last = () => data(calls.filter((c) => c.method === 'editMessageReplyMarkup').at(-1)!);
+    await press('m', DAY, 'test1');
+    expect(await press('b', DAY, 'test1')).toBe('channel_move_back');
+    expect(last()).toContain(`ch:a:${DAY}:test1`);
+    await press('a', DAY, 'test1');
+    await press('b', DAY, 'test1');
+    expect(last()).toEqual([`ch:x:${DAY}:test1`, `ch:m:${DAY}:test1`]);
+    const r = (await row(DAY, 'test1'))!;
+    const past = await handleChannelCallback({ id: 'cb', from: { id: OWNER }, data: `ch:t:${DAY}:test1:202701110900`, message: { message_id: r.previewMessageId!, chat: { id: OWNER } } }, slotAt(DAY, '09:30'));
+    expect(past).toBe('channel_late');
+    expect((await row(DAY, 'test1'))!).toMatchObject({ status: 'approved', publishAt: null });
+    expect(await moveRow(r, new Date(NaN), slotAt(DAY, '09:30'))).toBe('bad_time');
+    expect(await moveRow(r, slotAt('2027-02-20', '10:00'), slotAt(DAY, '09:30'))).toBe('bad_time');
+  });
+
+  it('не вышедший пост: «⚡ Зараз» публикует сразу; если он уже стоит на другом дне — ни сейчас, ни перенос (без повторов)', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    await runChannelTick(slotAt(DAY, '13:00'));
+    expect(await press('n', DAY, 'post', OWNER, slotAt(DAY, '15:00'))).toBe('channel_published');
+    expect(toChannel(calls)).toHaveLength(1);
+    const r = (await row(DAY, 'test1'))!;
+    await db.update(channelPosts).set({ itemId: r.itemId }).where(and(eq(channelPosts.day, NEXT), eq(channelPosts.slot, 'test1')));
+    expect(await press('n', DAY, 'test1', OWNER, slotAt(DAY, '15:00'))).toBe('channel_taken');
+    expect(await moveRow(r, slotAt(DAY, '20:00'), slotAt(DAY, '15:00'))).toBe('taken');
+    expect((await row(DAY, 'test1'))!.status).toBe('missed');
+    expect(toChannel(calls)).toHaveLength(1);
+  });
+
+  it('карточка «не вийшов» из прошлых версий: нажатие на статус открывает кнопки переноса', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    await db.update(channelPosts).set({ status: 'missed' }).where(and(eq(channelPosts.day, DAY), eq(channelPosts.slot, 'test1')));
+    expect(await press('x', DAY, 'test1', OWNER, slotAt(NEXT, '09:00'))).toBe('channel_missed_menu');
+    expect(data(calls.at(-2)!)).toEqual([`ch:x:${DAY}:test1`, `ch:n:${DAY}:test1`, `ch:m:${DAY}:test1`]);
+    expect(await press('x', DAY, 'test2', OWNER, slotAt(DAY, '09:00'))).toBe('channel_noop');
+    expect(await press('x', DAY, 'test1', STRANGER, slotAt(DAY, '09:00'))).toBe('channel_noop');
+  });
+
+  it('cron не работал больше часа после нового времени — снова «не вийшов», а не поздняя публикация', async () => {
+    await launch(DAY);
+    const calls = fakeTelegram();
+    await runChannelTick(slotAt(DAY, '08:30'));
+    expect(await moveRow((await row(DAY, 'test1'))!, slotAt(DAY, '21:00'), slotAt(DAY, '09:00'))).toBe('moved');
+    expect((await runChannelTick(slotAt(DAY, '22:00'))).missed).toBe(1);
+    expect(toChannel(calls)).toEqual([]);
+    expect((await row(DAY, 'test1'))!.status).toBe('missed');
+  });
+
+  it('кнопки времени: только будущее, «через годину» не предлагает ночь', () => {
+    for (const t of ['00:10', '06:50', '09:55', '14:29', '21:20', '21:55', '23:30']) {
+      const now = slotAt(DAY, t);
+      const o = moveOptions(now);
+      expect(o.every((x) => x.at.getTime() >= now.getTime() + 10 * 60_000), t).toBe(true);
+      expect(new Set(o.map((x) => x.at.getTime())).size, t).toBe(o.length);
+      expect(o.filter((x) => x.label.startsWith('Завтра')), t).toHaveLength(3);
+      const hour = o.find((x) => x.label.startsWith('Через'));
+      if (hour) expect(hour.label.slice(-5) >= '08:00' && hour.label.slice(-5) <= '22:30', `${t} ${hour.label}`).toBe(true);
+    }
+    expect(moveOptions(slotAt(DAY, '23:30')).map((x) => x.label)).toEqual(['Завтра 11:30', 'Завтра 16:00', 'Завтра 21:00']);
   });
 });

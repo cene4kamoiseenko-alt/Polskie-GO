@@ -1,8 +1,8 @@
 /**
- * Админка «Канал» (1.0, этап 4): план на 14 дней карточками, правка (= одобрение), замена, пропуск, свой пост, время слотов,
+ * Админка «Канал» (1.0, этап 4): план на 14 дней карточками, правка (= одобрение), замена, пропуск, перенос, свой пост, время слотов,
  * вкл/выкл, привязка Telegram владельца, история опубликованного со ссылками, предупреждения.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 import { config } from '../env';
 import { db } from '../db';
 import { channelPosts, type ChannelEdit } from '../db/schema';
@@ -11,11 +11,12 @@ import { botApi } from '../lib/telegram';
 import { addDays, warsawDay } from '../bot/daily/state';
 import { botImageUrl } from '../bot/catalog';
 import { CHANNEL_ART, CHANNEL_ART_LABELS, channelArtFile, isChannelArt } from '../channel/bank';
-import { CHANNEL_SOURCE, contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
+import { approvedKeyboard, CHANNEL_SOURCE, contentError, contentOf, rubricLabel, slotKind, statusKeyboard, type ChannelContent } from '../channel/content';
 import { ensureChannelPlan, planRows, rebuildChannelPlan, stockDays, type ChannelRow } from '../channel/plan';
 import { replaceItem } from '../channel/bot';
+import { clock, itemFree, moveRow } from '../channel/move';
 import { sendPreview } from '../channel/tick';
-import { CHANNEL_PLAN_DAYS, CHANNEL_SLOTS, createLinkCode, readChannelSettings, slotAt, validTimes, writeChannelSettings, type ChannelSlot } from '../channel/state';
+import { CHANNEL_PLAN_DAYS, CHANNEL_SLOTS, createLinkCode, readChannelSettings, rowAt, slotAt, validTimes, writeChannelSettings, type ChannelSlot } from '../channel/state';
 
 /** Ссылка на сообщение в канале: t.me/<имя>/<id> (для числового id канала ссылки нет). */
 export function postLink(messageId: number | null): string | null {
@@ -26,12 +27,16 @@ export function postLink(messageId: number | null): string | null {
 
 function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>, now: Date) {
   const content = contentOf(r.itemId, r.edit);
-  const at = slotAt(r.day, s.times[r.slot]);
+  const at = rowAt(r, s);
+  const pending = r.status === 'planned' || r.status === 'approved';
   return {
     day: r.day,
     slot: r.slot,
-    time: s.times[r.slot],
+    time: clock(at),
     at: at.getTime(),
+    /** День, в который пост выйдет: у перенесённого может не совпадать с днём плана. */
+    outDay: warsawDay(at),
+    moved: !!r.publishAt,
     status: r.status,
     itemId: r.itemId,
     own: r.itemId.startsWith('own-'),
@@ -43,7 +48,9 @@ function view(r: ChannelRow, s: Awaited<ReturnType<typeof readChannelSettings>>,
     error: r.error,
     publishedAt: r.publishedAt ? r.publishedAt.getTime() : null,
     link: postLink(r.channelMessageId),
-    editable: (r.status === 'planned' || r.status === 'approved') && now < at,
+    editable: pending && now < at,
+    /** Можно перенести: ждёт своего времени или не вышел. */
+    movable: (pending && now < at) || r.status === 'missed',
   };
 }
 
@@ -63,15 +70,35 @@ async function channelVisits(now: Date) {
   return { week: Number(r?.week ?? 0), total: Number(r?.total ?? 0), app: Number(r?.app ?? 0), lesson: Number(r?.lesson ?? 0) };
 }
 
+/** Прошлые дни: не вышедшие за неделю (кроме тех, что уже снова стоят в плане или вышли) и перенесённые на сегодня и дальше. */
+const MISSED_DAYS = 7;
+async function carriedRows(today: string, now: Date): Promise<ChannelRow[]> {
+  return db
+    .select()
+    .from(channelPosts)
+    .where(
+      and(
+        lt(channelPosts.day, today),
+        gte(channelPosts.day, addDays(today, -CHANNEL_PLAN_DAYS)),
+        or(
+          and(eq(channelPosts.status, 'missed'), gte(channelPosts.day, addDays(today, -MISSED_DAYS)), itemFree),
+          and(inArray(channelPosts.status, ['planned', 'approved']), gte(channelPosts.publishAt, now)),
+        ),
+      ),
+    )
+    .orderBy(desc(channelPosts.day));
+}
+
 export async function channelOverview(now = new Date()) {
   const today = warsawDay(now);
   await ensureChannelPlan(today);
-  const [s, rows, stock, history, visits] = await Promise.all([
+  const [s, rows, stock, history, visits, carried] = await Promise.all([
     readChannelSettings(),
     planRows(today, CHANNEL_PLAN_DAYS),
     stockDays(),
     db.select().from(channelPosts).where(eq(channelPosts.status, 'published')).orderBy(desc(channelPosts.publishedAt)).limit(30),
     channelVisits(now).catch(() => ({ week: 0, total: 0, app: 0, lesson: 0 })),
+    carriedRows(today, now),
   ]);
   const plannedDays = new Set(rows.map((r) => r.day)).size;
   const warnings: string[] = [];
@@ -96,6 +123,7 @@ export async function channelOverview(now = new Date()) {
     visits,
     warnings,
     plan: rows.map((r) => view(r, s, now)),
+    carried: carried.map((r) => view(r, s, now)),
     history: history.map((r) => {
       const c = contentOf(r.itemId, r.edit);
       return { day: r.day, slot: r.slot, publishedAt: r.publishedAt?.getTime() ?? null, link: postLink(r.channelMessageId), title: c ? titleOf(c) : r.itemId };
@@ -113,7 +141,7 @@ async function rowOf(day: string, slot: ChannelSlot) {
 
 async function assertEditable(r: ChannelRow, now: Date) {
   const s = await readChannelSettings();
-  if (!(r.status === 'planned' || r.status === 'approved') || now >= slotAt(r.day, s.times[r.slot])) throw badRequest('channel_slot_locked');
+  if (!(r.status === 'planned' || r.status === 'approved') || now >= rowAt(r, s)) throw badRequest('channel_slot_locked');
   return s;
 }
 
@@ -165,7 +193,7 @@ export async function setChannelPostStatus(day: string, slot: ChannelSlot, actio
   const s = await assertEditable(r, now);
   if (action === 'approve') {
     await db.update(channelPosts).set({ status: 'approved' }).where(and(eq(channelPosts.day, day), eq(channelPosts.slot, slot)));
-    await closeCard(r, `✅ Схвалено в адмінці — вийде о ${s.times[slot]}`);
+    await closeCard(r, `✅ Схвалено в адмінці — вийде о ${clock(rowAt(r, s))}`);
     return;
   }
   if (action === 'skip') {
@@ -181,6 +209,20 @@ export async function setChannelPostStatus(day: string, slot: ChannelSlot, actio
   if (r.previewMessageId && s.ownerTelegramId && s.enabled) {
     const content = contentOf(next.itemId, null);
     if (content) await sendPreview(next, content, s).catch(() => {});
+  }
+}
+
+/** Перенести пост на другой день и время по Варшаве; перенос — это и одобрение. Не вышедший пост тоже переносится. */
+export async function moveChannelPost(day: string, slot: ChannelSlot, to: { day: string; time: string }, now = new Date()) {
+  const r = await rowOf(day, slot);
+  if (!contentOf(r.itemId, r.edit)) throw badRequest('channel_bad_content');
+  const res = await moveRow(r, slotAt(to.day, to.time), now);
+  if (res === 'bad_time') throw badRequest('channel_bad_move');
+  if (res === 'taken') throw badRequest('channel_item_taken');
+  if (res === 'closed') throw badRequest('channel_slot_locked');
+  if (r.previewChatId && r.previewMessageId) {
+    const text = `🕒 Перенесено в адмінці — вийде ${to.day.slice(8)}.${to.day.slice(5, 7)} о ${to.time}`;
+    await botApi('editMessageReplyMarkup', { chat_id: r.previewChatId, message_id: r.previewMessageId, reply_markup: approvedKeyboard(text, r.day, r.slot) }).catch(() => {});
   }
 }
 

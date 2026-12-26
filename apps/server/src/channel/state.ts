@@ -87,6 +87,9 @@ export function validTimes(preview: string, times: Record<ChannelSlot, string>):
 /** Момент слота (или предпросмотра) в этот день по Варшаве — с учётом летнего и зимнего времени. */
 export const slotAt = (day: string, hhmm: string): Date => zonedTime(day, hhmm);
 
+/** Когда выйдет пост: перенесённый — в выбранный момент, остальные — во время своего слота. */
+export const rowAt = (row: { day: string; slot: ChannelSlot; publishAt: Date | null }, s: Pick<ChannelSettings, 'times'>): Date => row.publishAt ?? slotAt(row.day, s.times[row.slot]);
+
 /** Новый одноразовый код привязки: 6 цифр на 10 минут. Прежний код перестаёт действовать. */
 export async function createLinkCode(now = new Date()): Promise<{ code: string; expiresAt: number }> {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;

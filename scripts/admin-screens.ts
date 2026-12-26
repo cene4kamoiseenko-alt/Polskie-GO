@@ -486,17 +486,50 @@ async function main() {
 
       // «Канал» (1.0, этап 4): план на 14 дней по 3 поста «в виде поста», автопостинг выключен и Telegram владельца не привязан;
       // привязка кодом, одобрение, правка (= одобрение) и пропуск поста на завтра. В канал при этом ничего не уходит: нет владельца.
+      if (!wide) {
+        // Вчерашний вечерний тест, который владелец не успел одобрить, — для блока «Не вышли и перенесённые».
+        const { db } = await import(root + '/apps/server/src/db/index.ts');
+        const { channelPosts } = await import(root + '/apps/server/src/db/schema.ts');
+        const { addDays, warsawDay } = await import(root + '/apps/server/src/bot/daily/state.ts');
+        const { CHANNEL_TESTS } = await import(root + '/apps/server/src/channel/bank/index.ts');
+        const { ensureChannelPlan } = await import(root + '/apps/server/src/channel/plan.ts');
+        const today = warsawDay(new Date());
+        await ensureChannelPlan(today);
+        const used = new Set((await db.select().from(channelPosts)).map((r: { itemId: string }) => r.itemId));
+        const free = CHANNEL_TESTS.find((t: { id: string; level: string }) => t.level === 'B2-C1' && !used.has(t.id))!;
+        await db.insert(channelPosts).values({ day: addDays(today, -1), slot: 'test2', itemId: free.id, status: 'missed' }).onConflictDoNothing();
+      }
       await go('Канал', 'Канал');
       await p.locator('[data-channel-slot]').first().waitFor({ timeout: 15_000 });
-      check((await p.locator('[data-channel-slot]').count()) === 42, `${width}px «Канал»: план на 14 дней по 3 поста (${await p.locator('[data-channel-slot]').count()})`);
+      check((await p.locator('[data-channel-plan] [data-channel-slot]').count()) === 42, `${width}px «Канал»: план на 14 дней по 3 поста (${await p.locator('[data-channel-plan] [data-channel-slot]').count()})`);
       check((await p.locator('[data-channel-settings]').innerText()).includes('автопостинг выключен'), `${width}px «Канал»: автопостинг выключен, пока владелец не запустит`);
       check((await p.locator('[data-channel-warnings]').innerText()).includes('не привязан'), `${width}px «Канал»: предупреждение «Telegram владельца не привязан»`);
       check((await p.locator('[data-channel-test] li').first().innerText()).startsWith('✅'), `${width}px «Канал»: в тесте верный вариант отмечен`);
-      check((await p.locator('[data-channel-post] img').count()) === 14, `${width}px «Канал»: у каждого поста картинка`);
+      check((await p.locator('[data-channel-plan] [data-channel-post] img').count()) === 14, `${width}px «Канал»: у каждого поста картинка`);
       check(/За 7 дней: \d+/.test(await p.locator('[data-channel-visits]').innerText()), `${width}px «Канал»: переходы из канала по кнопке под постами`);
       await noHScroll('канал: план');
       await axe('«Канал» (план)');
       await p.screenshot({ path: `${OUT}/channel-plan-${width}.png`, fullPage: false });
+      // Перенос не вышедшего поста: на телефоне — открыть и перенести на завтра 20:30; на компьютере он уже перенесён.
+      const carried = p.locator('[data-channel-carried]');
+      if (!wide) {
+        check((await carried.innerText()).includes('не вышел'), `${width}px «Канал»: не вышедший вчера тест — в «Не вышли и перенесённые»`);
+        await carried.locator('button:has-text("Перенести")').click();
+        const mover = carried.locator('[data-channel-mover]');
+        const tomorrow = await p.evaluate(() => new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }));
+        await mover.locator('input[type="date"]').fill(tomorrow);
+        await mover.locator('input[type="time"]').fill('20:30');
+        await noHScroll('канал: перенос');
+        await axe('«Канал» (перенос)');
+        await carried.scrollIntoViewIfNeeded();
+        await p.screenshot({ path: `${OUT}/channel-move-${width}.png`, fullPage: false });
+        await mover.locator('button:has-text("Перенести")').click();
+        await toast('Перенесено');
+      }
+      const movedOk = await carried.getByText('перенесён', { exact: true }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      check(movedOk && /20:30/.test(await carried.innerText()) && (await carried.innerText()).includes('одобрен'), `${width}px «Канал»: перенесённый пост одобрен, новое время — завтра 20:30`);
+      await carried.scrollIntoViewIfNeeded();
+      await p.screenshot({ path: `${OUT}/channel-moved-${width}.png`, fullPage: false });
       if (wide) {
         await p.click('[data-channel-owner] button:has-text("Привязать Telegram")');
         await p.locator('[data-channel-code]').waitFor({ timeout: 10_000 });

@@ -1537,7 +1537,7 @@ export const linkCodes = sqliteTable(
 export const CHANNEL_SLOTS = ['test1', 'post', 'test2'] as const;
 /**
  * planned — ждёт одобрения; approved — одобрен, выйдет в своё время; published — вышел; skipped — владелец пропустил;
- * missed — не одобрен к своему времени; failed — Telegram не принял (ошибка в error). skipped/missed/failed возвращают пост в запас.
+ * missed — не одобрен к своему времени (его можно перенести: channel/move.ts); failed — Telegram не принял (ошибка в error). skipped/missed/failed возвращают пост в запас.
  */
 export const CHANNEL_STATUSES = ['planned', 'approved', 'published', 'skipped', 'missed', 'failed'] as const;
 
@@ -1559,12 +1559,14 @@ export const channelPosts = sqliteTable(
     previewChatId: integer('preview_chat_id'),
     previewMessageId: integer('preview_message_id'),
     remindedAt: integer('reminded_at', { mode: 'timestamp_ms' }),
+    /** Пост перенесён владельцем: выходит в этот момент, а не во время своего слота (2026-12-26). null — обычное время слота. */
+    publishAt: integer('publish_at', { mode: 'timestamp_ms' }),
     channelMessageId: integer('channel_message_id'),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
     error: text('error'),
     updatedAt: updatedAt(),
   },
-  (t) => [primaryKey({ columns: [t.day, t.slot] }), index('channel_posts_item_idx').on(t.itemId)],
+  (t) => [primaryKey({ columns: [t.day, t.slot] }), index('channel_posts_item_idx').on(t.itemId), index('channel_posts_publish_at_idx').on(t.publishAt)],
 );
 
 // ───────────────────────── Слово в любом чате: inline-режим @бота (2026-12-19) ─────────────────────────

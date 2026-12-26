@@ -3,7 +3,7 @@
  * Кожна зміна записується в admin_audit_logs.
  */
 import { emptyIfNoTable, recentErrors } from '../services/error-log';
-import { channelLinkCode, channelOverview, editChannelPost, ownChannelPost, rebuildChannelPlanFromTomorrow, setChannelPostStatus, unlinkChannelOwner, updateChannelSettings } from '../services/channel-admin';
+import { channelLinkCode, channelOverview, editChannelPost, moveChannelPost, ownChannelPost, rebuildChannelPlanFromTomorrow, setChannelPostStatus, unlinkChannelOwner, updateChannelSettings } from '../services/channel-admin';
 import { CHANNEL_SLOTS, readChannelSettings, TIME_RE } from '../channel/state';
 import { perfSummary } from '../services/perf';
 import { contentReadiness, type ContentReadiness } from '../content/readiness';
@@ -1180,8 +1180,9 @@ a.patch('/channel/plan/:day/:slot', async (c) => {
   needRole(c, 'SUPERADMIN');
   const day = dqDay.parse(c.req.param('day'));
   const slot = chSlot.parse(c.req.param('slot'));
-  const b = z.union([z.object({ action: z.enum(['approve', 'skip', 'replace']) }), z.object({ content: chContent })]).parse(await body(c));
+  const b = z.union([z.object({ action: z.enum(['approve', 'skip', 'replace']) }), z.object({ move: z.object({ day: dqDay, time: chTime }) }), z.object({ content: chContent })]).parse(await body(c));
   if ('action' in b) await setChannelPostStatus(day, slot, b.action);
+  else if ('move' in b) await moveChannelPost(day, slot, b.move);
   else await editChannelPost(day, slot, b.content);
   await audit(c, 'channel_plan', 'channel', `${day}:${slot}`, b);
   return c.json({ ok: true });

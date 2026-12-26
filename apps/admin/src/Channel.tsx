@@ -3,7 +3,8 @@
  * 2 теста и 1 пост в день, ничего не выходит без одобрения владельца (кнопки в боте или здесь).
  *  • Шапка: включён ли автопостинг, предупреждения (Telegram не привязан, запас кончается, ошибка Telegram).
  *  • Настройки: время предпросмотра и слотов, привязка Telegram владельца (код «/kanal КОД» на 10 минут).
- *  • План на 14 дней: карточки «в виде поста», одобрить / пропустить / другой / изменить / свой пост.
+ *  • Не вышли и перенесённые: посты прошлых дней, которые можно перенести (или уже перенесены) на новое время.
+ *  • План на 14 дней: карточки «в виде поста», одобрить / пропустить / другой / изменить / перенести / свой пост.
  *  • Переходы: сколько людей впервые пришло по кнопке под постами (метка tg_channel).
  *  • История: опубликованное со ссылками на пост в канале.
  * Менять может только суперадмин (сервер проверяет сам).
@@ -22,6 +23,8 @@ type PlanItem = {
   day: string;
   slot: Slot;
   time: string;
+  outDay: string;
+  moved: boolean;
   status: Status;
   itemId: string;
   own: boolean;
@@ -34,6 +37,7 @@ type PlanItem = {
   publishedAt: number | null;
   link: string | null;
   editable: boolean;
+  movable: boolean;
 };
 type Overview = {
   settings: { enabled: boolean; preview: string; times: Record<Slot, string>; owner: { linked: boolean; name: string | null }; botError: string | null; botErrorAt: number | null };
@@ -43,6 +47,7 @@ type Overview = {
   visits: { week: number; total: number; app: number; lesson: number };
   warnings: string[];
   plan: PlanItem[];
+  carried: PlanItem[];
   history: { day: string; slot: Slot; publishedAt: number | null; link: string | null; title: string }[];
 };
 
@@ -172,9 +177,65 @@ function Editor({ item, own, scenes, onDone }: { item: PlanItem; own: boolean; s
   );
 }
 
+/** Ближайшее удобное время для переноса: через час по Варшаве, до пяти минут. */
+function soonWarsaw(): { day: string; time: string } {
+  const at = new Date(Math.ceil((Date.now() + 3600_000) / 300_000) * 300_000);
+  const [day, time] = at.toLocaleString('sv-SE', { timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short' }).split(' ');
+  return { day, time };
+}
+
+/** Перенос поста: день и время по Варшаве; перенос — это и одобрение. */
+function Mover({ item, onDone }: { item: PlanItem; onDone: () => void }) {
+  const { toast } = useFeedback();
+  const [start] = useState(soonWarsaw);
+  const [day, setDay] = useState(item.status === 'missed' ? start.day : item.outDay);
+  const [time, setTime] = useState(item.status === 'missed' ? start.time : item.time);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api(`/channel/plan/${item.day}/${item.slot}`, { method: 'PATCH', body: { move: { day, time } } });
+      toast(`Перенесено: выйдет ${shortDay(day)} в ${time}`);
+      onDone();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="mt-3"
+      data-channel-mover
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="День">
+          <input type="date" className="inp" required min={start.day} value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label="Время (Варшава)">
+          <input type="time" className="inp" required value={time} onChange={(e) => setTime(e.target.value)} />
+        </Field>
+      </div>
+      <p className="mt-1.5 text-xs text-slate-500">Пост будет одобрен и выйдет сам в это время.</p>
+      <div className="mt-2 flex gap-2">
+        <button className="btn-p" disabled={busy || !day || !time}>
+          {busy ? 'Переношу…' : 'Перенести'}
+        </button>
+        <button type="button" className="btn-s" onClick={onDone}>
+          Отмена
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SlotCard({ item, superadmin, scenes, reload }: { item: PlanItem; superadmin: boolean; scenes: Overview['scenes']; reload: () => void }) {
   const { toast, confirm } = useFeedback();
-  const [mode, setMode] = useState<'view' | 'edit' | 'own'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'own' | 'move'>('view');
   const [busy, setBusy] = useState(false);
   const [label, tone] = STATUS[item.status];
   const act = async (action: 'approve' | 'skip' | 'replace') => {
@@ -194,14 +255,16 @@ function SlotCard({ item, superadmin, scenes, reload }: { item: PlanItem; supera
     <div className="rounded-2xl border border-line bg-white/[0.02] p-3" data-channel-slot={`${item.day}:${item.slot}`}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
         <b className="text-night">{SLOT_NAME[item.slot]}</b>
-        <span className="text-slate-500">{item.time}</span>
+        <span className="text-slate-500">{item.outDay !== item.day ? `${shortDay(item.outDay)}, ${item.time}` : item.time}</span>
         <Badge tone={tone}>{label}</Badge>
         {item.rubric && <Badge tone="sky">{item.rubric}</Badge>}
+        {item.moved && item.status !== 'missed' && <Badge tone="gold">перенесён</Badge>}
         {item.own && <Badge tone="gold">свой пост</Badge>}
         {item.edited && <Badge tone="gold">изменён</Badge>}
         {item.previewSent && item.status === 'planned' && <span className="text-xs text-slate-500">карточка в боте отправлена</span>}
       </div>
-      {mode === 'view' ? <PostView item={item} /> : <Editor item={item} own={mode === 'own'} scenes={scenes} onDone={() => { setMode('view'); reload(); }} />}
+      {mode === 'view' || mode === 'move' ? <PostView item={item} /> : <Editor item={item} own={mode === 'own'} scenes={scenes} onDone={() => { setMode('view'); reload(); }} />}
+      {mode === 'move' && <Mover item={item} onDone={() => { setMode('view'); reload(); }} />}
       {item.error && <p className="mt-2 text-xs font-semibold text-[#ff9aa8]">{item.error}</p>}
       {item.link && (
         <a className="link mt-2 inline-block text-sm" href={item.link} target="_blank" rel="noreferrer">
@@ -227,7 +290,15 @@ function SlotCard({ item, superadmin, scenes, reload }: { item: PlanItem; supera
           <button className="btn-s h-8 py-1 text-xs" disabled={busy} onClick={() => void act('skip')}>
             ⏭ Пропустить
           </button>
+          <button className="btn-s h-8 py-1 text-xs" disabled={busy} onClick={() => setMode('move')}>
+            🕒 Перенести
+          </button>
         </div>
+      )}
+      {superadmin && item.movable && !item.editable && mode === 'view' && (
+        <button className="btn-p mt-2 h-8 py-1 text-xs" onClick={() => setMode('move')}>
+          🕒 Перенести
+        </button>
       )}
     </div>
   );
@@ -406,6 +477,20 @@ export function Channel({ superadmin }: { superadmin: boolean }) {
           </Link>
         </div>
       </Card>
+      {o.carried.length > 0 && (
+        <Card title="Не вышли и перенесённые" subtitle="Посты прошлых дней: не вышедшие за неделю можно перенести на новое время" data-channel-carried>
+          <div className="grid gap-3 lg:grid-cols-3">
+            {o.carried.map((item) => (
+              <div key={`${item.day}:${item.slot}`}>
+                <p className="mb-1 text-xs text-slate-500">
+                  из плана: {WEEKDAY(item.day)}, {shortDay(item.day)}
+                </p>
+                <SlotCard item={item} superadmin={superadmin} scenes={o.scenes} reload={reload} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       <Card title="План на 14 дней" subtitle="Так посты выйдут в канале; верный ответ теста отмечен только здесь" actions={superadmin ? <Rebuild reload={reload} /> : undefined} data-channel-plan>
         {days.length === 0 ? (
           <Empty>План пуст: запас кончился.</Empty>
